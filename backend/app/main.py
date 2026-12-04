@@ -21,6 +21,14 @@ logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(title="VANTA TRADE — Backend (TRON Nile Testnet, Test Environment)")
 
+# Guard against FastAPI's experimental native OpenTelemetry wrapper crashing on
+# Render when an older opentelemetry-api has an incompatible _logs.get_logger
+# signature (TypeError: get_logger() takes 1 positional argument...).
+if hasattr(app, "_native_telemetry") and isinstance(getattr(app._native_telemetry, "config", None), dict):
+    for _k in ("tracing", "metrics", "logs"):
+        if _k in app._native_telemetry.config:
+            app._native_telemetry.config[_k] = False
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,

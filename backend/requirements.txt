@@ -1,4 +1,4 @@
-fastapi
+fastapi==0.115.12
 uvicorn[standard]
 sqlalchemy
 # PostgreSQL drivers. Render's DATABASE_URL uses the postgresql+psycopg://

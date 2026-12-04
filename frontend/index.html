@@ -8,6 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23070c1c'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='38' font-family='Arial' font-weight='700' fill='%234d8dff'%3EV%3C/text%3E%3C/svg%3E">
 <title>VANTA TRADE — GOLF/USDT Trading</title>
 
 <meta http-equiv="Content-Security-Policy"
@@ -3558,6 +3559,10 @@ async function vantaApi(path, options = {}) {
     }
 
     if (res.status === 401) {
+        /* Clear invalid credentials so the app cannot keep treating a dead
+           session as authenticated, but leave public errors distinguishable
+           from "please log in" when no token was sent. */
+        if (!token) throw new Error("Please log in");
         vantaClearSession();
         throw new Error("Session expired");
     }
@@ -9196,7 +9201,7 @@ async function vantaHandleEntry() {
   var cgTimer=null;
   function vwdRefreshPrices(){
     if(!grid || document.hidden && !pageEl.classList.contains('vw-active')) return;
-    fetch('/api/market/external-prices',{headers:{'Accept':'application/json'}})
+    fetch((window.VANTA_API_BASE||'')+'/api/market/external-prices',{headers:{'Accept':'application/json'}})
       .then(function(res){ return res.ok?res.json():null; })
       .then(function(data){
       if(!data||!data.prices) return;
@@ -16305,7 +16310,10 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr) !important}
             +'<span style="font-weight:800;font-variant-numeric:tabular-nums">'+money(t.amount)+'</span>'
             +'<span style="flex:1;text-align:right;font-weight:900;font-variant-numeric:tabular-nums;color:'+(won?'var(--up)':los?'var(--down)':'var(--muted)')+'">'+(won?'+':los?'−':'')+money(Math.abs(p))+'</span></div>';
         }).join('');
-      }).catch(()=>{ body&&(body.innerHTML='<div class="vd-empty">Activity loading…</div>'); });
+      }).catch(()=>{
+        const body=$('vtaRecentBody');
+        if(body) body.innerHTML='<div class="vd-empty">Activity loading…</div>';
+      });
     }catch(e){}
   }
 

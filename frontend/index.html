@@ -4931,17 +4931,17 @@ function candleX(index, count, width) {
    separate color table to keep in sync by hand.
 ========================================================= */
 function chartColors() {
-    const dark = document.documentElement.getAttribute("data-theme") === "dark";
+    const dark = document.documentElement.getAttribute("data-theme") !== "light";
     const cs = getComputedStyle(document.documentElement);
     const v = (name, fallback) => (cs.getPropertyValue(name).trim() || fallback);
     return {
-        bg: dark ? "#000000" : "#ffffff",
-        grid: dark ? "rgba(255,255,255,.055)" : "rgba(15,23,42,.05)",
-        axis: dark ? "rgba(255,255,255,.32)" : "rgba(15,23,42,.35)",
-        up: v("--up", "#18df82"),
-        down: v("--down", "#ff4d69"),
-        accent: v("--gold", "#4d8dff"),
-        glow: dark ? "rgba(77,141,255,.05)" : "rgba(37,99,235,.04)"
+        bg: v("--chart-bg", dark ? "#0c1222" : "#ffffff"),
+        grid: v("--chart-grid", dark ? "rgba(255,255,255,.06)" : "rgba(15,23,42,.065)"),
+        axis: v("--chart-axis", dark ? "rgba(226,232,240,.46)" : "rgba(15,23,42,.55)"),
+        up: v("--up", "#0ecb81"),
+        down: v("--down", "#f6465d"),
+        accent: v("--accent", v("--gold", "#f5c542")),
+        glow: v("--chart-glow", dark ? "rgba(99,102,241,.07)" : "rgba(37,99,235,.04)")
     };
 }
 
@@ -21162,24 +21162,34 @@ img, canvas, svg {
     <div class="vst-panel" data-vst-panel="themes" style="display:none">
       <div class="vst-theme-grid" id="vstThemeGrid">
         <button type="button" class="vst-theme-opt" data-vst-theme="midnight">
-          <span class="vst-swatch" style="background:linear-gradient(135deg,#070b18,#141c33)"></span>
-          <b>Midnight Dark</b>
-          <small>Deep fintech navy</small>
+          <span class="vst-swatch" style="background:linear-gradient(135deg,#070b18 55%,#f5c542)"></span>
+          <b>Midnight Navy</b>
+          <small>Deep navy &amp; gold</small>
+        </button>
+        <button type="button" class="vst-theme-opt" data-vst-theme="quotex">
+          <span class="vst-swatch" style="background:linear-gradient(135deg,#181c28 55%,#0faf59)"></span>
+          <b>Quotex Pro</b>
+          <small>Graphite &amp; neon green</small>
         </button>
         <button type="button" class="vst-theme-opt" data-vst-theme="obsidian">
-          <span class="vst-swatch" style="background:linear-gradient(135deg,#050608,#141720)"></span>
-          <b>Obsidian Black</b>
-          <small>Ultra dark OLED</small>
+          <span class="vst-swatch" style="background:linear-gradient(135deg,#020305 55%,#38bdf8)"></span>
+          <b>Obsidian OLED</b>
+          <small>Pure black &amp; cyan</small>
         </button>
         <button type="button" class="vst-theme-opt" data-vst-theme="royal">
-          <span class="vst-swatch" style="background:linear-gradient(135deg,#120d1e,#231938)"></span>
-          <b>Royal Gold</b>
-          <small>Dark violet &amp; gold</small>
+          <span class="vst-swatch" style="background:linear-gradient(135deg,#120b22 55%,#a855f7)"></span>
+          <b>Royal Amethyst</b>
+          <small>Violet &amp; gold luxury</small>
+        </button>
+        <button type="button" class="vst-theme-opt" data-vst-theme="emerald">
+          <span class="vst-swatch" style="background:linear-gradient(135deg,#06130f 55%,#10b981)"></span>
+          <b>Emerald Carbon</b>
+          <small>Dark carbon &amp; mint</small>
         </button>
         <button type="button" class="vst-theme-opt" data-vst-theme="light">
-          <span class="vst-swatch" style="background:linear-gradient(135deg,#f8fafc,#e2e8f0);border-color:#cbd5e1"></span>
+          <span class="vst-swatch" style="background:linear-gradient(135deg,#f8fafc 55%,#2563eb);border-color:#cbd5e1"></span>
           <b>Clean Light</b>
-          <small>Bright daylight mode</small>
+          <small>Crisp daylight mode</small>
         </button>
       </div>
     </div>
@@ -21472,7 +21482,14 @@ html[data-vtheme="light"][data-theme="light"]{
   const $=id=>document.getElementById(id);
   const toast=m=>{ if(typeof showToast==='function') showToast(m); else alert(m); };
   const PREFS_KEY='vanta_settings_prefs_v1';
-  const THEME_LABELS={midnight:'Midnight Dark',obsidian:'Obsidian Black',royal:'Royal Gold',light:'Clean Light'};
+  const THEME_LABELS={
+    midnight:'Midnight Navy',
+    quotex:'Quotex Pro',
+    obsidian:'Obsidian OLED',
+    royal:'Royal Amethyst',
+    emerald:'Emerald Carbon',
+    light:'Clean Light'
+  };
   const SHEET_META={
     passcode:['Change Passcode','Update your account login password'],
     pin:['Set User Pin','For authorising transactions on mobile and web apps'],
@@ -21502,6 +21519,9 @@ html[data-vtheme="light"][data-theme="light"]{
     const sub=$('vstThemeSub');
     if(sub) sub.textContent=THEME_LABELS[val];
     document.querySelectorAll('[data-vst-theme]').forEach(b=>b.classList.toggle('active',b.dataset.vstTheme===val));
+    if(typeof renderChart==='function'){
+      requestAnimationFrame(()=>{ try{ renderChart(); }catch(e){} });
+    }
   }
 
   function applyPrefsToUI(){
@@ -21979,312 +21999,613 @@ html[data-theme="light"] .main .chart-top{
 </style>
 <style id="vanta-master-design-system">
 /* =========================================================
-   VANTA MASTER DESIGN SYSTEM — Cohesive Luxury Fintech UI
-   Applies unified Midnight-Navy & Gold craft, fluid 60fps
-   scrolling, and responsive precision across ALL views.
+   VANTA MASTER DESIGN SYSTEM v2
+   * 6 TRUE live themes (Midnight, Quotex Pro, Obsidian OLED,
+     Royal Amethyst, Emerald Carbon, Clean Light) — EVERY card,
+     header, sidebar, bottom nav, chart canvas & modal adapts!
+   * Quotex-inspired Pro Trading Terminal (2-column desktop,
+     tall crisp chart & zero-overflow mobile)
+   * Comfortable responsive cards & typography (320px–1600px)
 ========================================================= */
 
-/* --- 1. Unified Tokens (Midnight Dark default; honors Light/Obsidian/Royal) --- */
-html:not([data-vtheme="light"]):not([data-vtheme="obsidian"]):not([data-vtheme="royal"]){
+/* --- 1. Six Complete Theme Palettes (all surfaces read these variables!) --- */
+:root,
+html[data-vtheme="midnight"]{
   --bg:#060a14 !important;
+  --bg-glow:rgba(99,102,241,.13);
   --panel:#0d1426 !important;
   --panel-2:#121b33 !important;
   --panel-3:#192442 !important;
+  --card-grad:linear-gradient(160deg,#111a31,#0b1121);
+  --hero-grad:linear-gradient(145deg,#152142 0%,#0c1326 60%,#111930 100%);
+  --sidebar-grad:linear-gradient(180deg,#0b1121,#070b16);
   --text:#eef2ff !important;
-  --muted:#8f9bb8 !important;
-  --muted2:#5c6885 !important;
-  --line:rgba(255,255,255,.075) !important;
-  --border:rgba(255,255,255,.09) !important;
+  --muted:#94a3b8 !important;
+  --muted2:#64748b !important;
+  --line:rgba(255,255,255,.08) !important;
+  --border:rgba(255,255,255,.10) !important;
   --up:#10b981 !important;
   --down:#f43f5e !important;
   --gold:#f5c542 !important;
-  --nav-bg:rgba(9,14,27,.94) !important;
-  --shadow:rgba(0,0,0,.46) !important;
+  --accent:#f5c542;
+  --accent-2:#6366f1;
+  --accent-soft:rgba(245,197,66,.15);
+  --accent-border:rgba(245,197,66,.32);
+  --nav-bg:rgba(9,14,27,.95) !important;
+  --shadow:rgba(0,0,0,.44) !important;
+  --chart-bg:#0a101f;
+  --chart-grid:rgba(255,255,255,.06);
+  --chart-axis:rgba(226,232,240,.52);
+  --chart-glow:rgba(99,102,241,.08);
+  color-scheme:dark !important;
 }
 
-/* --- 2. Global Speed, Smoothness & Tactile Touch --- */
+html[data-vtheme="quotex"]{
+  --bg:#131722 !important;
+  --bg-glow:rgba(15,175,89,.10);
+  --panel:#1c2130 !important;
+  --panel-2:#23293b !important;
+  --panel-3:#2c3349 !important;
+  --card-grad:linear-gradient(160deg,#202638,#181d2b);
+  --hero-grad:linear-gradient(145deg,#242c42 0%,#1a2030 65%,#1c2638 100%);
+  --sidebar-grad:linear-gradient(180deg,#181c28,#131722);
+  --text:#f3f6fc !important;
+  --muted:#9aa5bf !important;
+  --muted2:#6d7894 !important;
+  --line:rgba(255,255,255,.085) !important;
+  --border:rgba(255,255,255,.11) !important;
+  --up:#0faf59 !important;
+  --down:#ff4757 !important;
+  --gold:#2b7fff !important;
+  --accent:#0faf59;
+  --accent-2:#2b7fff;
+  --accent-soft:rgba(15,175,89,.16);
+  --accent-border:rgba(15,175,89,.36);
+  --nav-bg:rgba(22,26,37,.96) !important;
+  --shadow:rgba(0,0,0,.46) !important;
+  --chart-bg:#161a25;
+  --chart-grid:rgba(255,255,255,.065);
+  --chart-axis:rgba(226,232,240,.55);
+  --chart-glow:rgba(43,127,255,.08);
+  color-scheme:dark !important;
+}
+
+html[data-vtheme="obsidian"]{
+  --bg:#020305 !important;
+  --bg-glow:rgba(56,189,248,.10);
+  --panel:#090b10 !important;
+  --panel-2:#10141d !important;
+  --panel-3:#171d29 !important;
+  --card-grad:linear-gradient(160deg,#0f131c,#07090d);
+  --hero-grad:linear-gradient(145deg,#101929 0%,#080a0f 65%,#0a1019 100%);
+  --sidebar-grad:linear-gradient(180deg,#07090e,#020305);
+  --text:#f1f5f9 !important;
+  --muted:#8b97ad !important;
+  --muted2:#5a657a !important;
+  --line:rgba(255,255,255,.08) !important;
+  --border:rgba(255,255,255,.11) !important;
+  --up:#22c55e !important;
+  --down:#fb7185 !important;
+  --gold:#38bdf8 !important;
+  --accent:#38bdf8;
+  --accent-2:#0ea5e9;
+  --accent-soft:rgba(56,189,248,.15);
+  --accent-border:rgba(56,189,248,.34);
+  --nav-bg:rgba(5,7,11,.96) !important;
+  --shadow:rgba(0,0,0,.6) !important;
+  --chart-bg:#04060a;
+  --chart-grid:rgba(255,255,255,.055);
+  --chart-axis:rgba(226,232,240,.48);
+  --chart-glow:rgba(56,189,248,.07);
+  color-scheme:dark !important;
+}
+
+html[data-vtheme="royal"]{
+  --bg:#0b0716 !important;
+  --bg-glow:rgba(168,85,247,.15);
+  --panel:#140e26 !important;
+  --panel-2:#1c1433 !important;
+  --panel-3:#261b44 !important;
+  --card-grad:linear-gradient(160deg,#1a1230,#110c21);
+  --hero-grad:linear-gradient(145deg,#251845 0%,#140e26 60%,#1c1334 100%);
+  --sidebar-grad:linear-gradient(180deg,#110c20,#0a0614);
+  --text:#f5f3ff !important;
+  --muted:#a59bc2 !important;
+  --muted2:#736894 !important;
+  --line:rgba(255,255,255,.085) !important;
+  --border:rgba(255,255,255,.12) !important;
+  --up:#10b981 !important;
+  --down:#f43f5e !important;
+  --gold:#f5c542 !important;
+  --accent:#f5c542;
+  --accent-2:#a855f7;
+  --accent-soft:rgba(168,85,247,.18);
+  --accent-border:rgba(245,197,66,.35);
+  --nav-bg:rgba(14,9,27,.96) !important;
+  --shadow:rgba(0,0,0,.52) !important;
+  --chart-bg:#0e091c;
+  --chart-grid:rgba(255,255,255,.06);
+  --chart-axis:rgba(237,233,254,.5);
+  --chart-glow:rgba(168,85,247,.09);
+  color-scheme:dark !important;
+}
+
+html[data-vtheme="emerald"]{
+  --bg:#05100d !important;
+  --bg-glow:rgba(16,185,129,.14);
+  --panel:#0b1a16 !important;
+  --panel-2:#10241f !important;
+  --panel-3:#16312a !important;
+  --card-grad:linear-gradient(160deg,#10231e,#091713);
+  --hero-grad:linear-gradient(145deg,#132e26 0%,#0b1a16 60%,#0f261f 100%);
+  --sidebar-grad:linear-gradient(180deg,#091713,#05100d);
+  --text:#ecfdf5 !important;
+  --muted:#8bb5a6 !important;
+  --muted2:#588274 !important;
+  --line:rgba(255,255,255,.08) !important;
+  --border:rgba(255,255,255,.11) !important;
+  --up:#10b981 !important;
+  --down:#fb7185 !important;
+  --gold:#34d399 !important;
+  --accent:#10b981;
+  --accent-2:#059669;
+  --accent-soft:rgba(16,185,129,.16);
+  --accent-border:rgba(16,185,129,.36);
+  --nav-bg:rgba(7,20,16,.96) !important;
+  --shadow:rgba(0,0,0,.5) !important;
+  --chart-bg:#071410;
+  --chart-grid:rgba(255,255,255,.06);
+  --chart-axis:rgba(209,250,229,.5);
+  --chart-glow:rgba(16,185,129,.08);
+  color-scheme:dark !important;
+}
+
+html[data-vtheme="light"],
+html[data-theme="light"][data-vtheme="light"]{
+  --bg:#f2f5fa !important;
+  --bg-glow:rgba(37,99,235,.07);
+  --panel:#ffffff !important;
+  --panel-2:#f8fafc !important;
+  --panel-3:#eef2f7 !important;
+  --card-grad:linear-gradient(180deg,#ffffff,#fbfdff);
+  --hero-grad:linear-gradient(145deg,#ffffff 0%,#eef4ff 100%);
+  --sidebar-grad:linear-gradient(180deg,#ffffff,#f8fafc);
+  --text:#0f172a !important;
+  --muted:#475569 !important;
+  --muted2:#64748b !important;
+  --line:rgba(15,23,42,.09) !important;
+  --border:rgba(15,23,42,.12) !important;
+  --up:#059669 !important;
+  --down:#e11d48 !important;
+  --gold:#2563eb !important;
+  --accent:#2563eb;
+  --accent-2:#4f46e5;
+  --accent-soft:rgba(37,99,235,.10);
+  --accent-border:rgba(37,99,235,.28);
+  --nav-bg:rgba(255,255,255,.97) !important;
+  --shadow:rgba(15,23,42,.07) !important;
+  --chart-bg:#ffffff;
+  --chart-grid:rgba(15,23,42,.065);
+  --chart-axis:rgba(15,23,42,.58);
+  --chart-glow:rgba(37,99,235,.04);
+  color-scheme:light !important;
+}
+
+/* --- 2. Global Smoothness, Zero Horizontal Overflow & Crisp Typography --- */
 html,body{
   background:var(--bg) !important;
   color:var(--text) !important;
+  overflow-x:hidden !important;
+  max-width:100vw !important;
   -webkit-font-smoothing:antialiased;
   -moz-osx-font-smoothing:grayscale;
-  text-rendering:optimizeLegibility;
 }
-button,a,input,select,textarea{
-  touch-action:manipulation;
+*,*::before,*::after{box-sizing:border-box}
+button,a,input,select,textarea{touch-action:manipulation}
+
+.vanta-dash-page,.vanta-wallet-page,.vanta-trading-page,.vanta-history-page,
+.vanta-msg-page,.vanta-settings-page,.vanta-admin-page,.main{
+  background:radial-gradient(ellipse 85% 45% at 50% -10%,var(--bg-glow),transparent 65%),var(--bg) !important;
+  -webkit-overflow-scrolling:touch;
+  overflow-x:hidden !important;
 }
 .vanta-dash-page,.vanta-wallet-page,.vanta-trading-page,.vanta-history-page,
-.vanta-msg-page,.vanta-settings-page,.vanta-admin-page{
-  background:radial-gradient(ellipse 80% 45% at 50% -10%,rgba(99,102,241,.11),transparent 65%),var(--bg) !important;
-  -webkit-overflow-scrolling:touch;
-  contain:layout style;
-}
-html[data-vtheme="light"] .vanta-dash-page,
-html[data-vtheme="light"] .vanta-wallet-page,
-html[data-vtheme="light"] .vanta-trading-page,
-html[data-vtheme="light"] .vanta-history-page,
-html[data-vtheme="light"] .vanta-msg-page,
-html[data-vtheme="light"] .vanta-settings-page,
-html[data-vtheme="light"] .vanta-admin-page{
-  background:var(--bg) !important;
-}
+.vanta-msg-page,.vanta-settings-page,.vanta-admin-page{contain:layout style}
 
-/* Thin sleek scrollbars */
 ::-webkit-scrollbar{width:6px;height:6px}
 ::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:rgba(148,163,184,.22);border-radius:999px}
-::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.38)}
+::-webkit-scrollbar-thumb{background:rgba(148,163,184,.25);border-radius:999px}
 
-/* --- 3. Header, Desktop Sidebar & Mobile Bottom Nav --- */
+/* --- 3. Header, Sidebar & Bottom Navbar (100% Theme-Driven) --- */
 .header{
-  background:rgba(9,14,27,.92) !important;
+  background:var(--nav-bg) !important;
   border-bottom:1px solid var(--line) !important;
-  box-shadow:0 8px 28px rgba(0,0,0,.28) !important;
-}
-html[data-vtheme="light"] .header{
-  background:rgba(255,255,255,.94) !important;
-  box-shadow:0 4px 18px rgba(15,23,42,.06) !important;
+  color:var(--text) !important;
+  box-shadow:0 6px 24px var(--shadow) !important;
 }
 .desktop-sidebar{
-  background:linear-gradient(180deg,#0b1121,#070b16) !important;
+  background:var(--sidebar-grad) !important;
   border-right:1px solid var(--line) !important;
+  color:var(--text) !important;
 }
-html[data-vtheme="light"] .desktop-sidebar{
-  background:#ffffff !important;
-}
-.desktop-sidebar .brand span{color:#f5c542 !important}
+.desktop-sidebar .brand{color:var(--text) !important}
+.desktop-sidebar .brand span{color:var(--accent) !important}
 .desktop-sidebar .balance-card{
-  background:linear-gradient(155deg,#131d38,#0d1528) !important;
-  border:1px solid rgba(245,197,66,.2) !important;
+  background:var(--card-grad) !important;
+  border:1px solid var(--accent-border) !important;
   border-radius:16px !important;
-  box-shadow:0 12px 28px rgba(0,0,0,.3) !important;
-}
-html[data-vtheme="light"] .desktop-sidebar .balance-card{
-  background:#f8fafc !important;border-color:#e2e8f0 !important;box-shadow:none !important;
+  box-shadow:0 10px 24px var(--shadow) !important;
 }
 .desktop-sidebar .side-item{
-  border-radius:13px !important;
-  transition:background .14s ease,color .14s ease,transform .12s ease !important;
+  border-radius:13px !important;color:var(--muted) !important;
+  transition:background .14s,color .14s !important;
 }
-.desktop-sidebar .side-item:hover{
-  background:rgba(255,255,255,.05) !important;
-}
+.desktop-sidebar .side-item:hover{background:var(--accent-soft) !important;color:var(--text) !important}
 .desktop-sidebar .side-item.active{
-  background:linear-gradient(135deg,rgba(99,102,241,.22),rgba(245,197,66,.12)) !important;
-  border:1px solid rgba(245,197,66,.28) !important;
-  color:#ffffff !important;
+  background:var(--accent-soft) !important;
+  border:1px solid var(--accent-border) !important;
+  color:var(--text) !important;
 }
-html[data-vtheme="light"] .desktop-sidebar .side-item.active{
-  background:rgba(99,102,241,.1) !important;
-  border-color:rgba(99,102,241,.3) !important;
-  color:#1e293b !important;
-}
-.desktop-sidebar .side-item.active .side-item-icon{color:#f5c542 !important}
+.desktop-sidebar .side-item.active .side-item-icon{color:var(--accent) !important}
 
 .bottom-nav{
-  background:rgba(9,14,27,.96) !important;
+  background:var(--nav-bg) !important;
   border-top:1px solid var(--line) !important;
-  box-shadow:0 -10px 30px rgba(0,0,0,.36) !important;
+  box-shadow:0 -8px 26px var(--shadow) !important;
 }
-html[data-vtheme="light"] .bottom-nav{
-  background:rgba(255,255,255,.96) !important;
-  box-shadow:0 -6px 22px rgba(15,23,42,.08) !important;
-}
-.bottom-nav .nav-item{
-  transition:color .14s ease,transform .12s ease !important;
-}
+.bottom-nav .nav-item{color:var(--muted) !important;transition:color .14s,transform .12s !important}
 .bottom-nav .nav-item:active{transform:scale(.94)}
-.bottom-nav .nav-item.active{color:#f5c542 !important}
+.bottom-nav .nav-item.active{color:var(--accent) !important}
 .bottom-nav .nav-item.active .nav-icon{
-  background:rgba(245,197,66,.16) !important;
-  color:#f5c542 !important;
+  background:var(--accent-soft) !important;color:var(--accent) !important;
 }
 
-/* --- 4. Dashboard (#vantaDashPage) --- */
-.vd-wrap{width:min(820px,100%) !important;gap:16px !important}
+/* --- 4. Comfortable, Responsive Cards Across EVERY Page --- */
+.vd-wrap,.vhp-inner,.vtp-inner,.vw-container,.vadm-wrap{
+  max-width:100% !important;min-width:0 !important;
+}
+.vd-wrap{width:min(860px,100%) !important;gap:16px !important}
 .vd-title,.vw-page-title{
-  font-size:24px !important;font-weight:900 !important;letter-spacing:-.025em !important;
+  font-size:clamp(20px,3vw,26px) !important;font-weight:900 !important;
+  letter-spacing:-.025em !important;color:var(--text) !important;
 }
-.vd-live,.vw-market-status{
-  background:rgba(16,185,129,.1) !important;
-  border:1px solid rgba(16,185,129,.28) !important;
-  color:#34d399 !important;
+.vd-sub,.vw-page-sub{font-size:clamp(11px,1.5vw,12.5px) !important;color:var(--muted) !important;line-height:1.45 !important}
+
+/* Hero Cards (Dashboard + Wallet) */
+.vd-balance,.vwh-balance{
+  background:var(--hero-grad) !important;
+  border:1px solid var(--accent-border) !important;
+  border-radius:22px !important;
+  padding:clamp(18px,3vw,28px) !important;
+  box-shadow:0 20px 50px var(--shadow) !important;
+  min-width:0 !important;overflow:hidden !important;
 }
-.vd-balance{
-  background:linear-gradient(145deg,#131e3a 0%,#0c1326 60%,#111930 100%) !important;
-  border:1px solid rgba(245,197,66,.22) !important;
-  border-radius:24px !important;
-  box-shadow:0 24px 60px rgba(0,0,0,.44),inset 0 1px 0 rgba(255,255,255,.08) !important;
-}
-html[data-vtheme="light"] .vd-balance{
-  background:linear-gradient(145deg,#ffffff,#f1f5f9) !important;
-  border-color:#e2e8f0 !important;
-  box-shadow:0 16px 36px rgba(15,23,42,.07) !important;
-}
-.vd-balance-value{
+.vd-balance-value,.vwh-total{
   font-variant-numeric:tabular-nums !important;
-  font-size:clamp(30px,6vw,44px) !important;
+  font-size:clamp(28px,5.6vw,44px) !important;
+  color:var(--text) !important;line-height:1.1 !important;
+  word-break:break-word !important;
 }
+.vd-balance-label,.vwh-label{color:var(--muted) !important;font-size:11px !important;letter-spacing:.1em !important}
+.vd-balance-note,.vwh-sub{color:var(--muted) !important;font-size:12px !important;line-height:1.55 !important}
 .vd-cap,.vwh-cap{
-  background:rgba(245,197,66,.12) !important;
-  border:1px solid rgba(245,197,66,.32) !important;
-  color:#f5c542 !important;
+  background:var(--accent-soft) !important;
+  border:1px solid var(--accent-border) !important;
+  color:var(--accent) !important;
 }
 .vd-btn-swap{
-  background:linear-gradient(135deg,#6366f1,#4f46e5) !important;
-  box-shadow:0 12px 26px rgba(79,70,229,.32) !important;
+  background:linear-gradient(135deg,var(--accent-2),#4f46e5) !important;
+  color:#fff !important;
 }
 .vd-btn-trade{
-  background:linear-gradient(135deg,#10b981,#059669) !important;
-  box-shadow:0 12px 26px rgba(16,185,129,.28) !important;
-}
-.vd-option{
-  background:linear-gradient(160deg,#121c35,#0c1325) !important;
-  border:1px solid var(--line) !important;
-  border-radius:18px !important;
-}
-.vd-option:hover{
-  border-color:rgba(245,197,66,.42) !important;
-  transform:translateY(-2px) !important;
-}
-.vd-card{
-  background:linear-gradient(160deg,#111a31,#0b1121) !important;
-  border:1px solid var(--line) !important;
-  border-radius:20px !important;
-  box-shadow:0 14px 34px rgba(0,0,0,.3) !important;
-}
-html[data-vtheme="light"] .vd-option,
-html[data-vtheme="light"] .vd-card{
-  background:#ffffff !important;border-color:#e2e8f0 !important;
-  box-shadow:0 8px 22px rgba(15,23,42,.05) !important;
-}
-
-/* --- 5. Wallet (#vantaWalletPage) --- */
-.vwh-balance{
-  background:linear-gradient(145deg,#131e3a 0%,#0c1326 65%,#111930 100%) !important;
-  border:1px solid rgba(245,197,66,.22) !important;
-  border-radius:24px !important;
-  box-shadow:0 22px 54px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.07) !important;
-}
-.vwh-total{font-variant-numeric:tabular-nums !important}
-.vwd-ops-card,.vw-card,.vw-coin,.vfx-card{
-  background:linear-gradient(160deg,#111a31,#0c1325) !important;
-  border:1px solid var(--line) !important;
-  border-radius:18px !important;
-}
-.vw-coin:hover{
-  border-color:rgba(245,197,66,.35) !important;
-}
-html[data-vtheme="light"] .vwh-balance,
-html[data-vtheme="light"] .vwd-ops-card,
-html[data-vtheme="light"] .vw-card,
-html[data-vtheme="light"] .vw-coin,
-html[data-vtheme="light"] .vfx-card{
-  background:#ffffff !important;border-color:#e2e8f0 !important;
-  box-shadow:0 10px 24px rgba(15,23,42,.05) !important;
-}
-
-/* --- 6. History (#vantaHistoryPage) --- */
-.vhp-inner{width:min(820px,100%) !important;margin:0 auto !important}
-.vhp-tabs{
-  background:var(--panel) !important;
-  border:1px solid var(--line) !important;
-  border-radius:15px !important;
-  padding:4px !important;
-  gap:4px !important;
-}
-.vhp-tab{
-  border-radius:11px !important;
-  font-weight:800 !important;
-  transition:background .15s,color .15s !important;
-}
-.vhp-tab.active{
-  background:linear-gradient(135deg,#6366f1,#4f46e5) !important;
+  background:linear-gradient(135deg,var(--up),#059669) !important;
   color:#fff !important;
-  box-shadow:0 6px 16px rgba(79,70,229,.28) !important;
 }
-.vhp-panel{
-  background:linear-gradient(160deg,#111a31,#0b1121) !important;
+
+/* Standard Cards (Dashboard, Wallet, Trading Overview, History, Settings, Admin) */
+.vd-option,.vd-card,.vwd-ops-card,.vw-card,.vw-coin,.vfx-card,
+.vtp-card,.vtp-coin,.vhp-panel,.vadm-stat,.vadm-card,.vst-group-card{
+  background:var(--card-grad) !important;
+  border:1px solid var(--line) !important;
+  border-radius:18px !important;
+  box-shadow:0 12px 30px var(--shadow) !important;
+  color:var(--text) !important;
+  min-width:0 !important;
+}
+.vd-option:hover,.vtp-coin:hover,.vw-coin:hover{
+  border-color:var(--accent-border) !important;
+}
+.vd-card-title,.vd-kpi b,.vtp-card-value,.vadm-stat b,.vwh-stat b{
+  color:var(--text) !important;font-variant-numeric:tabular-nums !important;
+}
+.vd-kpi span,.vtp-card-label,.vtp-card-sub,.vadm-stat label,.vwh-stat span{
+  color:var(--muted) !important;
+}
+.vtp-card-value{font-size:clamp(18px,3vw,23px) !important;line-height:1.25 !important}
+.vtp-card-sub{font-size:11.5px !important;line-height:1.45 !important;white-space:normal !important}
+.vtp-card{padding:clamp(14px,2.2vw,18px) !important}
+
+/* Settings & Light Theme Fixes */
+.vst-row:hover:not(.vst-row-static){background:var(--accent-soft) !important}
+.vst-ico{background:var(--panel-2) !important;border:1px solid var(--line)}
+.vst-ico.gold{color:var(--accent) !important}
+.vst-chev{color:var(--accent) !important}
+.vst-switch input:checked + .vst-slider{background:var(--accent) !important}
+html[data-vtheme="light"] .vst-warn-banner{background:rgba(245,158,11,.13) !important;color:#92400e !important}
+html[data-vtheme="light"] .vst-btn.primary{background:linear-gradient(135deg,#2563eb,#4f46e5) !important;color:#fff !important}
+html[data-vtheme="light"] .vst-link-btn{color:#2563eb !important}
+
+/* History & Admin Rows */
+.vhp-tabs{background:var(--panel) !important;border:1px solid var(--line) !important}
+.vhp-tab{color:var(--muted) !important}
+.vhp-tab.active{background:linear-gradient(135deg,var(--accent-2),var(--accent)) !important;color:#fff !important}
+.vh-item,.vadm-user{
+  background:var(--panel-2) !important;border:1px solid var(--line) !important;
+  border-radius:14px !important;color:var(--text) !important;
+}
+.vadm-tab{background:var(--panel) !important;border:1px solid var(--line) !important;color:var(--muted) !important}
+.vadm-tab.active{background:var(--accent) !important;color:#08101c !important;border-color:transparent !important}
+html[data-vtheme="light"] .vadm-tab.active{color:#ffffff !important}
+
+/* Modals, Sheets & Messages */
+.vfx-sheet,.vadm-modal-box,.vs-client-card,.vs-pane{
+  background:var(--panel) !important;
+  border:1px solid var(--border) !important;
+  color:var(--text) !important;
+  box-shadow:0 24px 60px var(--shadow) !important;
+}
+.vs-head,.vs-thread-head,.vs-pane-head,.vs-compose{
+  background:var(--panel-2) !important;border-color:var(--line) !important;
+}
+.vs-bubble{background:var(--panel-2) !important;border-color:var(--line) !important;color:var(--text) !important}
+.vs-msg.mine .vs-bubble{background:linear-gradient(135deg,var(--accent-2),#4f46e5) !important;color:#fff !important}
+.toast{
+  background:var(--panel) !important;color:var(--text) !important;
+  border:1px solid var(--accent-border) !important;
+  box-shadow:0 16px 40px var(--shadow) !important;
+}
+
+/* --- 5. QUOTEX-STYLE PRO TRADING TERMINAL (.main) — ZERO OVERFLOW --- */
+.main{
+  max-width:100% !important;overflow-x:hidden !important;
+}
+.main .mobile-layout{
+  width:min(1220px,100%) !important;max-width:100% !important;
+  margin:0 auto !important;min-width:0 !important;
+}
+
+/* Info Cards: clean, balanced, never clipped */
+.main .info-cards{
+  display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:10px !important;margin-bottom:10px !important;width:100% !important;
+}
+.main .info-card{
+  background:var(--card-grad) !important;
+  border:1px solid var(--line) !important;
+  border-radius:16px !important;
+  padding:12px 14px !important;
+  box-shadow:0 10px 26px var(--shadow) !important;
+  min-width:0 !important;overflow:hidden !important;
+}
+.main .ic-label{font-size:10px !important;letter-spacing:.07em !important;color:var(--muted) !important}
+.main .ic-value{font-size:clamp(14px,2.4vw,20px) !important;font-weight:900 !important;color:var(--text) !important;margin-top:4px !important}
+.main .ic-total,.main .ic-msg{font-size:11px !important;line-height:1.35 !important}
+
+/* Trade Strip */
+.main .trade-strip{
+  background:var(--card-grad) !important;
+  border:1px solid var(--line) !important;
+  border-radius:16px !important;
+  padding:8px 10px !important;
+  margin-bottom:10px !important;
+  box-shadow:0 10px 26px var(--shadow) !important;
+  width:100% !important;max-width:100% !important;
+}
+.main .ts-balance,.main .trade-strip .setting-box{
+  background:var(--panel-2) !important;border:1px solid var(--line) !important;border-radius:12px !important;
+}
+.main .ts-trade{
+  background:linear-gradient(135deg,var(--accent-2),#4f46e5) !important;color:#fff !important;
+  border-radius:12px !important;font-weight:850 !important;
+}
+
+/* Quotex-Grade Chart Card */
+.main .chart-card{
+  background:var(--chart-bg) !important;
+  border:1px solid var(--border) !important;
+  border-radius:20px !important;
+  box-shadow:0 20px 48px var(--shadow) !important;
+  overflow:hidden !important;position:relative !important;
+  width:100% !important;max-width:100% !important;min-width:0 !important;
+}
+.main .chart-top{
+  background:var(--nav-bg) !important;
+  border-bottom:1px solid var(--line) !important;
+  padding:8px 10px !important;gap:6px !important;flex-wrap:nowrap !important;
+}
+.main .timeframes{
+  display:flex !important;align-items:center !important;gap:4px !important;
+  overflow-x:auto !important;scrollbar-width:none !important;min-width:0 !important;
+}
+.main .timeframes::-webkit-scrollbar{display:none}
+.main .tf{
+  border-radius:9px !important;padding:5px 10px !important;font-size:11.5px !important;
+  font-weight:800 !important;color:var(--muted) !important;
+  background:var(--panel-2) !important;border:1px solid var(--line) !important;
+  flex:0 0 auto !important;transition:all .14s ease !important;
+}
+.main .tf:hover{color:var(--text) !important;border-color:var(--accent-border) !important}
+.main .tf.active{
+  background:var(--accent) !important;color:#08101c !important;
+  border-color:transparent !important;box-shadow:0 4px 14px var(--accent-soft) !important;
+}
+html[data-vtheme="light"] .main .tf.active{color:#ffffff !important}
+
+.main .chart-tool{
+  background:var(--panel-2) !important;border:1px solid var(--line) !important;
+  color:var(--muted) !important;border-radius:9px !important;
+}
+.main .chart-tool:hover{color:var(--text) !important;border-color:var(--accent-border) !important}
+.main .price-pill{
+  background:var(--accent) !important;color:#08101c !important;
+  font-weight:900 !important;border-radius:8px !important;
+  box-shadow:0 4px 14px var(--shadow) !important;
+}
+html[data-vtheme="light"] .main .price-pill{color:#ffffff !important}
+.main .chart-bottom{
+  padding:6px 12px !important;
+}
+.main .current-price{
+  background:var(--panel) !important;border:1px solid var(--line) !important;
+  color:var(--text) !important;border-radius:999px !important;
+  padding:4px 11px !important;font-size:11px !important;font-weight:800 !important;
+}
+.main .candle-timer{
+  background:var(--panel) !important;border:1px solid var(--line) !important;
+  color:var(--text) !important;border-radius:999px !important;padding:4px 10px !important;
+}
+
+/* Quotex-Style Controls & Order Ticket */
+.main .controls{
+  background:var(--card-grad) !important;
   border:1px solid var(--line) !important;
   border-radius:20px !important;
   padding:14px !important;
+  box-shadow:0 16px 38px var(--shadow) !important;
+  min-width:0 !important;max-width:100% !important;
 }
-.vh-item{
-  border-radius:14px !important;
-  border:1px solid rgba(255,255,255,.05) !important;
-  background:rgba(255,255,255,.025) !important;
-  padding:12px 14px !important;
-  margin-bottom:8px !important;
-}
-html[data-vtheme="light"] .vhp-panel,
-html[data-vtheme="light"] .vh-item{
-  background:#ffffff !important;border-color:#e2e8f0 !important;
-}
-
-/* --- 7. Admin Panel (#vantaAdminPage) --- */
-.vadm-stat,.vadm-card{
-  background:linear-gradient(160deg,#111a31,#0c1325) !important;
+.main .controls .setting-box{
+  background:var(--panel-2) !important;
   border:1px solid var(--line) !important;
-  border-radius:18px !important;
-  box-shadow:0 14px 34px rgba(0,0,0,.3) !important;
-}
-.vadm-stat b{font-variant-numeric:tabular-nums !important}
-.vadm-tab.active{
-  background:linear-gradient(135deg,#f5c542,#e5a524) !important;
-  color:#0b1020 !important;
-  border-color:transparent !important;
-  font-weight:900 !important;
-}
-.vadm-user{
-  border-radius:15px !important;
-  border:1px solid rgba(255,255,255,.06) !important;
-  background:rgba(255,255,255,.025) !important;
-  transition:border-color .14s,background .14s !important;
-}
-.vadm-user:hover{
-  border-color:rgba(245,197,66,.35) !important;
-  background:rgba(255,255,255,.045) !important;
-}
-html[data-vtheme="light"] .vadm-stat,
-html[data-vtheme="light"] .vadm-card,
-html[data-vtheme="light"] .vadm-user{
-  background:#ffffff !important;border-color:#e2e8f0 !important;
-}
-
-/* --- 8. Modals, Sheets & Toasts --- */
-.vfx-sheet,.vadm-modal-box{
-  background:linear-gradient(165deg,#121b33,#0b1121) !important;
-  border:1px solid rgba(255,255,255,.1) !important;
-  border-radius:24px !important;
-  box-shadow:0 28px 70px rgba(0,0,0,.6) !important;
-}
-html[data-vtheme="light"] .vfx-sheet,
-html[data-vtheme="light"] .vadm-modal-box{
-  background:#ffffff !important;border-color:#e2e8f0 !important;
-}
-.toast{
   border-radius:14px !important;
-  border:1px solid rgba(245,197,66,.28) !important;
-  background:rgba(13,20,38,.96) !important;
-  color:#eef2ff !important;
-  box-shadow:0 16px 40px rgba(0,0,0,.48) !important;
-  font-weight:750 !important;
+  min-width:0 !important;
+}
+.main .controls .setting-label{color:var(--muted) !important;font-size:10px !important;font-weight:800 !important}
+.main .controls .setting-value{color:var(--text) !important;font-weight:900 !important;font-variant-numeric:tabular-nums !important}
+.main .controls .small-control{
+  background:var(--panel-3) !important;color:var(--text) !important;
+  border:1px solid var(--line) !important;border-radius:10px !important;
+}
+.main .trade-btn.up-btn{
+  background:linear-gradient(135deg,#0faf59,#08994a) !important;
+  border:0 !important;border-radius:14px !important;color:#fff !important;
+  box-shadow:0 10px 26px rgba(15,175,89,.34) !important;
+  font-weight:900 !important;letter-spacing:.03em !important;
+}
+.main .trade-btn.up-btn:hover{filter:brightness(1.07);transform:translateY(-1px)}
+.main .trade-btn.down-btn{
+  background:linear-gradient(135deg,#ff4757,#e11d48) !important;
+  border:0 !important;border-radius:14px !important;color:#fff !important;
+  box-shadow:0 10px 26px rgba(255,71,87,.32) !important;
+  font-weight:900 !important;letter-spacing:.03em !important;
+}
+.main .trade-btn.down-btn:hover{filter:brightness(1.07);transform:translateY(-1px)}
+.main .clock-btn{
+  background:var(--panel-2) !important;border:1px solid var(--line) !important;
+  color:var(--text) !important;border-radius:14px !important;
 }
 
-/* --- 9. Mobile 60fps Boost (remove expensive blur overhead on phones) --- */
+/* Positions Card */
+.vta-pos{
+  background:var(--card-grad) !important;border:1px solid var(--line) !important;
+  border-radius:20px !important;box-shadow:0 14px 34px var(--shadow) !important;
+  color:var(--text) !important;
+}
+.vta-pos-cell{
+  background:var(--panel-2) !important;border:1px solid var(--line) !important;
+  border-radius:13px !important;min-width:0 !important;
+}
+.vta-pos-cell span{color:var(--muted) !important}
+.vta-pos-cell b{color:var(--text) !important;font-variant-numeric:tabular-nums !important}
+
+/* --- DESKTOP QUOTEX 2-COLUMN WORKSPACE (>= 960px) --- */
+@media (min-width:960px){
+  .main .mobile-layout{
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) 290px !important;
+    column-gap:14px !important;
+    row-gap:12px !important;
+    align-items:stretch !important;
+  }
+  .main .mobile-layout > .info-cards,
+  .main .mobile-layout > .trade-strip,
+  .main .mobile-layout > .vta-pos,
+  .main .mobile-layout > #vtaPosCard,
+  .main .mobile-layout > .open-trades-section,
+  .main .mobile-layout > .history-section{
+    grid-column:1 / -1 !important;
+  }
+  .main .mobile-layout > .chart-card{
+    grid-column:1 !important;
+    min-height:470px !important;
+    height:510px !important;
+    margin:0 !important;
+  }
+  .main .mobile-layout > .controls{
+    grid-column:2 !important;
+    margin:0 !important;
+    display:flex !important;
+    flex-direction:column !important;
+    justify-content:space-between !important;
+    gap:14px !important;
+    padding:16px !important;
+  }
+  .main .mobile-layout > .controls .settings-row{
+    display:flex !important;
+    flex-direction:column !important;
+    gap:12px !important;
+  }
+  .main .mobile-layout > .controls .setting-box{
+    height:68px !important;
+    padding:10px 12px !important;
+  }
+  .main .mobile-layout > .controls .trade-buttons{
+    display:grid !important;
+    grid-template-columns:1fr !important;
+    gap:10px !important;
+    margin-top:auto !important;
+  }
+  .main .mobile-layout > .controls .clock-btn{display:none !important}
+  .main .mobile-layout > .controls .trade-btn{
+    height:62px !important;min-height:62px !important;font-size:16px !important;
+  }
+}
+
+/* --- MOBILE RESPONSIVE POLISH (< 960px) — ZERO OVERFLOW --- */
+@media (max-width:959px){
+  .main .chart-card{
+    height:clamp(300px,45vh,410px) !important;
+    min-height:300px !important;
+  }
+  .main .controls{
+    margin-top:10px !important;
+    padding:12px !important;
+  }
+  .main .controls .settings-row{
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:8px !important;
+  }
+  .main .controls .setting-box{height:52px !important}
+  .main .trade-btn{min-height:50px !important;font-size:14.5px !important}
+}
 @media (max-width:899px){
   .header,.bottom-nav,.vfx-modal,.vadm-modal,#vantaPinModal{
-    backdrop-filter:none !important;
-    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
   }
-  .vd-balance{padding:20px 18px !important;border-radius:20px !important}
   .vd-actions{gap:10px !important}
   .vd-btn{height:48px !important;font-size:13.5px !important;border-radius:14px !important}
-  .vwh-balance{padding:20px 16px !important;border-radius:20px !important}
 }
-@media (max-width:430px){
-  .vd-title,.vw-page-title{font-size:21px !important}
-  .vd-balance-value,.vwh-total{font-size:28px !important}
+@media (max-width:520px){
+  .main .info-cards{gap:6px !important}
+  .main .info-card{padding:9px 8px !important;border-radius:13px !important}
+  .main .ic-label{font-size:8.5px !important}
+  .main .ic-value{font-size:clamp(12px,3.6vw,15px) !important}
+  .main .ic-total,.main .ic-msg{font-size:9.5px !important}
+  .main .chart-card{border-radius:16px !important}
+  .main .chart-tools{gap:3px !important}
+  .main .chart-tool{width:26px !important;height:26px !important}
+  .main .tf{padding:4px 7px !important;font-size:10.5px !important}
+  .vta-pos-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:8px !important}
   .vfx-sheet,.vadm-modal-box{border-radius:20px !important}
 }
 </style>

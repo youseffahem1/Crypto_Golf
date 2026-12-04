@@ -5249,6 +5249,159 @@ function drawCandles(width, height, bounds) {
 
 
 /* =========================================================
+   QUOTEX-STYLE LIVE OPEN TRADE OVERLAY ON CHART CANVAS
+   Draws:
+     * Translucent live Profit (green) / Loss (red) zone between
+       entry price and current live price
+     * Luminous entry price laser line + pulsing radar entry dot
+     * Expanding cinematic burst ring when a trade first opens
+     * Live vertical delta beam + glowing floating P/L pill
+   Expired trades (00:00) immediately leave the chart.
+========================================================= */
+function drawOpenTradesOverlay(width, height, bounds) {
+    if (!Array.isArray(trades) || !trades.length) return;
+    const activeCoin = window.vantaActiveCoin || "GOLF";
+    const nowMs = Date.now();
+    const openOnChart = trades.filter(t =>
+        (t.symbol || "GOLF") === activeCoin &&
+        !t.result &&
+        (typeof vantaIsExpired !== "function" || !vantaIsExpired(t, nowMs))
+    );
+    if (!openOnChart.length) return;
+
+    const plotLeft = CHART.paddingLeft;
+    const plotRight = width - CHART.paddingRight;
+    const plotTop = CHART.paddingTop;
+    const plotBottom = height - CHART.paddingBottom;
+    const visible = getChartData();
+    const liveX = visible.length
+        ? candleX(visible.length - 1, visible.length, width)
+        : (plotRight - 24);
+    const liveY = clamp(priceToY(currentPrice), plotTop, plotBottom);
+    const pulse = (Math.sin(performance.now() / 280) + 1) * 0.5; // 0..1 smooth
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plotLeft, plotTop, Math.max(1, plotRight - plotLeft), Math.max(1, plotBottom - plotTop));
+    ctx.clip();
+
+    openOnChart.forEach((trade, idx) => {
+        const entry = Number(trade.entryPrice) || 0;
+        if (!(entry > 0)) return;
+        const isUp = trade.direction === "UP" || trade.direction === "BUY";
+        const entryY = clamp(priceToY(entry), plotTop + 2, plotBottom - 2);
+        const val = (typeof closeValueFor === "function") ? closeValueFor(trade) : Number(trade.amount || 0);
+        const pnl = val - Number(trade.amount || 0);
+        const winning = pnl >= 0;
+
+        const dirRgb = isUp ? "15,175,89" : "255,71,87";
+        const pnlRgb = winning ? "16,185,129" : "244,63,94";
+        const pnlHex = winning ? "#10b981" : "#f43f5e";
+
+        /* 1. Shaded Profit / Loss Zone between entryY and liveY */
+        const zoneTop = Math.min(entryY, liveY);
+        const zoneH = Math.abs(liveY - entryY);
+        if (zoneH > 1.5) {
+            const grad = ctx.createLinearGradient(0, entryY, 0, liveY);
+            grad.addColorStop(0, `rgba(${pnlRgb},0.05)`);
+            grad.addColorStop(1, `rgba(${pnlRgb},0.22)`);
+            ctx.fillStyle = grad;
+            ctx.fillRect(plotLeft, zoneTop, plotRight - plotLeft, zoneH);
+        }
+
+        /* 2. Glowing horizontal entry laser line */
+        ctx.save();
+        ctx.strokeStyle = `rgba(${dirRgb},0.92)`;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 4]);
+        ctx.shadowColor = `rgba(${dirRgb},0.65)`;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.moveTo(plotLeft, entryY);
+        ctx.lineTo(plotRight, entryY);
+        ctx.stroke();
+        ctx.restore();
+
+        /* 3. Vertical live delta beam connecting entryY -> liveY */
+        if (zoneH > 3) {
+            ctx.save();
+            ctx.strokeStyle = `rgba(${pnlRgb},0.85)`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(liveX, entryY);
+            ctx.lineTo(liveX, liveY);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        /* 4. Cinematic expanding entry burst ring (first 1.3s after opening) */
+        const ageMs = Math.max(0, nowMs - Number(trade.startTime || 0));
+        if (ageMs < 1300) {
+            const p = ageMs / 1300;
+            const r = 8 + p * 54;
+            ctx.save();
+            ctx.strokeStyle = `rgba(${dirRgb},${(1 - p) * 0.85})`;
+            ctx.lineWidth = 2.5 * (1 - p) + 0.6;
+            ctx.beginPath();
+            ctx.arc(liveX, entryY, r, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        /* 5. Continuous radar pulse ring + crisp entry anchor dot */
+        ctx.save();
+        ctx.strokeStyle = `rgba(${dirRgb},${0.22 + pulse * 0.45})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(liveX, entryY, 7 + pulse * 7, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = `rgb(${dirRgb})`;
+        ctx.shadowColor = `rgba(${dirRgb},0.85)`;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(liveX, entryY, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+        ctx.restore();
+
+        /* 6. Floating Live P/L pill right on the left side of the entry beam */
+        const sign = pnl >= 0 ? "+" : "−";
+        const pnlText = `${isUp ? "▲" : "▼"} ${money(trade.amount)}  ${sign}${money(Math.abs(pnl))}`;
+        ctx.save();
+        ctx.font = "800 10.5px Inter, sans-serif";
+        const tw = ctx.measureText(pnlText).width;
+        const pillW = tw + 18;
+        const pillH = 22;
+        const pillX = clamp(plotLeft + 10, plotLeft + 6, Math.max(plotLeft + 6, plotRight - pillW - 140));
+        const pillY = clamp(entryY - pillH / 2 - idx * 25, plotTop + 6, plotBottom - pillH - 6);
+
+        ctx.fillStyle = winning ? "rgba(6,78,59,0.92)" : "rgba(136,19,55,0.92)";
+        ctx.strokeStyle = pnlHex;
+        ctx.lineWidth = 1.2;
+        ctx.shadowColor = `rgba(${pnlRgb},0.45)`;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(pillX, pillY, pillW, pillH, 999);
+        else ctx.rect(pillX, pillY, pillW, pillH);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(pnlText, pillX + 9, pillY + pillH / 2 + 0.5);
+        ctx.restore();
+    });
+
+    ctx.restore();
+}
+
+
+/* =========================================================
    CURRENT PRICE LINE
 ========================================================= */
 
@@ -5423,6 +5576,13 @@ function renderChart() {
 
 
     drawCandles(
+        width,
+        height,
+        bounds
+    );
+
+
+    drawOpenTradesOverlay(
         width,
         height,
         bounds
@@ -6251,10 +6411,10 @@ function createMarker(trade) {
             </div>
 
             <div class="trade-details">
-            <div class="trade-id">${trade.id}</div>
+            <div class="trade-id">${money(trade.amount)}</div>
             <div class="trade-time" data-marktime="${trade.id}">${formatTime(vantaTimeLeft(trade))}</div>
-            <div class="trade-price">${trade.direction} • ${price(trade.entryPrice)}</div>
-                <div class="trade-signal">${trade.direction === "UP" ? "GREEN ▲ WITHDRAW" : "RED ▼ SELL"}</div>
+            <div class="trade-price">${trade.direction === "UP" ? "BUY" : "SELL"} • ${price(trade.entryPrice)}</div>
+                <div class="trade-signal">${trade.direction === "UP" ? "▲ ACTIVE UP" : "▼ ACTIVE DOWN"}</div>
             </div>
         </div>
     `;
@@ -22608,6 +22768,47 @@ html[data-vtheme="light"] .main .price-pill{color:#ffffff !important}
   .vta-pos-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:8px !important}
   .vfx-sheet,.vadm-modal-box{border-radius:20px !important}
 }
+/* --- QUOTEX CINEMATIC TRADE MARKER BADGE --- */
+@keyframes vantaMarkerPop{
+  0%{opacity:0;transform:translateY(-50%) scale(.75)}
+  70%{opacity:1;transform:translateY(-50%) scale(1.06)}
+  100%{opacity:1;transform:translateY(-50%) scale(1)}
+}
+.trade-line{display:none !important}
+.trade-label{
+  height:auto !important;
+  padding:6px 11px 6px 7px !important;
+  border-radius:12px !important;
+  gap:8px !important;
+  background:rgba(13,20,38,.94) !important;
+  backdrop-filter:blur(8px);
+  box-shadow:0 10px 28px rgba(0,0,0,.48) !important;
+  animation:vantaMarkerPop .28s cubic-bezier(.22,1,.36,1) both !important;
+}
+html[data-vtheme="light"] .trade-label{
+  background:rgba(255,255,255,.96) !important;
+  color:#0f172a !important;
+  box-shadow:0 10px 26px rgba(15,23,42,.16) !important;
+}
+.trade-label.up{
+  border:1.5px solid rgba(15,175,89,.85) !important;
+  box-shadow:0 8px 24px rgba(15,175,89,.28) !important;
+}
+.trade-label.down{
+  border:1.5px solid rgba(255,71,87,.85) !important;
+  box-shadow:0 8px 24px rgba(255,71,87,.28) !important;
+}
+.trade-label .trade-arrow{
+  width:24px !important;height:24px !important;border-radius:8px !important;
+  display:grid !important;place-items:center !important;font-size:13px !important;font-weight:950 !important;
+  color:#fff !important;flex:0 0 24px !important;
+}
+.trade-label.up .trade-arrow{background:linear-gradient(135deg,#0faf59,#059669) !important}
+.trade-label.down .trade-arrow{background:linear-gradient(135deg,#ff4757,#e11d48) !important}
+.trade-label .trade-id{font-size:11px !important;font-weight:950 !important;color:var(--text) !important}
+.trade-label .trade-time{font-size:10px !important;font-weight:850 !important;color:#f5c542 !important;font-variant-numeric:tabular-nums}
+.trade-label .trade-price{font-size:9px !important;color:var(--muted) !important;font-variant-numeric:tabular-nums}
+.trade-label .trade-signal{font-size:8px !important;letter-spacing:.06em !important}
 </style>
 </body>
 </html>

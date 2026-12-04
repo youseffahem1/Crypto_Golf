@@ -21354,7 +21354,7 @@ html[data-theme="light"] .vst-warn-banner{background:rgba(245,158,11,.12);color:
 .vst-theme-opt b{font-size:13px;font-weight:850;color:var(--text)}
 .vst-theme-opt small{font-size:11px;color:var(--muted)}
 
-/* --- REAL HIDE BALANCE PRIVACY MODE --- */
+/* --- REAL HIDE BALANCE PRIVACY MODE (shows ********) --- */
 body.vanta-hide-balance #balance,
 body.vanta-hide-balance #stripBalance,
 body.vanta-hide-balance #vdBalance,
@@ -21364,6 +21364,9 @@ body.vanta-hide-balance #icLoss,
 body.vanta-hide-balance #icInvested,
 body.vanta-hide-balance #icInvestedTotal,
 body.vanta-hide-balance #vtpVal,
+body.vanta-hide-balance #vtpProfit,
+body.vanta-hide-balance #vtpInvest,
+body.vanta-hide-balance #vtpPerf,
 body.vanta-hide-balance #vtaPInv,
 body.vanta-hide-balance #vtaPVal,
 body.vanta-hide-balance #vtaPPnl,
@@ -21373,9 +21376,51 @@ body.vanta-hide-balance .vd-balance-value,
 body.vanta-hide-balance .balance-amount,
 body.vanta-hide-balance .ts-value,
 body.vanta-hide-balance .vwh-val{
-  filter:blur(7px) !important;
+  font-size:0 !important;
+  color:transparent !important;
   user-select:none !important;
-  transition:filter .2s ease;
+  filter:none !important;
+}
+body.vanta-hide-balance .vd-balance-value *,
+body.vanta-hide-balance .vw-hero-val *{
+  display:none !important;
+}
+body.vanta-hide-balance #balance::before,
+body.vanta-hide-balance #stripBalance::before,
+body.vanta-hide-balance #vdBalance::before,
+body.vanta-hide-balance #vwTotal::before,
+body.vanta-hide-balance #icProfit::before,
+body.vanta-hide-balance #icLoss::before,
+body.vanta-hide-balance #icInvested::before,
+body.vanta-hide-balance #icInvestedTotal::before,
+body.vanta-hide-balance #vtpVal::before,
+body.vanta-hide-balance #vtpProfit::before,
+body.vanta-hide-balance #vtpInvest::before,
+body.vanta-hide-balance #vtpPerf::before,
+body.vanta-hide-balance #vtaPInv::before,
+body.vanta-hide-balance #vtaPVal::before,
+body.vanta-hide-balance #vtaPPnl::before,
+body.vanta-hide-balance #potentialReturn::before,
+body.vanta-hide-balance .vw-hero-val::before,
+body.vanta-hide-balance .vd-balance-value::before,
+body.vanta-hide-balance .balance-amount::before,
+body.vanta-hide-balance .ts-value::before,
+body.vanta-hide-balance .vwh-val::before{
+  content:"********";
+  font-size:15px !important;
+  letter-spacing:.12em;
+  color:var(--text) !important;
+  font-weight:900;
+  line-height:1.2;
+}
+body.vanta-hide-balance .vd-balance-value::before,
+body.vanta-hide-balance .vw-hero-val::before{
+  font-size:30px !important;
+}
+body.vanta-hide-balance #vtpProfit::before,
+body.vanta-hide-balance #vtpInvest::before,
+body.vanta-hide-balance #vtpPerf::before{
+  font-size:20px !important;
 }
 
 /* --- LIVE THEME VARIANTS --- */

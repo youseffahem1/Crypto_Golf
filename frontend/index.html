@@ -4384,22 +4384,17 @@ async function vantaPollPrice() {
             if (dm.regimeLeft <= 0) {
                 const r = random(0, 100);
                 dm.dir = r < 46 ? 1 : (r < 92 ? -1 : 0);
-                dm.impulse = random(1.5, 4.6);
-                dm.regimeLeft = 5000 + random(0, 14000);
+                dm.impulse = random(0.8, 2.0);
+                dm.regimeLeft = 10000 + random(0, 20000);
             }
-            /* Noticeable per-tick moves so even a single new 1-minute candle
-               closes with a real multi-percent body — up too high and it
-               pins on the band, too low and bodies vanish again. The pull
-               back to the anchor is kept gentle so each short trend (up or
-               down) gets to travel a few percent before the market flips,
-               which is what lets a live value move clearly above/below the
-               stake instead of shivering on the spot. */
-            const drift = dm.dir * currentPrice * (0.0045 * dm.impulse) * (dt / 1000);
-            const shake = (Math.random() - 0.5) * currentPrice * 0.012 * (dt / 1000);
-            const pull = (VANTA_GOLF_WALK_ANCHOR - currentPrice) * 0.0008;
+            /* Natural per-tick moves so each 1-minute candle forms smoothly
+               at a realistic pace — neither racing wildly nor frozen. */
+            const drift = dm.dir * currentPrice * (0.0010 * dm.impulse) * (dt / 1000);
+            const shake = (Math.random() - 0.5) * currentPrice * 0.004 * (dt / 1000);
+            const pull = (VANTA_GOLF_WALK_ANCHOR - currentPrice) * 0.0012;
             next = clamp(currentPrice + drift + shake + pull, 0.08, VANTA_GOLF_OSC_HIGH - 0.02);
         } else {
-            next = clamp(currentPrice + (Math.random() - 0.5) * currentPrice * 0.004, 0.02, currentPrice * 1.05);
+            next = clamp(currentPrice + (Math.random() - 0.5) * currentPrice * 0.002, 0.02, currentPrice * 1.05);
         }
         serverPrice = next;
     }
@@ -4470,7 +4465,7 @@ function updateLiveCandle(now) {
            (that used to punch a fake giant jump into the newest candle). */
         const isGolf = !window.vantaActiveCoin || window.vantaActiveCoin === "GOLF";
         const floor = isGolf ? VANTA_GOLF_OSC_LOW : 0.02;
-        serverPrice = Math.max(floor, currentPrice + (Math.random() - 0.5) * currentPrice * 0.006);
+        serverPrice = Math.max(floor, currentPrice + (Math.random() - 0.5) * currentPrice * 0.002);
     }
 
     chartScaleNow = null;
@@ -4512,7 +4507,7 @@ function updateLiveCandle(now) {
     lastFrameTime = now;
 
     previousPrice = currentPrice;
-    currentPrice += (serverPrice - currentPrice) * Math.min(1, dt / 240);
+    currentPrice += (serverPrice - currentPrice) * (1 - Math.exp(-dt / 650));
 
     candle.close = currentPrice;
     candle.high = Math.max(candle.high, currentPrice);
@@ -19809,6 +19804,13 @@ img, canvas, svg {
   min-width: 0;
   max-width: 100%;
 }
+.vwd-addr-wrap {
+  width: auto !important;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 0%;
+  flex-wrap: wrap !important;
+}
 .vwd-m-quick b,
 .vwd-m-name,
 .vwd-net-chip,
@@ -19858,10 +19860,34 @@ img, canvas, svg {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .vwd-addr-card {
-    align-items: center;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px;
+    align-items: stretch;
+  }
+  .vwd-qr {
+    justify-self: center;
   }
   .vwd-addr-wrap {
+    display: grid !important;
+    width: auto !important;
     min-width: 0;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center;
+    gap: 8px;
+  }
+  .vwd-addr-label {
+    grid-column: 1 / -1;
+  }
+  .vwd-addr {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+  .vwd-copy {
+    justify-self: end;
   }
 }
 
@@ -19875,24 +19901,9 @@ img, canvas, svg {
   .vwd-m-quick > div:last-child {
     grid-column: 1 / -1;
   }
-  .vwd-addr-card {
-    display: grid;
-    grid-template-columns: 82px minmax(0, 1fr);
-    align-items: center;
-  }
   .vwd-qr {
-    width: 82px;
-    height: 82px;
-  }
-  .vwd-addr-wrap {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .vwd-addr-label {
-    grid-column: 1 / -1;
-  }
-  .vwd-addr {
-    max-width: 100%;
+    width: 82px !important;
+    height: 82px !important;
   }
 }
 
@@ -19912,12 +19923,9 @@ img, canvas, svg {
   .vwd-tab {
     font-size: 9.5px;
   }
-  .vwd-addr-card {
-    grid-template-columns: 72px minmax(0, 1fr);
-  }
   .vwd-qr {
-    width: 72px;
-    height: 72px;
+    width: 72px !important;
+    height: 72px !important;
   }
 }
 

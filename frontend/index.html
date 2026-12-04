@@ -9315,7 +9315,13 @@ async function vantaHandleEntry() {
     return 0;
   }
 
-  function priceOf(sym){ var p=state.prices[sym]; if(typeof p==='number'&&p>0)return p; return VWD_DEFAULT[sym]||0; }
+  function priceOf(sym){
+    var sp = window.vantaServerPrices && Number(window.vantaServerPrices[sym]);
+    if(typeof sp==='number'&&sp>0) return sp;
+    var p=state.prices[sym];
+    if(typeof p==='number'&&p>0) return p;
+    return VWD_DEFAULT[sym]||0;
+  }
   /* The practice swap prices with priceOf(), so anything that later values a
      practice platform holding — the dashboard's "Move to Wallet" button
      (.ic-btn) and its profit/invested cards — must reuse this exact price or
@@ -9405,6 +9411,7 @@ async function vantaHandleEntry() {
     var te=$('vwdTotal'); if(te) te.textContent=t;
     var th=$('vwdHoldings'); if(th) th.textContent=holdings;
     var tc=$('vwdHoldingsCount'); if(tc) tc.textContent=holdings+' '+(holdings===1?'asset':'assets');
+    buildChips();
   }
 
   /* ---------- Wallet-page asset cards ----------
@@ -9689,8 +9696,20 @@ async function vantaHandleEntry() {
   function loadBackendLayout(){
     if(!hasToken()) return;
     vantaApi('/api/wallet/layout').catch(function(){ return null; }).then(function(d){
-      if(!d||!d.deposit_addresses)return;
-      for(var k in d.deposit_addresses){ state.backend[String(k).toUpperCase()]=d.deposit_addresses[k]; }
+      if(!d)return;
+      if(d.deposit_addresses){
+        for(var k in d.deposit_addresses){ state.backend[String(k).toUpperCase()]=d.deposit_addresses[k]; }
+      }
+      if(d.wallet_balances && typeof d.wallet_balances==='object'){
+        if(!window.vantaWalletBalances || typeof window.vantaWalletBalances!=='object') window.vantaWalletBalances={};
+        Object.assign(window.vantaWalletBalances, d.wallet_balances);
+      }
+      if(d.trading_balances && typeof d.trading_balances==='object'){
+        if(!window.vantaCoinBalances || typeof window.vantaCoinBalances!=='object') window.vantaCoinBalances={};
+        Object.assign(window.vantaCoinBalances, d.trading_balances);
+      }
+      buildChips();
+      render();
       if(!modal.hidden) syncModal();
     });
   }
@@ -9737,6 +9756,11 @@ async function vantaHandleEntry() {
 
   /* ---------- Hook into page nav / global syncs ---------- */
   function vwdLoad(){ buildChips(); render(); paintInlineLogos(); vwdRefreshPrices(); loadBackendLayout(); }
+  window.vantaRenderWalletAssets = function(){
+    buildChips();
+    render();
+    if(modal && !modal.hidden) syncModal();
+  };
 
   if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded',boot); } else { boot(); }
   setInterval(function(){ if(pageEl && pageEl.classList.contains('vw-active')) vwdRefreshPrices(); },20000);
@@ -10699,6 +10723,7 @@ async function vantaHandleEntry() {
     const ba=$('vwhAbc'); if(ba) ba.textContent=amtOf('ABC').toLocaleString('en-US',{maximumFractionDigits:6});
     const bg=$('vwhGolf'); if(bg) bg.textContent=amtOf('GOLF').toLocaleString('en-US',{maximumFractionDigits:6});
     const bn=$('vwhNova'); if(bn) bn.textContent=amtOf('NOVA').toLocaleString('en-US',{maximumFractionDigits:6});
+    if(typeof window.vantaRenderWalletAssets==='function') window.vantaRenderWalletAssets();
   };
   window.vantaSyncGolfUI=function(stats){
     const priceEl=$('vfxGolfPrice'); if(priceEl)priceEl.textContent='$'+Number(stats.price_usdt).toFixed(4);
@@ -13481,7 +13506,16 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     if(!vantaToken())return;
     vantaApi('/api/wallet/layout').then(layout=>{
       window.vantaWalletLayout=layout||null;
-      renderWalletSplit();
+      if(layout && layout.wallet_balances && typeof layout.wallet_balances==='object'){
+        if(!window.vantaWalletBalances || typeof window.vantaWalletBalances!=='object') window.vantaWalletBalances={};
+        Object.assign(window.vantaWalletBalances, layout.wallet_balances);
+      }
+      if(layout && layout.trading_balances && typeof layout.trading_balances==='object'){
+        if(!window.vantaCoinBalances || typeof window.vantaCoinBalances!=='object') window.vantaCoinBalances={};
+        Object.assign(window.vantaCoinBalances, layout.trading_balances);
+      }
+      if(typeof window.vantaSyncWalletUI==='function') window.vantaSyncWalletUI();
+      else renderWalletSplit();
     }).catch(()=>{});
   }
   window.vantaRefreshWalletSplit=vantaRefreshWalletSplit;
@@ -13504,10 +13538,10 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
       /* The button is the transfer's direction control, so it has to name the
          direction it will actually perform. Whichever side holds more is the
          one worth offering to move. */
-      const out=trading>amt?'TO_TRADING':'TO_WALLET';
+      const out=amt>trading?'TO_TRADING':'TO_WALLET';
       const label=out==='TO_TRADING'?'Move to Trading':'Move to Wallet';
       return '<div class="vfx-hold vfx-hold-dw"><b>'+sym+'</b><span>'+coinFmt(amt)+' <em>≈ '+money(usd)+'</em>'
-        +'<i class="vfx-move-wallet">'+(out==='TO_TRADING'?'Wallet':'Trading')+' '+coinFmt(out==='TO_TRADING'?amt:trading)+' '+sym+'</i></span>'
+        +'<i class="vfx-move-wallet">Trading '+coinFmt(trading)+' '+sym+'</i></span>'
         +'<button class="vfx-dw" type="button" data-move-sym="'+sym+'" data-move-dir="'+out+'">'+label+'</button>'
         +'<button class="vfx-dw" type="button" data-send-sym="'+sym+'">Send</button>'
         +(withDw?'<button class="vfx-dw" type="button" data-dw-sym="'+sym+'">Deposit / Withdraw</button>':'')

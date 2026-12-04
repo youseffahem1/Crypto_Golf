@@ -233,6 +233,26 @@ def _payout_for_price(trade: models.Trade, exit_price: float) -> tuple[float, fl
     return payout, round(payout - amount, 6)
 
 
+def _expired_payout_for_price(trade: models.Trade, exit_price: float) -> tuple[float, float]:
+    """(payout, signed profit) when a trade's timer reaches 00:00 without being
+    sold early.
+
+    Rule:
+      * If the trade finishes in a LOSS at 00:00 (even by $1 / $0.01), the
+        entire staked amount is forfeited: payout = 0.0 (balance is NOT
+        credited) and profit = -amount.
+      * If the trade finishes in PROFIT or breakeven (>= 0) at 00:00, normal
+        mark-to-market payout applies.
+      * Selling BEFORE 00:00 uses `_payout_for_price` directly, so the user
+        keeps whatever live value remains and their balance is updated.
+    """
+    payout, profit = _payout_for_price(trade, exit_price)
+    if profit < 0:
+        amount = float(trade.amount or 0.0)
+        return 0.0, round(-amount, 6)
+    return payout, profit
+
+
 def _book_result(trade: models.Trade, exit_price: float, profit: float) -> None:
     """Write a REALIZED result onto the row. Only ever called at settlement
     time — the frozen columns are the non-realized counterpart and are written
@@ -266,7 +286,7 @@ def _mark_to_frozen(trade: models.Trade) -> float:
         # Defensive only: a settled-from-frozen row always has a price, because
         # _freeze_row() writes the price and the profit together or not at all.
         exit_price = float(trade.entry_price or 0.0) or 1.0
-    payout, profit = _payout_for_price(trade, exit_price)
+    payout, profit = _expired_payout_for_price(trade, exit_price)
     _book_result(trade, exit_price, profit)
     return payout
 
@@ -287,7 +307,7 @@ def _freeze_row(db: Session, trade: models.Trade) -> bool:
     if trade.frozen_exit_price is not None:
         return False
     exit_price = _live_exit_price(db, trade)
-    _payout, profit = _payout_for_price(trade, exit_price)
+    _payout, profit = _expired_payout_for_price(trade, exit_price)
     trade.frozen_exit_price = round(exit_price, 8)
     trade.frozen_profit = profit
     trade.frozen_at = datetime.utcnow()
@@ -363,6 +383,20 @@ def realized_split(db: Session, user_id: str, symbol: str | None = None) -> dict
                     row["available"] += p
             elif p < 0:
                 row["loss"] += p
+
+    credit_query = db.query(models.AdminProfitCredit).filter_by(user_id=user_id)
+    if symbol:
+        credit_query = credit_query.filter_by(symbol=symbol.strip().upper())
+    for credit in credit_query.all():
+        sym = (credit.symbol or "GOLF").strip().upper()
+        amount = float(credit.amount or 0.0)
+        remaining = float(credit.remaining_amount or 0.0)
+        profit += amount
+        available += remaining
+        if symbol is None:
+            row = by_symbol.setdefault(sym, {"profit": 0.0, "loss": 0.0, "available": 0.0})
+            row["profit"] += amount
+            row["available"] += remaining
 
     out = {
         "profit": round(profit, 8),
@@ -787,7 +821,10 @@ def expire_due_trades(db: Session, now: datetime | None = None, limit: int = 500
 
             credited = 0.0
             for live in live_trades:
-                credited += _mark_to_market(db, live)
+                exit_price = _live_exit_price(db, live)
+                payout, profit = _expired_payout_for_price(live, exit_price)
+                _book_result(live, exit_price, profit)
+                credited += payout
                 live.settled_at = now
                 live.close_reason = "EXPIRED"
 

@@ -5658,8 +5658,10 @@ function vantaFreezeDemoTrade(trade, now) {
     const amount = Number(trade.amount) || 0;
     const sell = trade.direction === "DOWN" || trade.direction === "SELL";
     const value = vantaPayoutFor(amount, entry, px, sell);
+    const rawProfit = value - amount;
     trade.frozenExitPrice = px;
-    trade.frozenProfit = value - amount;
+    /* Timer finished in a loss -> entire stake is lost ($0 returned, balance stays unchanged). */
+    trade.frozenProfit = rawProfit < 0 ? -amount : rawProfit;
     return true;
 }
 
@@ -5903,6 +5905,7 @@ function vantaLiftAcctReset() {
 async function closePositions(list) {
     if (accountMode === "demo") {
         list.forEach(t => {
+            vantaFreezeDemoTrade(t, Date.now());
             const value = closeValueFor(t);
             const profit = value - Number(t.amount);
             demoBalance += value;
@@ -13956,7 +13959,7 @@ html.vanta-nav-lock,body.vanta-nav-lock{overflow:hidden;overscroll-behavior:none
 <div class="vadm-modal" id="vadmModal" role="dialog" aria-modal="true" aria-hidden="true">
     <div class="vadm-modal-box">
         <div class="vadm-modal-head">
-            <h3>Add balance</h3>
+            <h3 id="vadmModalTitle">Add balance</h3>
             <button type="button" class="vadm-x" id="vadmClose" aria-label="Close">✕</button>
         </div>
         <p class="vadm-target" id="vadmTarget">—</p>
@@ -13969,7 +13972,7 @@ html.vanta-nav-lock,body.vanta-nav-lock{overflow:hidden;overscroll-behavior:none
             <button type="button" data-amt="1000">+1,000</button>
         </div>
         <input id="vadmAmount" class="vadm-input" type="number" min="0.01" step="any" inputmode="decimal" placeholder="0.00">
-        <p class="vadm-note">Updates the user's REAL balance in PostgreSQL atomically and writes an immutable ledger record — the change applies immediately to their live wallet.</p>
+        <p class="vadm-note" id="vadmAmountNote">Updates the user's trading balance atomically and writes an immutable ledger record.</p>
         <div class="vadm-btn-row">
             <button type="button" id="vadmCancel" class="vadm-btn ghost">Cancel</button>
             <button type="button" id="vadmConfirm" class="vadm-btn solid">Add balance</button>
@@ -14001,6 +14004,7 @@ html.vanta-nav-lock,body.vanta-nav-lock{overflow:hidden;overscroll-behavior:none
         <div class="vadm-btn-row">
             <button type="button" class="vadm-btn ghost" id="vadmDViewTx">View transactions</button>
             <button type="button" class="vadm-btn solid" id="vadmDAddBalance">Add balance</button>
+            <button type="button" class="vadm-btn solid" id="vadmDAddProfit">Add profit</button>
             <button type="button" class="vadm-btn danger" id="vadmDDelete">Delete user</button>
         </div>
     </div>
@@ -14350,8 +14354,9 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
       amtHtml=fmt(it.amount)+' <span class="t-symbol">'+esc(from)+'</span>';
     } else if(it.type==='CREDIT'){
       icon='💰';
-      title='Balance credit <span class="t-symbol">'+esc(it.symbol)+'</span>';
-      meta=who+'ledger #'+esc(String(it.id||'').slice(0,8));
+      const isProfit=it.meta&&it.meta.tx_type==='ADMIN_PROFIT';
+      title=(isProfit?'Profit credit':'Balance credit')+' <span class="t-symbol">'+esc(it.symbol)+'</span>';
+      meta=who+esc(it.note||('ledger #'+String(it.id||'').slice(0,8)));
       amtCls='in';
       amtHtml='+ '+fmt(it.amount)+' <span class="t-symbol">'+esc(it.symbol)+'</span>';
     } else {
@@ -14395,6 +14400,7 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
       r.addEventListener('click',e=>{ if(e.target.closest('.vadm-btn-sm')) return; openDetails(r.dataset.uid); });
     });
     list.querySelectorAll('[data-credit]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openCredit(b.dataset.uid,b.dataset.email); }));
+    list.querySelectorAll('[data-profit]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openProfitCredit(b.dataset.uid,b.dataset.email); }));
     list.querySelectorAll('[data-detail]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openDetails(b.dataset.uid); }));
     list.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openTxModal(b.dataset.uid,b.dataset.email); }));
     list.querySelectorAll('[data-role]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); toggleRole(b.dataset.uid,b.dataset.make==='1'); }));
@@ -14416,6 +14422,7 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
       +'<div class="vadm-u-role">'+(u.is_admin?'<span class="admin">ADMIN</span>':'<span class="user">USER</span>')+'</div>'
       +'<div class="vadm-u-actions">'
       +'<button type="button" class="vadm-btn-sm" data-credit="'+esc(u.id)+'" data-email="'+esc(u.email)+'">+ Add</button>'
+      +'<button type="button" class="vadm-btn-sm" data-profit="'+esc(u.id)+'" data-email="'+esc(u.email)+'">+ Profit</button>'
       +'<button type="button" class="vadm-btn-sm" data-detail="'+esc(u.id)+'">Details</button>'
       +'<button type="button" class="vadm-btn-sm act" data-act="'+esc(u.id)+'" data-email="'+esc(u.email)+'">Tx</button>'
       +'<button type="button" class="vadm-btn-sm role" data-role="'+esc(u.id)+'" data-make="'+(u.is_admin?'0':'1')+'">'
@@ -14551,13 +14558,35 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
 
   /* ---------------- Add balance ---------------- */
   let modalUser={id:null,email:null};
+  let modalAction='balance';
   function openCredit(userId,email){
     modalUser={id:userId,email:email};
+    modalAction='balance';
     $('vadmTarget').textContent=email;
     $('vadmAmount').value='';
     const sel=$('vadmCoin');
     sel.innerHTML=COINS.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
     sel.value='USDT';
+    $('vadmModalTitle').textContent='Add balance';
+    $('vadmAmountNote').textContent="Adds the selected coin to this user's trading balance and records the adjustment.";
+    $('vadmConfirm').textContent='Add balance';
+    $('vadmModal').classList.add('open');
+    $('vadmModal').setAttribute('aria-hidden','false');
+    setTimeout(()=>$('vadmAmount').focus({preventScroll:true}),80);
+  }
+  function openProfitCredit(userId,email){
+    modalUser={id:userId,email:email};
+    modalAction='profit';
+    $('vadmTarget').textContent=email;
+    $('vadmAmount').value='';
+    const sel=$('vadmCoin');
+    const platformCoins=(window.VANTACOINS||[]).filter(c=>c.sub==='Platform token');
+    const options=platformCoins.length?platformCoins.map(c=>c.sym):['GOLF','NOVA','ABC'];
+    sel.innerHTML=options.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
+    sel.value=options.indexOf('GOLF')>=0?'GOLF':options[0];
+    $('vadmModalTitle').textContent='Add profit';
+    $('vadmAmountNote').textContent="Adds this USD amount to the user's Profit for the selected platform coin and credits the same amount to trading USDT. The user can then move the profit to a wallet.";
+    $('vadmConfirm').textContent='Add profit';
     $('vadmModal').classList.add('open');
     $('vadmModal').setAttribute('aria-hidden','false');
     setTimeout(()=>$('vadmAmount').focus({preventScroll:true}),80);
@@ -14566,25 +14595,33 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
     $('vadmModal').classList.remove('open');
     $('vadmModal').setAttribute('aria-hidden','true');
     modalUser={id:null,email:null};
+    modalAction='balance';
   }
   async function confirmCredit(){
     if(!modalUser.id){ toast('Select a user first'); return; }
     const amt=($('vadmAmount').value||'').trim();
     const num=Number(amt);
     if(amt===''||!Number.isFinite(num)||num<=0){ toast('Enter an amount greater than 0'); return; }
+    const action=modalAction;
+    const isProfit=action==='profit';
+    const symbol=$('vadmCoin').value;
     const btn=$('vadmConfirm');
     btn.disabled=true; btn.textContent='Adding…';
     try{
-      const r=await vantaApi('/api/admin/users/'+encodeURIComponent(modalUser.id)+'/balance',{method:'POST',body:JSON.stringify({symbol:$('vadmCoin').value,amount:amt})});
-      const after=r.balance_after||{};
-      toast('Added '+amt+' '+r.symbol+' → new balance '+fmt(after[r.symbol]||0)+' '+r.symbol);
+      const r=await vantaApi('/api/admin/users/'+encodeURIComponent(modalUser.id)+'/'+(isProfit?'profit':'balance'),{method:'POST',body:JSON.stringify({symbol:symbol,amount:amt})});
+      if(isProfit){
+        toast('Added '+money(amt)+' profit for '+r.symbol+' to '+modalUser.email+'. Trading USDT: '+fmt(r.trading_usdt_balance)+'.');
+      } else {
+        const after=r.balance_after||{};
+        toast('Added '+amt+' '+r.symbol+' → new balance '+fmt(after[r.symbol]||0)+' '+r.symbol);
+      }
       closeModal();
       if(detailId) openDetails(detailId);
       if(activeTab==='users') loadUsers();
       if(activeTab==='dash') loadStats();
       if(typeof refreshBalance==='function') await refreshBalance();
     }catch(e){ toast(String(e.message||'Could not add balance')); }
-    finally{ btn.disabled=false; btn.textContent='Add balance'; }
+    finally{ btn.disabled=false; btn.textContent=isProfit?'Add profit':'Add balance'; }
   }
 
   /* ---------------- Role toggle ---------------- */
@@ -14658,6 +14695,7 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
   $('vadmDetailsModal').addEventListener('click',e=>{ if(e.target===$('vadmDetailsModal')) closeDetails(); });
   $('vadmDViewTx').addEventListener('click',()=>{ if(detailId){ const em=detailEmail; closeDetails(); openTxModal(detailId,em); } });
   $('vadmDAddBalance').addEventListener('click',()=>{ if(detailId) openCredit(detailId,detailEmail); });
+  $('vadmDAddProfit').addEventListener('click',()=>{ if(detailId) openProfitCredit(detailId,detailEmail); });
   $('vadmDDelete').addEventListener('click',()=>{ if(detailId){ const em=detailEmail; closeDetails(); askDelete(detailId,em); } });
 
   $('vadmActivityClose').addEventListener('click',closeActivity);

@@ -192,7 +192,7 @@ def _seed_golf(db: Session):
         open_ = price
         pull = (anchor - price) * GOLF_REVERT * CANDLE_INTERVAL_SECONDS
         noise = price * random.uniform(-GOLF_VOL, GOLF_VOL) * 8.0
-        impulse = price * random.uniform(-GOLF_VOL, GOLF_VOL) * 24.0 if random.random() < 0.05 else 0.0
+        impulse = price * random.uniform(-GOLF_VOL, GOLF_VOL) * 16.0 if random.random() < 0.04 else 0.0
         close = _clamp(open_ + pull + noise + impulse, GOLF_FLOOR, ceil)
         high = max(open_, close) + open_ * random.uniform(0.001, 0.005)
         low = min(open_, close) - open_ * random.uniform(0.001, 0.005)
@@ -329,7 +329,7 @@ def tick(db: Session):
     anchor = ceil * 0.98
     pull = (anchor - forming["close"]) * GOLF_REVERT
     noise = forming["close"] * random.uniform(-GOLF_VOL, GOLF_VOL)
-    impulse = forming["close"] * random.uniform(-GOLF_VOL * 6.0, GOLF_VOL * 6.0) if random.random() < 0.08 else 0.0
+    impulse = forming["close"] * random.uniform(-GOLF_VOL * 3.0, GOLF_VOL * 3.0) if random.random() < 0.03 else 0.0
     new_close = _clamp(forming["close"] + pull + noise + impulse, GOLF_FLOOR, min(ceil, PRICE_BAND_HIGH))
 
     if age >= CANDLE_INTERVAL_SECONDS:

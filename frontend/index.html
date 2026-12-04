@@ -19613,6 +19613,114 @@ img, canvas, svg {
   }
 }
 </style>
+<style id="vanta-send-controls-final-fix">
+  /* Send / wallet dialog close controls */
+  #vfxTransferModal .vfx-close,
+  #vfxReceiveModal .vfx-close,
+  #vfxMoveModal .vfx-close,
+  #vfxConvertModal .vfx-close,
+  #vfxDepositModal .vfx-close,
+  #vfxWithdrawModal .vfx-close {
+    width:44px !important;
+    height:44px !important;
+    min-width:44px !important;
+    min-height:44px !important;
+    display:grid !important;
+    place-items:center !important;
+    border-radius:14px !important;
+    font-size:22px !important;
+    line-height:1 !important;
+    pointer-events:auto !important;
+    touch-action:manipulation;
+    cursor:pointer !important;
+    z-index:20;
+  }
+  #vfxTransferModal .vfx-sheet-head,
+  #vfxReceiveModal .vfx-sheet-head,
+  #vfxMoveModal .vfx-sheet-head,
+  #vfxConvertModal .vfx-sheet-head,
+  #vfxDepositModal .vfx-sheet-head,
+  #vfxWithdrawModal .vfx-sheet-head {
+    position:sticky;
+    top:0;
+    z-index:10;
+  }
+
+  /* Trading buttons: BUY and SELL fill the full width, side by side */
+  .controls .trade-buttons {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    width:100%;
+    max-width:none;
+    gap:8px !important;
+  }
+  .controls .trade-buttons .clock-btn {
+    display:none !important;
+  }
+  .controls .trade-btn {
+    width:100%;
+    min-width:0;
+  }
+  .controls .trade-btn-content {
+    width:100%;
+  }
+
+  @media (max-width:899px) {
+    .controls {
+      width:100%;
+      max-width:none !important;
+      box-sizing:border-box;
+    }
+    .controls .trade-buttons {
+      gap:7px !important;
+    }
+  }
+  @media (max-width:430px) {
+    .controls {
+      margin-inline:0;
+      padding:8px !important;
+    }
+    .controls .trade-buttons {
+      grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
+      gap:6px !important;
+    }
+    .controls .trade-btn {
+      min-height:52px !important;
+    }
+  }
+  @media (max-width:340px) {
+    .controls .trade-buttons {
+      gap:5px !important;
+    }
+    .controls .trade-btn {
+      min-height:48px !important;
+    }
+  }
+</style>
+
+<script id="vanta-modal-close-final-js">
+(function(){
+  function closeModal(modal) {
+    if(!modal) return;
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden','true');
+  }
+  document.addEventListener('click', function(e) {
+    const closeButton=e.target.closest('[data-vfx-close]');
+    if(closeButton){
+      e.preventDefault();
+      e.stopPropagation();
+      closeModal(document.getElementById(closeButton.dataset.vfxClose));
+      return;
+    }
+    const modal=e.target.closest('.vfx-modal');
+    if(modal && e.target===modal) closeModal(modal);
+  }, true);
+  document.addEventListener('keydown', function(e) {
+    if(e.key!=='Escape') return;
+    document.querySelectorAll('.vfx-modal.open').forEach(closeModal);
+  });
+})();
+</script>
 </body>
 </html>
 

@@ -3834,7 +3834,7 @@ const VANTA_GOLF_OSC_HIGH = 0.6;
 /* Center the offline demo's random walk near the top-middle of the live
    band so candles open well above the bottom edge and breathe around an
    active price instead of hugging the floor. */
-const VANTA_GOLF_WALK_ANCHOR = VANTA_GOLF_OSC_HIGH * 0.78;
+const VANTA_GOLF_WALK_ANCHOR = (VANTA_GOLF_OSC_LOW + VANTA_GOLF_OSC_HIGH) * 0.55;
 /* Offline demo market state: a persistent, auto-correlated walker so GOLF
    visibly trends (multi-minute up or down momentum), pulls back, then
    trends again — instead of shivering randomly candle to candle. */
@@ -4469,11 +4469,20 @@ async function vantaPollPrice() {
             dm.lastAt = nowAt; dm.seeded = true;
             const dt = Math.min(6000, rawDt);
             dm.regimeLeft -= dt;
-            if (dm.regimeLeft <= 0) {
-                const r = random(0, 100);
-                dm.dir = r < 46 ? 1 : (r < 92 ? -1 : 0);
-                dm.impulse = random(0.7, 1.6);
-                dm.regimeLeft = 12000 + random(0, 22000);
+            if (currentPrice >= VANTA_GOLF_OSC_HIGH - 0.07) {
+                dm.dir = -1;
+                dm.impulse = random(0.8, 1.5);
+                dm.regimeLeft = 9000 + random(0, 9000);
+            } else if (currentPrice <= VANTA_GOLF_OSC_LOW + 0.06) {
+                dm.dir = 1;
+                dm.impulse = random(0.8, 1.5);
+                dm.regimeLeft = 9000 + random(0, 9000);
+            } else if (dm.regimeLeft <= 0) {
+                /* Alternate smoothly between up and down waves so live performance
+                   shows both gains and losses instead of drifting one way. */
+                dm.dir = dm.dir >= 0 ? -1 : 1;
+                dm.impulse = random(0.8, 1.5);
+                dm.regimeLeft = 8000 + random(0, 10000);
             }
             /* Natural per-tick moves so each 1-minute candle forms smoothly
                at a realistic pace — neither racing wildly nor frozen. */

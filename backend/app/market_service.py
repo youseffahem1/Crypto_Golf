@@ -102,7 +102,7 @@ _usd_prices = {k: v for k, v in DEFAULT_USD_PRICES.items() if k != "USDT"}
 CHECKPOINT_SECONDS = 300
 
 # In-memory market state, updated every tick without touching the disk.
-_state = {"forming": None, "closed": []}
+_state = {"forming": None, "closed": [], "wave_dir": 1, "wave_ticks": 0}
 _last_checkpoint = None
 
 # ============================================================================
@@ -117,6 +117,7 @@ _extra_states = {
         "start": float(meta["launch"]),
         "lo": float(meta["launch"]) * (1.0 - PLATFORM_COIN_WALK_BAND_PCT / 100.0),
         "hi": float(meta["launch"]) * (1.0 + PLATFORM_COIN_WALK_BAND_PCT / 100.0),
+        "wave_dir": 1, "wave_ticks": 0,
     }
     for sym, meta in PLATFORM_EXTRA_META.items()
 }
@@ -186,7 +187,7 @@ def _seed_golf(db: Session):
     # seeded bodies match the size the live 60-tick candles produce.)
     price = GOLF_START
     ceil = GOLF_OSC_HIGH
-    anchor = ceil * 0.98
+    anchor = GOLF_FLOOR + (ceil - GOLF_FLOOR) * 0.58
     rows = []
     for i in range(240):
         open_ = price
@@ -326,11 +327,32 @@ def tick(db: Session):
     age = (now - forming["open_time"]).total_seconds()
 
     ceil = forming.get("ceil") or _golf_ceiling(db)
-    anchor = ceil * 0.98
+    band_hi = min(ceil, PRICE_BAND_HIGH)
+    band_span = max(0.01, band_hi - GOLF_FLOOR)
+    anchor = GOLF_FLOOR + band_span * 0.58
+
+    # Natural alternating up/down swing waves (8–18s each) so live trading
+    # smoothly moves through BOTH gains and losses instead of sticking at the
+    # ceiling or drifting one way.
+    wave_ticks = int(_state.get("wave_ticks", 0)) - 1
+    wave_dir = int(_state.get("wave_dir", 1)) or 1
+    if forming["close"] >= GOLF_FLOOR + band_span * 0.85:
+        wave_dir = -1
+        wave_ticks = random.randint(10, 18)
+    elif forming["close"] <= GOLF_FLOOR + band_span * 0.18:
+        wave_dir = 1
+        wave_ticks = random.randint(10, 18)
+    elif wave_ticks <= 0:
+        wave_dir = -wave_dir
+        wave_ticks = random.randint(8, 18)
+    _state["wave_dir"] = wave_dir
+    _state["wave_ticks"] = wave_ticks
+
     pull = (anchor - forming["close"]) * GOLF_REVERT
-    noise = forming["close"] * random.uniform(-GOLF_VOL, GOLF_VOL)
-    impulse = forming["close"] * random.uniform(-GOLF_VOL * 3.0, GOLF_VOL * 3.0) if random.random() < 0.03 else 0.0
-    new_close = _clamp(forming["close"] + pull + noise + impulse, GOLF_FLOOR, min(ceil, PRICE_BAND_HIGH))
+    wave_step = forming["close"] * wave_dir * (GOLF_VOL * 0.55)
+    noise = forming["close"] * random.uniform(-GOLF_VOL * 0.85, GOLF_VOL * 0.85)
+    impulse = forming["close"] * random.uniform(-GOLF_VOL * 2.5, GOLF_VOL * 2.5) if random.random() < 0.03 else 0.0
+    new_close = _clamp(forming["close"] + pull + wave_step + noise + impulse, GOLF_FLOOR, band_hi)
 
     if age >= CANDLE_INTERVAL_SECONDS:
         closed = dict(forming)
@@ -373,9 +395,26 @@ def _tick_extras(db: Session, now: datetime):
         forming = st["forming"]
         age = (now - forming["open_time"]).total_seconds()
         span = st["hi"] - st["lo"]
-        noise = random.uniform(-span * 0.001, span * 0.001)
-        impulse = random.uniform(-span * 0.004, span * 0.004) if random.random() < 0.05 else 0.0
-        new_close = _clamp(forming["close"] + noise + impulse, st["lo"], st["hi"])
+        mid = (st["lo"] + st["hi"]) * 0.5
+        w_ticks = int(st.get("wave_ticks", 0)) - 1
+        w_dir = int(st.get("wave_dir", 1)) or 1
+        if forming["close"] >= st["lo"] + span * 0.85:
+            w_dir = -1
+            w_ticks = random.randint(10, 18)
+        elif forming["close"] <= st["lo"] + span * 0.15:
+            w_dir = 1
+            w_ticks = random.randint(10, 18)
+        elif w_ticks <= 0:
+            w_dir = -w_dir
+            w_ticks = random.randint(8, 18)
+        st["wave_dir"] = w_dir
+        st["wave_ticks"] = w_ticks
+
+        pull = (mid - forming["close"]) * 0.002
+        wave_step = w_dir * span * 0.0045
+        noise = random.uniform(-span * 0.005, span * 0.005)
+        impulse = random.uniform(-span * 0.012, span * 0.012) if random.random() < 0.03 else 0.0
+        new_close = _clamp(forming["close"] + pull + wave_step + noise + impulse, st["lo"], st["hi"])
 
         if age >= CANDLE_INTERVAL_SECONDS:
             closed = dict(forming)

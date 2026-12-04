@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="vanta-boot">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070d1a">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>VANTA TRADE — GOLF/USDT Trading</title>
 
 <meta http-equiv="Content-Security-Policy"
@@ -20,6 +23,24 @@
     }catch(e){ document.documentElement.setAttribute('data-theme','dark'); }
   })();
 </script>
+
+<style id="vanta-startup-layout-lock">
+  html.vanta-boot,
+  html.vanta-boot body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  html.vanta-boot body {
+    background: #07070b;
+  }
+  html.vanta-boot .app {
+    visibility: hidden;
+  }
+  html:not(.vanta-boot) .app {
+    visibility: visible;
+  }
+</style>
 
 <script>
   // Point this at your running backend (see vanta-trade-backend), e.g.
@@ -3885,19 +3906,62 @@ function updateBalance() {
 }
 
 function updateSidebarUserEmail() {
-    const sideUserEl = document.getElementById("sideUserEmail");
-    if (sideUserEl) {
-        try {
-            const u = JSON.parse(localStorage.getItem("vanta_user") || "null");
-            const email = (u && (u.email || u.label)) ? u.email : (vantaToken() ? "Signed in" : "Not signed in");
-            sideUserEl.textContent = email;
-            sideUserEl.title = email;
-        } catch (e) { 
-            sideUserEl.textContent = "Not signed in";
-            sideUserEl.title = "Not signed in";
+    let emailText = "Not signed in";
+    let nameText = "Guest User";
+    try {
+        const u = JSON.parse(localStorage.getItem("vanta_user") || "null");
+        if (u && (u.email || u.label)) {
+            emailText = u.email || u.label;
+            nameText = u.name || u.label || (u.email ? String(u.email).split("@")[0] : "Trader");
+        } else if (typeof vantaToken === "function" && vantaToken()) {
+            emailText = "Signed in";
+            nameText = "Account";
         }
+    } catch (e) {
+        emailText = "Not signed in";
+        nameText = "Guest User";
+    }
+    const sideEmail = document.getElementById("sidebarUserEmail") || document.getElementById("sideUserEmail");
+    if (sideEmail) {
+        sideEmail.textContent = emailText;
+        sideEmail.title = emailText;
+    }
+    const sideName = document.getElementById("sidebarUserName");
+    if (sideName) {
+        sideName.textContent = nameText;
+        sideName.title = nameText;
+    }
+    const badge = document.getElementById("sidebarModeBadge");
+    if (badge) {
+        const isLive = (typeof accountMode !== "undefined" ? accountMode : "live") !== "demo";
+        badge.classList.toggle("live", isLive);
+        const modeTxt = badge.querySelector(".mode-text");
+        if (modeTxt) modeTxt.textContent = isLive ? "LIVE" : "PRACTICE";
     }
 }
+
+(function bindSidebarProfileActions() {
+    const prof = document.getElementById("sidebarUserProfile");
+    const badge = document.getElementById("sidebarModeBadge");
+    const openAccount = (e) => {
+        if (e) e.stopPropagation();
+        const sidebar = document.querySelector(".desktop-sidebar");
+        if (sidebar && sidebar.classList.contains("vanta-nav-open")) {
+            const closeBtn = document.getElementById("vantaSidebarClose");
+            if (closeBtn) closeBtn.click();
+        }
+        const acctBtn = document.getElementById("vantaAccountBtn2") || document.getElementById("vantaAccountBtn");
+        if (acctBtn) acctBtn.click();
+    };
+    if (prof && !prof.dataset.boundProfile) {
+        prof.dataset.boundProfile = "1";
+        prof.addEventListener("click", openAccount);
+    }
+    if (badge && !badge.dataset.boundMode) {
+        badge.dataset.boundMode = "1";
+        badge.addEventListener("click", openAccount);
+    }
+})();
 
 
 /* =========================================================
@@ -7631,6 +7695,8 @@ async function vantaEnterApp() {
 
     if (__vantaAppEntered) return;
     __vantaAppEntered = true;
+
+    document.documentElement.classList.remove("vanta-boot");
 
     const landing = document.getElementById("vantaLanding");
     if (landing) {
@@ -12387,7 +12453,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
 .vm-convo-time{font-size:9.5px;color:var(--muted2);font-weight:700;white-space:nowrap}
 .vm-convo-last{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
 .vm-convo.unread .vm-convo-last{color:var(--text);font-weight:700}
-.vm-badge{min-width:18px;height:18px;padding:0 6px;border-radius:99px;background:#ff5252;color:#fff;font-size:9.5px;font-weight:900;display:grid;place-items:center;flex:none}
+.vm-badge{min-width:18px;height:18px;padding:0 6px;border-radius:99px;background:#ff5252;color:#fff;font-size:9.5px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;line-height:1;flex:none}
 .vm-empty{flex:1;display:grid;place-items:center;color:var(--muted);font-size:12px;line-height:1.6;padding:34px;text-align:center}
 
 .vm-thread{overflow:hidden}
@@ -14042,18 +14108,18 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
     err.style.display='none';
     recent.innerHTML='<div class="vadm-act-loading">Loading statistics…</div>';
     try{
-      const s=await vantaApi('/api/admin/stats');
-      $('vadmCountUsers').textContent=s.users;
-      $('vadmCountAdmins').textContent=s.admins;
-      $('vadmUsdtTotal').textContent=money(s.usdt_total);
-      $('vadmGolfTotal').textContent=fmt(s.golf_total);
-      $('vadmUsdTotal').textContent=money(s.total_balance_usd);
-      $('vadmTxnCount').textContent=s.transactions;
-      $('vadmNew7').textContent='+'+s.new_users_7d;
-      $('vadmTradeCount').textContent=s.trades;
-      $('vadmDepCount').textContent=s.deposits;
-      $('vadmDepTotal').textContent=money(s.deposit_total);
-      $('vadmAdjCount').textContent=s.balance_adjustments;
+      const s=await vantaApi('/api/admin/stats')||{};
+      $('vadmCountUsers').textContent=s.users??0;
+      $('vadmCountAdmins').textContent=s.admins??0;
+      $('vadmUsdtTotal').textContent=money(s.usdt_total||0);
+      $('vadmGolfTotal').textContent=fmt(s.golf_total||0);
+      $('vadmUsdTotal').textContent=money(s.total_balance_usd||0);
+      $('vadmTxnCount').textContent=s.transactions??0;
+      $('vadmNew7').textContent='+'+(s.new_users_7d??0);
+      $('vadmTradeCount').textContent=s.trades??0;
+      $('vadmDepCount').textContent=s.deposits??0;
+      $('vadmDepTotal').textContent=money(s.deposit_total||0);
+      $('vadmAdjCount').textContent=s.balance_adjustments??0;
       const items=s.recent_transactions||[];
       if(!items.length){ empty.style.display='block'; recent.innerHTML=''; }
       else{ empty.style.display='none'; recent.innerHTML=items.map(renderActItem).join(''); }
@@ -14674,9 +14740,20 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
   /* ---------------- COIN TRADE SCREEN ---------------- */
   let backBtn=null;
   function vantaOpenCoinScreen(sym){
+    sym=String(sym||'GOLF').toUpperCase();
     window.vantaActiveCoin=sym;
     tradingPage?.classList.remove('vw-active');
     if(mainEl) mainEl.style.display='';
+    const assetBar=q('.asset-bar');
+    if(assetBar) assetBar.dataset.coin=sym;
+    const goldIcon=q('.gold-icon');
+    if(goldIcon){
+      goldIcon.dataset.coin=sym;
+      if(typeof window.vantaCoinIconHTML==='function'){
+        goldIcon.innerHTML=window.vantaCoinIconHTML(sym);
+      }
+    }
+    document.title='VANTA TRADE — '+sym+'/USDT Trading';
     const nameEl=$('assetName');
     if(nameEl) nameEl.innerHTML=esc(sym)+' <span style="color:#777c88">•</span> <span class="payout">93%</span>';
     const metaEl=$('assetMeta');
@@ -14709,6 +14786,14 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
   function vantaBackToOverview(){
     window.vantaActiveCoin=null;
     if(backBtn){ backBtn.remove(); backBtn=null; }
+    const assetBar=q('.asset-bar');
+    if(assetBar) assetBar.removeAttribute('data-coin');
+    const goldIcon=q('.gold-icon');
+    if(goldIcon){
+      goldIcon.removeAttribute('data-coin');
+      goldIcon.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18M6 7.5h12M7.5 7.5 12 16l4.5-8.5M7 11h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    }
+    document.title='VANTA TRADE — GOLF/USDT Trading';
     const nameEl=$('assetName');
     if(nameEl) nameEl.innerHTML='GOLF <span style="color:#777c88">•</span> <span class="payout">93%</span>';
     const metaEl=$('assetMeta');
@@ -14827,7 +14912,7 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
 
   /* ---------------- CSS for back button + coin screen ---------------- */
   const st=document.createElement('style');
-  st.textContent='.vtp-back{width:36px;height:36px;flex-shrink:0;border-radius:12px;border:1px solid var(--line);background:var(--panel-2);color:inherit;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center;box-shadow:var(--shadow)}.vhp-convo{cursor:pointer}.vhp-convo:hover{border-color:rgba(255,200,87,.4)}.vfx-hold-dw{flex-wrap:wrap}.vfx-dw{flex-basis:100%;border:1px solid rgba(255,200,87,.3);background:transparent;color:var(--gold);border-radius:9px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;margin-top:4px}';
+  st.textContent='.vtp-back{width:36px;height:36px;flex-shrink:0;border-radius:12px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:20px;font-weight:700;line-height:1;cursor:pointer;display:grid;place-items:center;box-shadow:var(--shadow);transition:border-color .15s,background .15s}.vtp-back:hover{border-color:rgba(114,135,255,.5);background:var(--panel-3)}.vhp-convo{cursor:pointer}.vhp-convo:hover{border-color:rgba(255,200,87,.4)}.vfx-hold-dw{flex-wrap:wrap}.vfx-dw{flex-basis:100%;border:1px solid rgba(255,200,87,.3);background:transparent;color:var(--gold);border-radius:9px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;margin-top:4px}';
   document.head.appendChild(st);
 
   /* Poll overview while visible. */
@@ -17993,6 +18078,1210 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr)) !impo
      from a sliver into somewhere the market name actually fits. */
   .open-trade{gap:4px !important}
 }
+</style>
+<style id="vanta-responsive-modern-fix">
+/* ==========================================================================
+   VANTA TRADE — UNIFIED RESPONSIVE, OVERFLOW & MODERN DESIGN LAYER
+   Eliminates all horizontal/vertical clipping, sidebar overlaps, table/row
+   collisions, and light/dark contrast glitches across 320px–1920px.
+========================================================================== */
+
+/* 1. Cohesive Dark & Light Theme Tokens (restores clean Light Mode too) */
+html[data-theme="dark"] {
+  --bg: #06080d !important;
+  --panel: #0c0f17 !important;
+  --panel-2: #121723 !important;
+  --panel-3: #192030 !important;
+  --panel2: #121723 !important;
+  --panel3: #192030 !important;
+  --text: #f1f5f9 !important;
+  --muted: #94a3b8 !important;
+  --muted2: #64748b !important;
+  --line: rgba(148, 163, 184, 0.14) !important;
+  --border: rgba(148, 163, 184, 0.14) !important;
+  --header-bg: rgba(8, 11, 18, 0.86) !important;
+  --nav-bg: rgba(8, 11, 18, 0.94) !important;
+  --shadow: rgba(0, 0, 0, 0.45) !important;
+  --up: #10b981 !important;
+  --up2: #059669 !important;
+  --down: #f43f5e !important;
+  --green: #10b981 !important;
+  --green2: #059669 !important;
+  --red: #f43f5e !important;
+  --red2: #e11d48 !important;
+  --gold: #60a5fa !important;
+  --purple: #6366f1 !important;
+  --canvas-grid: rgba(148, 163, 184, 0.08) !important;
+  --canvas-text: #94a3b8 !important;
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --bg: #f1f5fb !important;
+  --panel: #ffffff !important;
+  --panel-2: #f8fafc !important;
+  --panel-3: #e2e8f0 !important;
+  --panel2: #f8fafc !important;
+  --panel3: #e2e8f0 !important;
+  --text: #0f172a !important;
+  --muted: #475569 !important;
+  --muted2: #64748b !important;
+  --line: rgba(15, 23, 42, 0.10) !important;
+  --border: rgba(15, 23, 42, 0.10) !important;
+  --header-bg: rgba(255, 255, 255, 0.90) !important;
+  --nav-bg: rgba(255, 255, 255, 0.96) !important;
+  --shadow: rgba(15, 23, 42, 0.08) !important;
+  --up: #16a34a !important;
+  --up2: #15803d !important;
+  --down: #e11d48 !important;
+  --green: #16a34a !important;
+  --green2: #15803d !important;
+  --red: #e11d48 !important;
+  --red2: #be123c !important;
+  --gold: #2563eb !important;
+  --purple: #4f46e5 !important;
+  --canvas-grid: rgba(15, 23, 42, 0.07) !important;
+  --canvas-text: #475569 !important;
+  color-scheme: light;
+}
+
+/* Global overflow safety */
+html, body {
+  max-width: 100%;
+  overflow-x: hidden !important;
+}
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+.app, .main, .mobile-layout,
+.vanta-dash-page, .vanta-wallet-page, .vanta-msg-page,
+.vanta-admin-page, .vanta-trading-page, .vanta-history-page {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+/* 2. Desktop Sidebar Width Sync (eliminates sidebar overlap on all fixed pages!) */
+:root {
+  --sidebar-w: 0px;
+}
+@media (min-width: 900px) {
+  :root {
+    --sidebar-w: 272px;
+  }
+  .app {
+    padding-left: var(--sidebar-w) !important;
+    padding-bottom: 0 !important;
+  }
+  .desktop-sidebar {
+    width: var(--sidebar-w) !important;
+    z-index: 120 !important;
+  }
+  .vanta-dash-page,
+  .vanta-wallet-page,
+  .vanta-msg-page,
+  .vanta-admin-page {
+    left: var(--sidebar-w) !important;
+    width: auto !important;
+  }
+  .vanta-notif-stack {
+    left: calc(50% + var(--sidebar-w) / 2) !important;
+  }
+}
+@media (min-width: 1400px) {
+  :root {
+    --sidebar-w: 288px;
+  }
+}
+
+/* 3. Sidebar & Mobile Drawer Polish (Dark + Light, Zero Clipping) */
+.desktop-sidebar {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+html[data-theme="dark"] .desktop-sidebar {
+  background: linear-gradient(180deg, #0b0e16 0%, #07090f 100%) !important;
+  border-right: 1px solid var(--line) !important;
+}
+html[data-theme="light"] .desktop-sidebar {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+  border-right: 1px solid var(--line) !important;
+  box-shadow: 6px 0 30px rgba(15, 23, 42, 0.06) !important;
+}
+.desktop-sidebar .sidebar-section {
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+}
+.desktop-sidebar .sidebar-brand {
+  padding-top: max(20px, env(safe-area-inset-top)) !important;
+  padding-bottom: 18px !important;
+  padding-right: 54px !important; /* keeps brand clear of #vantaSidebarClose */
+  border-bottom: 1px solid var(--line) !important;
+  margin-bottom: 10px !important;
+}
+.desktop-sidebar .brand {
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  font-size: 18px !important;
+  white-space: nowrap;
+}
+.desktop-sidebar .brand::before {
+  width: 26px !important;
+  height: 26px !important;
+  flex: 0 0 26px !important;
+}
+.desktop-sidebar .brand span {
+  -webkit-text-fill-color: currentColor !important;
+  background: none !important;
+  color: var(--gold) !important;
+}
+.desktop-sidebar .brand-tagline {
+  font-size: 10px !important;
+  margin-top: 5px !important;
+  color: var(--muted) !important;
+  opacity: 0.85 !important;
+}
+.desktop-sidebar .sidebar-balance-card {
+  padding-bottom: 16px !important;
+  margin-bottom: 8px !important;
+  border-bottom: 1px solid var(--line) !important;
+}
+.desktop-sidebar .balance-card {
+  padding: 15px 16px !important;
+  border-radius: 16px !important;
+  background: var(--panel-2) !important;
+  border: 1px solid var(--line) !important;
+}
+.desktop-sidebar .balance-card-icon {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 10px !important;
+}
+.desktop-sidebar .balance-card-value {
+  font-size: clamp(20px, 2vw, 24px) !important;
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--text) !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desktop-sidebar .side-menu {
+  gap: 4px !important;
+}
+.desktop-sidebar .side-item {
+  height: 45px !important;
+  margin: 0 !important;
+  padding: 0 13px !important;
+  gap: 11px !important;
+  border-radius: 12px !important;
+  font-size: 13px !important;
+}
+.desktop-sidebar .side-item.active,
+.desktop-sidebar .side-item:hover {
+  padding-left: 16px !important;
+}
+.desktop-sidebar .sidebar-user {
+  padding-top: 12px !important;
+  padding-bottom: max(16px, env(safe-area-inset-bottom)) !important;
+  border-top: 1px solid var(--line) !important;
+}
+.desktop-sidebar .user-profile {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 10px 11px !important;
+  border-radius: 14px !important;
+  background: var(--panel-2) !important;
+  border: 1px solid var(--line) !important;
+  min-width: 0;
+}
+.desktop-sidebar .user-avatar {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 11px !important;
+  flex: 0 0 36px !important;
+}
+.desktop-sidebar .user-avatar::after {
+  display: none !important;
+}
+.desktop-sidebar .user-info {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+.desktop-sidebar .user-name {
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  color: var(--text) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.desktop-sidebar .user-email {
+  font-size: 10.5px !important;
+  color: var(--muted) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.desktop-sidebar .user-mode-badge {
+  flex: 0 0 auto !important;
+  padding: 4px 8px !important;
+  gap: 5px !important;
+  font-size: 9px !important;
+}
+@media (max-width: 899px) {
+  .desktop-sidebar {
+    width: min(304px, 86vw) !important;
+    z-index: 560 !important;
+  }
+  .vanta-sidebar-close {
+    top: max(16px, env(safe-area-inset-top)) !important;
+    right: 12px !important;
+  }
+  body.vanta-nav-lock .vfx-fab {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+}
+
+/* 4. Header & Account Panel Responsiveness */
+.header {
+  height: 60px !important;
+  padding: 0 14px !important;
+  background: var(--header-bg) !important;
+  border-bottom: 1px solid var(--line) !important;
+}
+@media (max-width: 430px) {
+  .header {
+    height: 54px !important;
+    padding: 0 10px !important;
+  }
+  .header .wallet {
+    display: none !important;
+  }
+  .header .account {
+    padding: 4px 8px !important;
+    max-width: 155px;
+    overflow: hidden;
+  }
+  .header .account .balance {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 350px) {
+  .header .account {
+    display: none !important;
+  }
+}
+.vanta-account-panel {
+  background: var(--panel) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: 0 24px 60px var(--shadow) !important;
+  max-width: calc(100vw - 24px) !important;
+}
+.vap-user {
+  word-break: break-all;
+  white-space: normal !important;
+}
+
+/* 5. Dashboard (#vantaDashPage) — Zero Overflow + Light/Dark Cohesion */
+.vanta-dash-page, .vanta-wallet-page, .vanta-msg-page, .vanta-admin-page {
+  background: var(--bg) !important;
+  top: 60px !important;
+}
+@media (max-width: 899px) {
+  .vanta-dash-page, .vanta-wallet-page, .vanta-msg-page, .vanta-admin-page {
+    top: 60px !important;
+    padding: 16px 12px 28px !important;
+  }
+}
+@media (max-width: 430px) {
+  .vanta-dash-page, .vanta-wallet-page, .vanta-msg-page, .vanta-admin-page {
+    top: 54px !important;
+    padding: 14px 10px 24px !important;
+  }
+}
+html[data-theme="dark"] .vd-balance {
+  background:
+    radial-gradient(120% 140% at 10% 0%, rgba(99, 102, 241, 0.22), transparent 50%),
+    radial-gradient(120% 130% at 95% 100%, rgba(16, 185, 129, 0.12), transparent 52%),
+    linear-gradient(180deg, #111626 0%, #090c14 100%) !important;
+  border: 1px solid rgba(148, 163, 184, 0.18) !important;
+}
+html[data-theme="light"] .vd-balance {
+  background:
+    radial-gradient(120% 140% at 10% 0%, rgba(37, 99, 235, 0.10), transparent 50%),
+    radial-gradient(120% 130% at 95% 100%, rgba(16, 185, 129, 0.08), transparent 52%),
+    linear-gradient(180deg, #ffffff 0%, #f4f7fc 100%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08) !important;
+}
+html[data-theme="light"] .vd-balance::after {
+  color: rgba(15, 23, 42, 0.07) !important;
+}
+html[data-theme="light"] .vd-balance-label,
+html[data-theme="light"] .vd-balance-note {
+  color: var(--muted) !important;
+}
+html[data-theme="light"] .vd-cap {
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: rgba(37, 99, 235, 0.22) !important;
+  color: #1d4ed8 !important;
+}
+.vd-balance-value {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: baseline !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  font-size: clamp(30px, 8.5vw, 56px) !important;
+  max-width: 100%;
+  word-break: break-word;
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--text) !important;
+  filter: none !important;
+}
+.vd-balance-value small {
+  margin-left: 0 !important;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.vd-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+.vd-btn {
+  min-width: 0;
+  height: 48px !important;
+  border-radius: 14px !important;
+}
+.vda-stats {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.vda-stat {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  padding: 12px 12px !important;
+  background: var(--panel-2) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 14px !important;
+}
+.vda-stat span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted) !important;
+}
+.vda-stat b {
+  font-size: clamp(14px, 3.2vw, 18px) !important;
+  color: var(--text) !important;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .vd-balance {
+    padding: 22px 14px 18px !important;
+    border-radius: 20px !important;
+  }
+  .vda-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    margin-top: 16px !important;
+    padding-top: 14px !important;
+  }
+  .vda-stat:last-child {
+    grid-column: 1 / -1 !important;
+  }
+}
+@media (max-width: 340px) {
+  .vd-actions {
+    grid-template-columns: 1fr !important;
+  }
+}
+html[data-theme="light"] .vd-card,
+html[data-theme="light"] .vwd-card,
+html[data-theme="light"] .vtp-hero,
+html[data-theme="light"] .vtp-card,
+html[data-theme="light"] .vtp-coin,
+html[data-theme="light"] .vtp-invest-bar,
+html[data-theme="light"] .vh-item {
+  background: var(--panel) !important;
+  border-color: var(--line) !important;
+  box-shadow: 0 10px 28px var(--shadow) !important;
+}
+html[data-theme="light"] .vd-golf-price {
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--text) !important;
+}
+.vwd-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(245px, 100%), 1fr)) !important;
+}
+.vwd-card {
+  min-width: 0;
+}
+.vwd-card-split {
+  flex-wrap: wrap !important;
+  gap: 4px 10px !important;
+}
+.vwd-card-bal {
+  overflow-wrap: anywhere;
+}
+
+/* 6. Trading Terminal (<main class="main">, Chart, Controls, Positions) */
+.settings-row {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.setting-box {
+  background: var(--panel-2) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: none !important;
+}
+html[data-theme="light"] .setting-content input[type="number"],
+html[data-theme="light"] .setting-value {
+  color: var(--text) !important;
+}
+html[data-theme="light"] .info-card,
+html[data-theme="light"] .ts-balance {
+  background: var(--panel) !important;
+  border-color: var(--line) !important;
+  box-shadow: 0 10px 26px var(--shadow) !important;
+}
+html[data-theme="light"] .ic-value,
+html[data-theme="light"] .ts-value,
+html[data-theme="light"] .ic-total {
+  color: var(--text) !important;
+}
+html[data-theme="light"] .ic-profit .ic-value {
+  color: var(--up) !important;
+  text-shadow: none !important;
+}
+html[data-theme="light"] .ic-btn.ic-btn-ghost {
+  color: #1d4ed8 !important;
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: rgba(37, 99, 235, 0.25) !important;
+}
+html[data-theme="light"] .ts-trade {
+  color: #ffffff !important;
+}
+
+/* Fix Trade Amount input vertical clipping on all screens */
+.trade-strip .setting-box {
+  height: auto !important;
+  min-height: 52px !important;
+  padding: 6px 8px !important;
+  align-items: center !important;
+}
+.setting-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.trade-strip #amountInput,
+.setting-content input[type="number"] {
+  height: 22px !important;
+  line-height: 22px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  min-width: 0;
+  color: var(--text) !important;
+}
+
+/* Fix Info Cards overflow on mobile 320px-430px */
+.info-cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+.info-card {
+  min-width: 0 !important;
+}
+.ic-label, .ic-total, .ic-msg, .ic-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ic-actions {
+  min-width: 0;
+}
+.ic-btn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 430px) {
+  .info-cards {
+    gap: 6px !important;
+  }
+  .info-card {
+    padding: 8px 6px !important;
+    border-radius: 12px !important;
+  }
+  .ic-value {
+    font-size: clamp(13px, 4vw, 17px) !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ic-btn {
+    font-size: 8.5px !important;
+    padding: 6px 4px !important;
+  }
+  .trade-strip {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(76px, auto) !important;
+    gap: 6px !important;
+  }
+  .trade-strip .setting-box {
+    min-height: 46px !important;
+    padding: 4px 4px !important;
+  }
+  .trade-strip .small-control {
+    width: 24px !important;
+    height: 28px !important;
+    flex: 0 0 24px !important;
+    font-size: 13px !important;
+  }
+  .ts-balance {
+    padding: 6px 8px !important;
+  }
+  .ts-value {
+    font-size: clamp(12px, 3.5vw, 14px) !important;
+  }
+  .ts-trade {
+    min-height: 46px !important;
+    padding: 0 10px !important;
+    font-size: 11.5px !important;
+  }
+}
+
+/* Fix Chart Card scrollWidth (100vw .trade-line) and markers */
+.chart-card {
+  overflow: hidden !important;
+  max-width: 100% !important;
+}
+.chart-card canvas {
+  max-width: 100% !important;
+  display: block;
+}
+#tradeMarkers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden !important;
+  pointer-events: none;
+}
+.trade-line {
+  width: 200% !important;
+}
+.trade-label {
+  height: auto !important;
+  min-height: 34px;
+  max-width: calc(100vw - 48px);
+}
+.chart-top {
+  max-width: 100%;
+  gap: 6px !important;
+}
+.chart-bottom {
+  max-width: calc(100% - 20px);
+  flex-wrap: wrap;
+}
+@media (max-width: 400px) {
+  .chart-bottom {
+    left: 8px !important;
+    bottom: 8px !important;
+    gap: 5px !important;
+  }
+  .candle-timer {
+    padding: 4px 7px !important;
+    gap: 5px !important;
+  }
+  .candle-timer .ct-bar {
+    width: 34px !important;
+  }
+}
+
+/* Fix Forex Terminal (.vta-pos) — "Close Trade" & "CLOSE ALL" never clipped */
+.vta-pos {
+  border-radius: 14px !important;
+  border: 1px solid var(--line) !important;
+  background: var(--panel) !important;
+}
+html[data-theme="light"] .vta-tbar,
+html[data-theme="light"] .vta-thead {
+  background: var(--panel-2) !important;
+}
+html[data-theme="light"] .vta-acct,
+html[data-theme="light"] .vta-acct-sub,
+html[data-theme="light"] .vta-panes,
+html[data-theme="light"] .vta-pos-note {
+  background: var(--panel) !important;
+}
+html[data-theme="light"] .vta-tab.active,
+html[data-theme="light"] .vt-vol,
+html[data-theme="light"] .vt-ep,
+html[data-theme="light"] .vt-cur,
+html[data-theme="light"] .vt-price {
+  color: var(--text) !important;
+}
+html[data-theme="light"] .vta-acct-dots {
+  border-bottom-color: rgba(15, 23, 42, 0.16) !important;
+}
+.vta-acct-sub {
+  white-space: normal !important;
+  line-height: 1.45 !important;
+}
+@media (min-width: 1041px) {
+  .vta-tbl-positions .vta-thead,
+  .vta-tbl-positions .vta-tr {
+    grid-template-areas: "sym side vol ep ar cur pl time act" !important;
+    grid-template-columns: minmax(110px, 1.3fr) 52px 68px 82px 16px 82px minmax(98px, 1fr) 74px minmax(88px, auto) !important;
+  }
+  .vta-tbl-orders .vta-thead,
+  .vta-tbl-orders .vta-tr {
+    grid-template-areas: "sym side vol price status time act" !important;
+    grid-template-columns: minmax(110px, 1.3fr) 52px 68px 86px 76px 76px minmax(88px, auto) !important;
+  }
+  .vta-tbl-deals .vta-thead,
+  .vta-tbl-deals .vta-tr {
+    grid-template-areas: "sym side vol price pl time" !important;
+    grid-template-columns: minmax(110px, 1.3fr) 52px 72px 92px minmax(104px, 1fr) 82px !important;
+  }
+  .vta-pos, .vta-tbl-orders, .vta-tbl-deals {
+    --vt-row: 0 !important;
+  }
+}
+@media (min-width: 641px) and (max-width: 1040px) {
+  .vta-tbl-positions .vta-thead,
+  .vta-tbl-positions .vta-tr {
+    grid-template-areas: "sym side vol ep cur pl act" !important;
+    grid-template-columns: minmax(90px, 1.15fr) 44px 58px 72px 76px minmax(86px, 1fr) minmax(84px, auto) !important;
+  }
+  .vta-tbl-orders .vta-thead,
+  .vta-tbl-orders .vta-tr {
+    grid-template-areas: "sym side vol price status time act" !important;
+    grid-template-columns: minmax(86px, 1.1fr) 44px 54px 72px 64px 66px minmax(84px, auto) !important;
+  }
+  .vta-tbl-deals .vta-thead,
+  .vta-tbl-deals .vta-tr {
+    grid-template-areas: "sym side price pl time" !important;
+    grid-template-columns: minmax(96px, 1.2fr) 44px 86px minmax(92px, 1fr) 72px !important;
+  }
+}
+@media (max-width: 640px) {
+  .vta-tbar {
+    height: auto !important;
+    min-height: 36px;
+  }
+  .vta-tab {
+    padding: 0 8px !important;
+    font-size: 9.5px !important;
+    letter-spacing: 0.04em !important;
+  }
+  .vta-tbar-right {
+    padding: 0 6px !important;
+    gap: 5px !important;
+  }
+  .vta-close-trade {
+    padding: 0 7px !important;
+    font-size: 8.5px !important;
+    letter-spacing: 0.04em !important;
+  }
+}
+@media (max-width: 360px) {
+  .vta-tab {
+    padding: 0 6px !important;
+    font-size: 8.5px !important;
+  }
+  .vta-tcount {
+    margin-left: 3px !important;
+    padding: 1px 3px !important;
+    font-size: 8px !important;
+  }
+  .vta-close-trade {
+    padding: 0 6px !important;
+    font-size: 8px !important;
+  }
+}
+
+/* Fix Open Trades row collision & Recent Results contrast */
+.open-trade {
+  min-width: 0;
+  overflow: hidden;
+}
+.open-main {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+.open-direction, .open-info {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 440px) {
+  .open-trade {
+    flex-wrap: wrap !important;
+    gap: 6px 8px !important;
+    padding: 8px 10px !important;
+  }
+  .open-main {
+    flex: 1 1 calc(100% - 40px) !important;
+  }
+  .open-amount {
+    margin-left: 32px !important;
+  }
+  .open-sell {
+    margin-left: auto !important;
+    padding: 4px 10px !important;
+    font-size: 9px !important;
+  }
+}
+.trade-action.cancel {
+  color: var(--muted) !important;
+  background: var(--panel-2) !important;
+  border: 1px solid var(--line) !important;
+}
+
+/* 7. Wallet Page & Coin Sheet Modal (4 Tabs in 1 Row) */
+.vwd-tabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+}
+.vwd-tab {
+  min-width: 0;
+  padding: 0 4px !important;
+  font-size: clamp(10px, 2.7vw, 12px) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vwh-balance {
+  max-width: 100%;
+  overflow: hidden !important;
+}
+.vwh-break {
+  gap: 14px 24px !important;
+}
+@media (max-width: 430px) {
+  .vwd-ops-card {
+    padding: 14px !important;
+  }
+  .vwd-sheet {
+    padding: 16px !important;
+    border-radius: 22px !important;
+  }
+}
+
+/* 8. Messages Page — No Offscreen Scroll Overflow & No FAB Collision */
+.vanta-msg-page {
+  overflow: hidden !important;
+}
+@media (max-width: 820px) {
+  .vm-wrap {
+    overflow: hidden !important;
+    position: relative !important;
+  }
+  .vm-thread:not(.open) {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+}
+body:has(#vantaMessagesPage.vw-active) .vfx-fab {
+  display: none !important;
+}
+
+/* 9. Admin Page — Balanced Stat Grid & Responsive Tables */
+.vadm-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr)) !important;
+}
+.vadm-tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.vadm-tabs::-webkit-scrollbar {
+  display: none;
+}
+.vadm-tab {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 430px) {
+  .vadm-card {
+    padding: 14px !important;
+  }
+  .vadm-user {
+    padding: 12px !important;
+  }
+}
+
+/* 10. Landing Page (#vantaLanding) — Clean Cards + 320px Topbar Fix */
+#vantaLanding .wv-visual {
+  padding: 26px 0 !important;
+}
+#vantaLanding .wv-card {
+  max-width: 100%;
+}
+#vantaLanding .wv-float-a {
+  left: -26px !important;
+  top: -12px !important;
+}
+#vantaLanding .wv-float-b {
+  right: -22px !important;
+  bottom: -14px !important;
+}
+@media (max-width: 980px) {
+  #vantaLanding .wv-card {
+    transform: none !important;
+  }
+  #vantaLanding .wv-float-a {
+    left: 6px !important;
+    top: -10px !important;
+  }
+  #vantaLanding .wv-float-b {
+    right: 6px !important;
+    bottom: -10px !important;
+  }
+}
+@media (max-width: 620px) {
+  #vantaLanding .wv-topbar {
+    gap: 8px !important;
+  }
+  #vantaLanding .wv-brand {
+    font-size: 13.5px !important;
+    gap: 8px !important;
+    min-width: 0;
+  }
+  #vantaLanding .wv-mark {
+    width: 32px !important;
+    height: 32px !important;
+    flex: 0 0 32px !important;
+    font-size: 14px !important;
+    border-radius: 10px !important;
+  }
+  #vantaLanding .wv-topbar-right {
+    gap: 5px !important;
+    flex-shrink: 0;
+  }
+  #vantaLanding .wv-cta-small {
+    padding: 7px 10px !important;
+    font-size: 10px !important;
+  }
+}
+@media (max-width: 375px) {
+  #vantaLanding .wv-shell {
+    width: calc(100% - 20px) !important;
+  }
+  #vantaLanding .wv-brand {
+    font-size: 12px !important;
+    gap: 6px !important;
+  }
+  #vantaLanding .wv-mark {
+    width: 28px !important;
+    height: 28px !important;
+    flex: 0 0 28px !important;
+    font-size: 12.5px !important;
+  }
+  #vantaLanding .wv-cta-small {
+    padding: 6px 8px !important;
+    font-size: 9.5px !important;
+  }
+  #vantaLanding .wv-theme-btn {
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 9px !important;
+  }
+}
+
+/* 11. Bottom Navigation — Crisp Safe Padding */
+@media (max-width: 899px) {
+  .app {
+    padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 12px) !important;
+  }
+  .vanta-dash-page,
+  .vanta-wallet-page,
+  .vanta-msg-page,
+  .vanta-admin-page {
+    bottom: calc(var(--nav-height) + env(safe-area-inset-bottom)) !important;
+  }
+  .vfx-fab {
+    right: 14px !important;
+    bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 14px) !important;
+    width: 50px !important;
+    height: 50px !important;
+    border-radius: 16px !important;
+  }
+}
+
+/* 12. Focus Accessibility & Smooth Micro-Interactions */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+</style>
+<style id="vanta-global-overflow-and-per-coin-fix">
+html, body,
+.app, .main, .mobile-layout,
+.header, .bottom-nav,
+.chart-card, .controls,
+.open-section, .history-section,
+.vanta-wallet-page, .vwd-assets, .vwd-card {
+  max-width: 100%;
+  min-width: 0;
+}
+html, body {
+  width: 100%;
+  overflow-x: hidden;
+}
+.app, .main, .mobile-layout {
+  width: 100%;
+  box-sizing: border-box;
+}
+.header, .asset-bar, .chart-card, .controls,
+.open-section, .history-section,
+.vw-page-head, .vw-coin,
+.vwd-assets, .vwd-card,
+.golf-invest-sheet, .vw-modal-box {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.asset-bar { width: 100%; box-sizing: border-box; }
+.asset-bar[data-coin="GOLF"] { --coin-accent: #f4c95d; }
+.asset-bar[data-coin="NOVA"] { --coin-accent: #a855f7; }
+.asset-bar[data-coin="ABC"] { --coin-accent: #22d3ee; }
+.asset-bar[data-coin="GOLF"] .market-dot,
+.asset-bar[data-coin="NOVA"] .market-dot,
+.asset-bar[data-coin="ABC"] .market-dot {
+  background: var(--coin-accent);
+  box-shadow: 0 0 10px var(--coin-accent);
+}
+.asset-bar[data-coin="GOLF"] .asset-name,
+.asset-bar[data-coin="NOVA"] .asset-name,
+.asset-bar[data-coin="ABC"] .asset-name {
+  color: var(--coin-accent);
+}
+.gold-icon[data-coin] {
+  width: 40px;
+  height: 40px;
+  padding: 2px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.gold-icon[data-coin] .vtp-coin-icon,
+.gold-icon[data-coin] .vtp-coin-logo {
+  width: 100%;
+  height: 100%;
+}
+img, canvas, svg {
+  max-width: 100%;
+}
+.chart-card, .controls, .open-section,
+.history-section, .vw-market-card,
+.vw-coin, .vwd-card {
+  box-sizing: border-box;
+}
+.trade-buttons,
+.settings-row,
+.asset-actions,
+.vhp-tabs,
+.vtp-actions,
+.vw-quick,
+.vwd-assets {
+  min-width: 0;
+}
+@media (max-width: 899px) {
+  .main { padding-left: 10px; padding-right: 10px; }
+  .header { width: 100%; }
+  .bottom-nav { width: 100%; max-width: 100vw; }
+  .asset-bar { gap: 5px; }
+  .asset-info { flex: 1; }
+  .asset-actions { flex: 0 0 auto; }
+  .chart-card { width: 100%; }
+  .controls, .open-section, .history-section { width: 100%; }
+  .trade-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trade-btn { min-width: 0; }
+  .settings-row { width: 100%; }
+  .setting-box { min-width: 0; }
+  .vw-coin { grid-template-columns: minmax(0, 1fr) minmax(100px, 130px); }
+  .vwd-assets { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+  .vwd-card, .vwd-modal-box { width: 100%; max-width: 100%; }
+  .vwd-addr-wrap { width: 100%; flex-wrap: nowrap; }
+  .vwd-addr { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 430px) {
+  .main { padding-left: 8px; padding-right: 8px; }
+  .header { padding-left: 8px; padding-right: 8px; }
+  .asset-bar { padding-left: 8px; padding-right: 8px; }
+  .asset-name { font-size: 13px; }
+  .asset-meta { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .controls { padding-left: 8px; padding-right: 8px; }
+  .trade-buttons { gap: 7px; }
+  .trade-btn { padding-left: 8px; padding-right: 8px; }
+  .vw-coin { grid-template-columns: minmax(0, 1fr) 108px; column-gap: 7px; }
+  .vw-price { max-width: 108px; overflow: hidden; text-overflow: ellipsis; }
+  .vwd-assets { grid-template-columns: 1fr; }
+  .vwd-asset { width: 100%; }
+  .vwd-modal-box { padding: 16px; }
+  .vwd-tabs { gap: 5px; }
+  .vwd-tab { min-width: 0; padding: 9px 4px; }
+}
+@media (max-width: 340px) {
+  .main { padding-left: 6px; padding-right: 6px; }
+  .asset-info { gap: 6px; }
+  .gold-icon, .gold-icon[data-coin] { width: 34px; height: 34px; }
+  .asset-meta { max-width: 150px; }
+  .asset-actions { gap: 4px; }
+  .asset-action { width: 30px; height: 30px; }
+  .vw-coin { grid-template-columns: minmax(0, 1fr) 96px; }
+  .vw-price { max-width: 96px; font-size: 13px; }
+  .vwd-asset-logo .vwd-logo { width: 34px; height: 34px; }
+}
+</style>
+<style id="vanta-first-open-layout-lock">
+  html.vanta-boot,
+  html.vanta-boot body {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+  html.vanta-boot body {
+    position: relative !important;
+  }
+  html.vanta-boot .app {
+    display: none !important;
+  }
+  html:not(.vanta-boot) .app {
+    display: block;
+  }
+  #vantaLanding {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-width: 100vw !important;
+    max-height: 100dvh !important;
+    z-index: 99999 !important;
+    display: block !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    isolation: isolate;
+    background: #070c1c !important;
+  }
+  #vantaLanding:before,
+  #vantaLanding:after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+  }
+  #vantaLanding:before {
+    z-index: -1;
+    background:
+      radial-gradient(circle at 12% 12%, rgba(59,130,246,.18), transparent 34%),
+      radial-gradient(circle at 88% 88%, rgba(34,211,238,.10), transparent 28%),
+      #070c1c;
+  }
+  #vantaLanding:after {
+    z-index: -2;
+    background: #070c1c;
+  }
+  #vantaLanding .wv-shell {
+    width: min(1180px, calc(100% - 40px)) !important;
+    min-height: 100dvh !important;
+    height: auto !important;
+    margin: 0 auto !important;
+    padding: 24px 0 20px !important;
+  }
+  #vantaLanding .wv-hero {
+    min-height: 0 !important;
+  }
+  #vantaLanding .wv-card,
+  #vantaLanding .wv-float,
+  #vantaLanding .wv-feature,
+  #vantaLanding .wv-reward,
+  #vantaLanding .wv-topbar,
+  #vantaLanding .wv-cta,
+  #vantaLanding .wv-stats,
+  #vantaLanding .wv-order {
+    box-sizing: border-box;
+  }
+  @media (min-width: 981px) and (max-height: 760px) {
+    #vantaLanding .wv-shell {
+      padding-top: 14px !important;
+      padding-bottom: 12px !important;
+    }
+    #vantaLanding .wv-topbar {
+      height: 40px !important;
+    }
+    #vantaLanding .wv-hero {
+      padding-top: 18px !important;
+      padding-bottom: 14px !important;
+    }
+    #vantaLanding .wv-copy h1 {
+      margin-top: 14px !important;
+      margin-bottom: 10px !important;
+      font-size: clamp(38px, 4.5vw, 58px) !important;
+    }
+    #vantaLanding .wv-copy>p {
+      margin-bottom: 16px !important;
+      line-height: 1.55 !important;
+    }
+    #vantaLanding .wv-visual {
+      min-height: 390px !important;
+    }
+    #vantaLanding .wv-chart {
+      height: 180px !important;
+    }
+    #vantaLanding .wv-features {
+      padding-top: 4px !important;
+    }
+    #vantaLanding .wv-foot {
+      padding-top: 10px !important;
+    }
+  }
+  @media (max-width: 980px) {
+    #vantaLanding .wv-shell {
+      width: min(680px, calc(100% - 28px)) !important;
+    }
+    #vantaLanding .wv-hero {
+      grid-template-columns: 1fr !important;
+    }
+    #vantaLanding .wv-visual {
+      max-width: 560px !important;
+      width: 100% !important;
+      margin-inline: auto !important;
+    }
+  }
+  @media (max-width: 620px) {
+    #vantaLanding .wv-shell {
+      width: calc(100% - 22px) !important;
+      min-height: 100dvh !important;
+    }
+    #vantaLanding .wv-topbar-right {
+      min-width: 0;
+    }
+    #vantaLanding .wv-ticker {
+      display: none !important;
+    }
+  }
 </style>
 </body>
 </html>

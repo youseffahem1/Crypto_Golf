@@ -29,7 +29,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-Base.metadata.create_all(bind=engine)
+try:
+    Base.metadata.create_all(bind=engine)
+except Exception as exc:
+    logging.error("[startup] database schema creation could not run: %s", exc)
 
 
 def _columns(table):
@@ -236,13 +239,31 @@ def _migrate():
         _add_column(table, column, decl)
 
 
-_migrate()
+def initialize_database():
+    """Create/migrate/seed the database without letting an unavailable
+    PostgreSQL host terminate the HTTP process. The startup handler calls this
+    again, and request-time database failures remain normal SQLAlchemy errors
+    instead of a fatal import-time crash."""
+    try:
+        Base.metadata.create_all(bind=engine)
+        _migrate()
+        _db = SessionLocal()
+        try:
+            market_service.ensure_seeded(_db)
+        finally:
+            _db.close()
+        try:
+            admin_routes.bootstrap_admin()
+        except Exception as exc:
+            logging.error("[startup] admin bootstrap could not run: %s", exc)
+        logging.info("[startup] database initialization complete")
+        return True
+    except Exception as exc:
+        logging.error("[startup] database initialization could not run: %s", exc)
+        return False
 
-_db = SessionLocal()
-try:
-    market_service.ensure_seeded(_db)
-finally:
-    _db.close()
+
+initialize_database()
 
 app.include_router(auth_routes.router)
 app.include_router(wallet_routes.router)
@@ -256,12 +277,22 @@ app.include_router(users_routes.router)
 app.include_router(admin_routes.router)
 app.include_router(platform_routes.router)
 
-admin_routes.bootstrap_admin()
-
-
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "network": "TRON Nile Testnet"}
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        database_status = "ok"
+        status = "ok"
+    except Exception as exc:
+        database_status = "unavailable"
+        status = "degraded"
+        logging.error("[health] database unavailable: %s", exc)
+    return {
+        "status": status,
+        "database": database_status,
+        "network": "TRON Nile Testnet",
+    }
 
 
 # =============================================================================
@@ -438,6 +469,11 @@ async def start_background_loops():
     if _background_tasks:
         logging.info("[startup] background loops already running, not starting duplicates")
         return
+
+    # DNS/network outages for a managed PostgreSQL host must not prevent the
+    # HTTP server from listening. Initialization retries at startup while
+    # individual loops keep attempting normally and never crash the process.
+    initialize_database()
 
     # Always on, and always safe: this records the price of a finished position
     # and moves no money. It is what makes the figure shown at 00:00 the figure

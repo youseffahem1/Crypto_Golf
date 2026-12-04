@@ -2320,267 +2320,383 @@ body{
 }
 </style>
 
+<style id="vx-landing-css">
+/* =========================================================
+   VX LANDING + AUTH — self-contained, loaded in <head> so the
+   welcome screen is fully styled on the very first paint.
+   Uses its own id (#vxLanding) and vx- classes so none of the
+   older stacked landing patches can touch it.
+========================================================= */
+#vxLanding{
+  --vx-bg:#05070e;--vx-bg2:#0a0f1d;--vx-card:rgba(14,19,34,.72);--vx-card-solid:#0e1322;
+  --vx-line:rgba(148,170,230,.13);--vx-line2:rgba(148,170,230,.22);
+  --vx-text:#eef2fb;--vx-muted:#8b97b5;--vx-dim:#5d6886;
+  --vx-blue:#3b82f6;--vx-blue2:#2563eb;--vx-green:#22c55e;--vx-red:#f43f5e;
+  --vx-input:rgba(8,12,24,.75);
+  position:fixed;inset:0;z-index:99999;overflow-x:hidden;overflow-y:auto;
+  background:var(--vx-bg);color:var(--vx-text);
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;opacity:1;visibility:visible;
+  transition:opacity .45s ease,visibility .45s ease;
+}
+html[data-theme="light"] #vxLanding{
+  --vx-bg:#f4f6fb;--vx-bg2:#ffffff;--vx-card:rgba(255,255,255,.82);--vx-card-solid:#fff;
+  --vx-line:rgba(20,32,70,.10);--vx-line2:rgba(20,32,70,.18);
+  --vx-text:#0d1426;--vx-muted:#5b6682;--vx-dim:#8a93ab;--vx-input:#f6f8fc;
+}
+#vxLanding.vl-hide{opacity:0;visibility:hidden;pointer-events:none}
+#vxLanding *,#vxLanding *:before,#vxLanding *:after{box-sizing:border-box}
+#vxLanding [hidden]{display:none!important}
+#vxLanding button{font-family:inherit;cursor:pointer}
+
+/* background */
+#vxLanding .vx-bg{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+#vxLanding .vx-blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55}
+#vxLanding .vx-blob.a{width:620px;height:620px;left:-180px;top:-200px;background:radial-gradient(circle,rgba(59,130,246,.55),transparent 65%);animation:vxDrift 18s ease-in-out infinite}
+#vxLanding .vx-blob.b{width:560px;height:560px;right:-160px;bottom:-220px;background:radial-gradient(circle,rgba(34,197,94,.32),transparent 65%);animation:vxDrift 22s ease-in-out infinite reverse}
+html[data-theme="light"] #vxLanding .vx-blob{opacity:.28}
+#vxLanding .vx-grid{position:absolute;inset:0;background-image:linear-gradient(var(--vx-line) 1px,transparent 1px),linear-gradient(90deg,var(--vx-line) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at 50% 30%,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 30%,#000 20%,transparent 75%);opacity:.55}
+@keyframes vxDrift{50%{transform:translate(60px,40px) scale(1.08)}}
+
+#vxLanding .vx-shell{position:relative;z-index:1;width:min(1200px,calc(100% - 40px));margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:18px 0 22px}
+
+/* top bar */
+#vxLanding .vx-top{display:flex;align-items:center;justify-content:space-between;gap:14px;height:52px}
+#vxLanding .vx-brand{display:flex;align-items:center;gap:11px;font-weight:900;letter-spacing:.12em;font-size:14px;color:var(--vx-text);white-space:nowrap}
+#vxLanding .vx-brand b{color:var(--vx-blue);font-weight:900}
+#vxLanding .vx-mark{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:950;font-size:16px;letter-spacing:0;background:linear-gradient(135deg,#3b82f6,#1d4ed8 55%,#22c55e);box-shadow:0 8px 26px rgba(59,130,246,.38),inset 0 1px rgba(255,255,255,.25)}
+#vxLanding .vx-top-r{display:flex;align-items:center;gap:8px}
+#vxLanding .vx-ticker{display:flex;align-items:center;gap:9px;height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--vx-line);background:var(--vx-card);backdrop-filter:blur(14px);font-size:12px;font-weight:800;white-space:nowrap}
+#vxLanding .vx-ticker .c{color:var(--vx-muted);font-weight:700}
+#vxLanding .vx-ticker .p{font-variant-numeric:tabular-nums;color:var(--vx-text)}
+#vxLanding .vx-chg{display:inline-flex;align-items:center;gap:4px;color:var(--vx-green);font-variant-numeric:tabular-nums}
+#vxLanding .vx-chg i{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:6px solid currentColor}
+#vxLanding .vx-chg.down{color:var(--vx-red)}
+#vxLanding .vx-chg.down i{transform:rotate(180deg)}
+#vxLanding .vx-ghost{height:36px;padding:0 15px;border-radius:11px;border:1px solid var(--vx-line2);background:transparent;color:var(--vx-text);font-size:12.5px;font-weight:800;transition:.2s}
+#vxLanding .vx-ghost:hover{background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.45)}
+#vxLanding .vx-ghost.solid{background:linear-gradient(135deg,#3b82f6,#2563eb);border-color:transparent;color:#fff;box-shadow:0 8px 22px rgba(37,99,235,.35)}
+#vxLanding .vx-icon{width:36px;height:36px;border-radius:11px;border:1px solid var(--vx-line2);background:transparent;color:var(--vx-text);display:grid;place-items:center;padding:0}
+#vxLanding .vx-icon svg{width:17px;height:17px}
+
+/* hero layout */
+#vxLanding .vx-main{flex:1;display:grid;grid-template-columns:1.05fr minmax(360px,440px);gap:56px;align-items:center;padding:34px 0 24px}
+#vxLanding .vx-eyebrow{display:inline-flex;align-items:center;gap:9px;padding:7px 13px;border-radius:999px;border:1px solid rgba(59,130,246,.3);background:rgba(59,130,246,.08);color:#8fb8ff;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+html[data-theme="light"] #vxLanding .vx-eyebrow{color:#2563eb}
+#vxLanding .vx-status{width:7px;height:7px;border-radius:50%;background:#f59e0b;box-shadow:0 0 0 0 rgba(245,158,11,.6);animation:vxPing 1.6s infinite}
+#vxLanding .vx-status.on{background:var(--vx-green);box-shadow:0 0 0 0 rgba(34,197,94,.6)}
+@keyframes vxPing{70%{box-shadow:0 0 0 8px rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}
+#vxLanding h1.vx-h1{margin:20px 0 0;font-size:clamp(40px,5.4vw,70px);line-height:1.02;letter-spacing:-.045em;font-weight:900;color:var(--vx-text)}
+#vxLanding h1.vx-h1 em{font-style:normal;background:linear-gradient(95deg,#60a5fa 10%,#a5b4fc 50%,#4ade80 95%);-webkit-background-clip:text;background-clip:text;color:transparent}
+#vxLanding .vx-lead{margin:20px 0 0;max-width:540px;font-size:16px;line-height:1.65;color:var(--vx-muted)}
+#vxLanding .vx-cta-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:28px}
+#vxLanding .vx-cta{display:inline-flex;align-items:center;gap:12px;height:52px;padding:0 24px;border:0;border-radius:14px;color:#fff;font-size:14.5px;font-weight:850;background:linear-gradient(135deg,#3b82f6,#2563eb);box-shadow:0 14px 34px rgba(37,99,235,.38),inset 0 1px rgba(255,255,255,.2);transition:transform .2s,box-shadow .2s}
+#vxLanding .vx-cta:hover{transform:translateY(-2px);box-shadow:0 18px 44px rgba(37,99,235,.5)}
+#vxLanding .vx-cta b{transition:transform .2s}
+#vxLanding .vx-cta:hover b{transform:translateX(3px)}
+#vxLanding .vx-cta.vx-busy{opacity:.75;pointer-events:none}
+#vxLanding .vx-trust{display:flex;gap:16px;flex-wrap:wrap;color:var(--vx-muted);font-size:12.5px;font-weight:700}
+#vxLanding .vx-trust span{display:inline-flex;align-items:center;gap:6px}
+#vxLanding .vx-trust span:before{content:"";width:16px;height:16px;border-radius:50%;background:rgba(34,197,94,.14) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%2322c55e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+
+#vxLanding .vx-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:34px;max-width:560px}
+#vxLanding .vx-stat{padding:15px 16px;border-radius:16px;border:1px solid var(--vx-line);background:var(--vx-card);backdrop-filter:blur(14px)}
+#vxLanding .vx-stat small{display:block;color:var(--vx-dim);font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+#vxLanding .vx-stat strong{display:block;margin-top:6px;font-size:21px;font-weight:900;letter-spacing:-.02em;color:var(--vx-text);font-variant-numeric:tabular-nums}
+#vxLanding .vx-stat strong.g{color:var(--vx-green)}
+
+#vxLanding .vx-spark{margin-top:14px;max-width:560px;height:96px;border-radius:16px;border:1px solid var(--vx-line);background:linear-gradient(180deg,rgba(59,130,246,.08),transparent);overflow:hidden;position:relative}
+#vxLanding .vx-spark svg{position:absolute;inset:0;width:100%;height:100%}
+#vxLanding .vx-spark .ln{fill:none;stroke:#3b82f6;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:900;stroke-dashoffset:900;animation:vxDraw 2.2s .2s ease forwards}
+#vxLanding .vx-spark .ar{fill:url(#vxSparkFill);opacity:0;animation:vxFade 1s 1.2s ease forwards}
+#vxLanding .vx-spark .dt{fill:#3b82f6;opacity:0;animation:vxFade .4s 2.2s ease forwards}
+@keyframes vxDraw{to{stroke-dashoffset:0}}
+@keyframes vxFade{to{opacity:1}}
+
+/* auth card */
+#vxLanding .vx-auth{position:relative;width:100%;padding:28px;border-radius:24px;border:1px solid var(--vx-line2);background:var(--vx-card);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);box-shadow:0 30px 80px rgba(0,0,0,.45),inset 0 1px rgba(255,255,255,.06);animation:vxRise .6s ease both}
+html[data-theme="light"] #vxLanding .vx-auth{box-shadow:0 30px 70px rgba(20,32,70,.14)}
+#vxLanding .vx-auth:before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(140deg,rgba(96,165,250,.55),transparent 35%,transparent 65%,rgba(74,222,128,.35));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+@keyframes vxRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#vxLanding .vx-auth-head h2{margin:0;font-size:22px;font-weight:900;letter-spacing:-.02em;color:var(--vx-text)}
+#vxLanding .vx-auth-head p{margin:6px 0 0;font-size:13px;color:var(--vx-muted)}
+#vxLanding .vx-tabs{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;margin:20px 0 18px;border-radius:13px;background:var(--vx-input);border:1px solid var(--vx-line)}
+#vxLanding .vx-tabs .ind{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:linear-gradient(135deg,#3b82f6,#2563eb);box-shadow:0 6px 18px rgba(37,99,235,.35);transition:transform .3s cubic-bezier(.4,.9,.3,1)}
+#vxLanding .vx-tabs[data-active="signup"] .ind{transform:translateX(100%)}
+#vxLanding .vx-tab{position:relative;z-index:1;height:40px;border:0;background:transparent;color:var(--vx-muted);font-size:13.5px;font-weight:850;transition:color .2s}
+#vxLanding .vx-tab.on{color:#fff}
+#vxLanding .vx-msg{display:none;margin:0 0 14px;padding:11px 13px;border-radius:12px;font-size:12.5px;line-height:1.45;font-weight:600;color:#bcd3ff;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.25)}
+html[data-theme="light"] #vxLanding .vx-msg{color:#1e40af}
+#vxLanding .vx-msg.show{display:block}
+#vxLanding .vx-view{animation:vxRise .35s ease both}
+#vxLanding .vx-field{display:block;margin-bottom:14px}
+#vxLanding .vx-field>span{display:block;margin-bottom:7px;font-size:12px;font-weight:750;color:var(--vx-muted)}
+#vxLanding .vx-inp{position:relative;display:flex;align-items:center}
+#vxLanding .vx-inp>svg{position:absolute;left:14px;width:17px;height:17px;color:var(--vx-dim);pointer-events:none;transition:color .2s}
+#vxLanding .vx-inp input{width:100%;height:50px;padding:0 46px 0 43px;border-radius:13px;border:1px solid var(--vx-line2);background:var(--vx-input);color:var(--vx-text);font-family:inherit;font-size:14.5px;font-weight:600;outline:none;transition:border-color .2s,box-shadow .2s,background .2s;-webkit-appearance:none;appearance:none}
+#vxLanding .vx-inp input::placeholder{color:var(--vx-dim);font-weight:500}
+#vxLanding .vx-inp input:focus{border-color:#3b82f6;box-shadow:0 0 0 4px rgba(59,130,246,.18)}
+#vxLanding .vx-inp:focus-within>svg{color:#3b82f6}
+#vxLanding .vx-inp input.invalid{border-color:var(--vx-red);box-shadow:0 0 0 4px rgba(244,63,94,.14)}
+#vxLanding .vx-inp input:-webkit-autofill{-webkit-text-fill-color:var(--vx-text);-webkit-box-shadow:0 0 0 1000px var(--vx-card-solid) inset;caret-color:var(--vx-text)}
+#vxLanding .vx-eye{position:absolute;right:6px;width:38px;height:38px;border:0;border-radius:10px;background:transparent;color:var(--vx-dim);display:grid;place-items:center;padding:0}
+#vxLanding .vx-eye:hover{color:var(--vx-text);background:rgba(148,170,230,.08)}
+#vxLanding .vx-eye svg{width:18px;height:18px}
+#vxLanding .vx-eye .off{display:none}
+#vxLanding .vx-eye.shown .on{display:none}
+#vxLanding .vx-eye.shown .off{display:block}
+#vxLanding .vl-field-error{display:block;min-height:0;margin-top:6px;font-style:normal;font-size:11.5px;font-weight:700;color:var(--vx-red)}
+#vxLanding .vl-field-error:empty{display:none}
+#vxLanding .vx-meter{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:9px}
+#vxLanding .vx-meter i{height:4px;border-radius:9px;background:var(--vx-line2);transition:background .25s}
+#vxLanding .vx-meter[data-s="1"] i:nth-child(-n+1){background:#f43f5e}
+#vxLanding .vx-meter[data-s="2"] i:nth-child(-n+2){background:#f59e0b}
+#vxLanding .vx-meter[data-s="3"] i:nth-child(-n+3){background:#3b82f6}
+#vxLanding .vx-meter[data-s="4"] i{background:#22c55e}
+#vxLanding .vx-meter-t{margin-top:5px;font-size:11px;font-weight:700;color:var(--vx-dim)}
+#vxLanding .vl-auth-form-error{font-size:12.5px;font-weight:700;color:var(--vx-red);margin:2px 0 10px}
+#vxLanding .vl-auth-form-error:empty{display:none}
+#vxLanding .vx-submit{position:relative;width:100%;height:52px;margin-top:4px;border:0;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:10px;color:#fff;font-size:15px;font-weight:850;background:linear-gradient(135deg,#3b82f6,#2563eb);box-shadow:0 14px 30px rgba(37,99,235,.35),inset 0 1px rgba(255,255,255,.2);transition:transform .2s,box-shadow .2s,opacity .2s}
+#vxLanding .vx-submit:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 18px 40px rgba(37,99,235,.48)}
+#vxLanding .vx-submit:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+#vxLanding .vx-submit.vl-loading{opacity:.85}
+#vxLanding .vx-submit.vl-loading b{display:none}
+#vxLanding .vx-submit.vl-loading:after{content:"";width:17px;height:17px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:vxSpin .7s linear infinite}
+@keyframes vxSpin{to{transform:rotate(360deg)}}
+#vxLanding .vx-wake{display:none;margin-top:10px;font-size:11.5px;font-weight:650;color:var(--vx-muted);text-align:center}
+#vxLanding .vx-wake.show{display:block}
+#vxLanding .vx-or{display:flex;align-items:center;gap:12px;margin:18px 0 14px;color:var(--vx-dim);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+#vxLanding .vx-or:before,#vxLanding .vx-or:after{content:"";flex:1;height:1px;background:var(--vx-line2)}
+#vxLanding .vx-guest{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--vx-line2);background:transparent;color:var(--vx-text);text-align:left;transition:.2s}
+#vxLanding .vx-guest:hover{border-color:rgba(34,197,94,.5);background:rgba(34,197,94,.06)}
+#vxLanding .vx-guest .gi{width:36px;height:36px;flex:none;border-radius:11px;display:grid;place-items:center;background:rgba(34,197,94,.13);color:#22c55e}
+#vxLanding .vx-guest .gi svg{width:18px;height:18px}
+#vxLanding .vx-guest span{display:block;font-size:13.5px;font-weight:850}
+#vxLanding .vx-guest small{display:block;margin-top:2px;font-size:11.5px;color:var(--vx-muted);font-weight:600}
+#vxLanding .vx-guest b{margin-left:auto;color:var(--vx-muted)}
+#vxLanding .vl-auth-note{margin:16px 0 0;text-align:center;font-size:11px;line-height:1.5;color:var(--vx-dim)}
+#vxLanding .vx-switch{margin:14px 0 0;text-align:center;font-size:12.5px;color:var(--vx-muted)}
+#vxLanding .vx-switch button{border:0;background:none;padding:0;color:#60a5fa;font-weight:800;font-size:inherit}
+
+#vxLanding .vx-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--vx-line);color:var(--vx-dim);font-size:11.5px;font-weight:650}
+
+/* responsive */
+@media (max-width:980px){
+  #vxLanding .vx-main{grid-template-columns:1fr;gap:30px;padding:22px 0 20px;max-width:560px;margin:0 auto;width:100%}
+  #vxLanding .vx-hero{text-align:center}
+  #vxLanding .vx-lead{margin-left:auto;margin-right:auto}
+  #vxLanding .vx-cta-row,#vxLanding .vx-trust{justify-content:center}
+  #vxLanding .vx-stats,#vxLanding .vx-spark{margin-left:auto;margin-right:auto}
+  #vxLanding .vx-spark{display:none}
+}
+@media (max-width:640px){
+  #vxLanding .vx-shell{width:calc(100% - 28px);padding:12px 0 18px}
+  #vxLanding .vx-ticker,#vxLanding #vantaLoginBtn{display:none}
+  #vxLanding .vx-brand{font-size:12.5px;letter-spacing:.1em}
+  #vxLanding .vx-mark{width:32px;height:32px;font-size:14px}
+  #vxLanding h1.vx-h1{font-size:clamp(32px,9.5vw,44px);margin-top:16px}
+  #vxLanding .vx-lead{font-size:14px;margin-top:14px}
+  #vxLanding .vx-cta-row{margin-top:20px}
+  #vxLanding .vx-cta{width:100%;justify-content:center}
+  #vxLanding .vx-trust{font-size:11.5px;gap:10px}
+  #vxLanding .vx-stats{gap:8px;margin-top:22px}
+  #vxLanding .vx-stat{padding:11px 10px}
+  #vxLanding .vx-stat strong{font-size:16px}
+  #vxLanding .vx-stat small{font-size:9px;letter-spacing:.06em}
+  #vxLanding .vx-auth{padding:22px 18px;border-radius:20px}
+  #vxLanding .vx-inp input{font-size:16px}
+  #vxLanding .vx-foot{justify-content:center;text-align:center}
+}
+@media (prefers-reduced-motion:reduce){#vxLanding *{animation:none!important;transition:none!important}#vxLanding .vx-spark .ln{stroke-dashoffset:0}#vxLanding .vx-spark .ar,#vxLanding .vx-spark .dt{opacity:1}}
+</style>
 </head>
 
 <body>
 
-<style id="vanta-premium-landing-css">
-#vantaLanding{position:fixed;inset:0;z-index:99999;overflow:hidden;background:#07070b;color:#fff;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;transition:opacity .55s ease,visibility .55s ease}
-#vantaLanding.vl-hide{opacity:0;visibility:hidden;pointer-events:none}
-#vantaLanding:before{content:"";position:absolute;inset:0;background:
-radial-gradient(circle at 18% 20%,rgba(37,99,235,.28),transparent 34%),
-radial-gradient(circle at 84% 72%,rgba(34,197,94,.16),transparent 30%),
-linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),
-linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:auto,auto,42px 42px,42px 42px}
-.vl-wrap{position:relative;width:min(1180px,94vw);height:min(690px,88vh);display:grid;grid-template-columns:1.08fr .92fr;gap:42px;align-items:center}
-.vl-left{position:relative;z-index:2}
-.vl-brand{display:flex;align-items:center;gap:12px;font-weight:900;letter-spacing:.08em;font-size:16px;margin-bottom:38px}
-.vl-logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#3b82f6,#22c55e);box-shadow:0 0 32px rgba(59,130,246,.35);display:grid;place-items:center;font-weight:1000}
-.vl-kicker{display:inline-flex;align-items:center;gap:8px;color:#93c5fd;font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;margin-bottom:18px}
-.vl-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 14px #22c55e}
-.vl-title{font-size:clamp(42px,6vw,78px);line-height:.98;letter-spacing:-.055em;font-weight:950;margin:0;max-width:700px}
-.vl-title span{background:linear-gradient(100deg,#fff 20%,#93c5fd 56%,#69f59a 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.vl-sub{font-size:16px;line-height:1.65;color:#a5a5b5;max-width:590px;margin:24px 0 28px}
-.vl-bonus{display:inline-flex;align-items:center;gap:14px;padding:12px 17px;border:1px solid rgba(34,197,94,.28);background:rgba(34,197,94,.075);border-radius:16px;margin-bottom:25px;box-shadow:0 10px 40px rgba(34,197,94,.07)}
-.vl-bonus strong{font-size:26px;color:#4ade80;line-height:1}
-.vl-bonus div{font-size:12px;color:#d7d7df;font-weight:700;line-height:1.3}
-.vl-bonus small{display:block;color:#7ee7a1;font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin-top:3px}
-.vl-actions{display:flex;align-items:center;gap:14px}
-.vl-cta{border:0;cursor:pointer;padding:16px 25px;border-radius:15px;color:#fff;font-weight:900;font-size:14px;background:linear-gradient(135deg,#3b82f6,#2563eb);box-shadow:0 15px 40px rgba(37,99,235,.32);transition:.25s}
-.vl-cta:hover{transform:translateY(-2px);box-shadow:0 20px 50px rgba(37,99,235,.48)}
-.vl-note{font-size:11px;color:#6f7080}
-.vl-right{position:relative;height:100%;display:grid;place-items:center}
-.vl-card{width:min(455px,100%);padding:22px;border-radius:28px;border:1px solid rgba(255,255,255,.1);background:linear-gradient(145deg,rgba(26,26,36,.84),rgba(12,12,18,.72));box-shadow:0 35px 90px rgba(0,0,0,.55),inset 0 1px rgba(255,255,255,.06);backdrop-filter:blur(20px);transform:rotate(1.2deg)}
-.vl-card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
-.vl-market{font-size:12px;color:#858594;font-weight:700}
-.vl-market b{display:block;color:#fff;font-size:16px;margin-top:3px}
-.vl-live{font-size:10px;color:#4ade80;font-weight:900;background:rgba(34,197,94,.09);padding:7px 10px;border-radius:99px;border:1px solid rgba(34,197,94,.16)}
-.vl-chart{height:190px;border-radius:18px;background:linear-gradient(180deg,rgba(59,130,246,.09),rgba(34,197,94,.025));border:1px solid rgba(255,255,255,.05);padding:10px;overflow:hidden}
-.vl-chart svg{width:100%;height:100%}
-.vl-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-.vl-stat{padding:14px;border-radius:15px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.055)}
-.vl-stat label{display:block;color:#777887;font-size:10px;text-transform:uppercase;letter-spacing:.1em;margin-bottom:7px}
-.vl-stat strong{font-size:19px}
-.vl-stat.green strong{color:#4ade80}
-.vl-float{position:absolute;right:-25px;top:8%;padding:14px 17px;border-radius:17px;background:rgba(18,18,25,.92);border:1px solid rgba(74,222,128,.25);box-shadow:0 20px 45px rgba(0,0,0,.35);backdrop-filter:blur(16px);animation:vlFloat 3.5s ease-in-out infinite}
-.vl-float strong{display:block;color:#4ade80;font-size:22px}
-.vl-float span{font-size:10px;color:#a7a7b4;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
-.vl-foot{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#555664;font-size:10px;letter-spacing:.04em}
-@keyframes vlFloat{50%{transform:translateY(-8px)}}
+<section id="vxLanding" aria-label="Vanta Trade welcome">
+  <div class="vx-bg"><div class="vx-blob a"></div><div class="vx-blob b"></div><div class="vx-grid"></div></div>
 
-.vl-features{position:absolute;left:0;bottom:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:9px;width:min(650px,100%);z-index:3}
-.vl-feature{display:flex;align-items:center;gap:9px;padding:11px 12px;border-radius:16px;border:1px solid rgba(255,255,255,.075);background:rgba(16,16,24,.58);backdrop-filter:blur(14px);box-shadow:0 14px 35px rgba(0,0,0,.2);animation:vlRise .7s ease both}
-.vl-feature:nth-child(2){animation-delay:.12s}.vl-feature:nth-child(3){animation-delay:.24s}
-.vl-fi{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:rgba(59,130,246,.13);color:#bfdbfe;font-weight:900}
-.vl-feature b{display:block;font-size:10px;letter-spacing:.02em}.vl-feature span{display:block;color:#777887;font-size:8px;margin-top:3px}
-.vl-orbit{position:absolute;width:420px;height:420px;border:1px solid rgba(59,130,246,.08);border-radius:50%;right:4%;top:16%;pointer-events:none;animation:vlSpin 18s linear infinite}
-.vl-orbit:before,.vl-orbit:after{content:"";position:absolute;inset:30px;border:1px dashed rgba(74,222,128,.07);border-radius:50%}
-.vl-orbit span,.vl-orbit i,.vl-orbit b{position:absolute;width:8px;height:8px;border-radius:50%;display:block}
-.vl-orbit span{top:18%;left:14%;background:#3b82f6;box-shadow:0 0 18px #3b82f6}.vl-orbit i{right:10%;bottom:23%;background:#4ade80;box-shadow:0 0 18px #4ade80}.vl-orbit b{left:48%;bottom:2%;background:#fff;box-shadow:0 0 14px #fff}
-@keyframes vlRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-@keyframes vlSpin{to{transform:rotate(360deg)}}
-.vl-card{animation:vlCard 5s ease-in-out infinite}
-@keyframes vlCard{50%{transform:rotate(-1deg) translateY(-5px)}}
-.vl-kicker{animation:vlPulse 2.8s ease-in-out infinite}
-@keyframes vlPulse{50%{opacity:.72}}
-.vl-title{animation:vlTitle .8s ease both}
-@keyframes vlTitle{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-@media(max-width:850px){
-#vantaLanding{overflow:hidden}
-.vl-wrap{height:100dvh;width:92vw;display:flex;align-items:center;justify-content:center;text-align:center}
-.vl-left{width:100%;display:flex;flex-direction:column;align-items:center}
-.vl-brand{margin-bottom:25px}
-.vl-title{font-size:clamp(38px,11vw,58px)}
-.vl-sub{font-size:14px;line-height:1.55;margin:18px auto 20px;max-width:520px}
-.vl-bonus{margin-bottom:20px}
-.vl-right{display:none}
-.vl-actions{justify-content:center}
-.vl-cta{padding:15px 23px}
-.vl-note{display:none}
-.vl-foot{bottom:12px}
-}
-
-.vl-features{position:relative;left:auto;bottom:auto;width:100%;grid-template-columns:1fr;margin-top:8px}
-.vl-feature{padding:9px 11px;text-align:left}.vl-feature:nth-child(2),.vl-feature:nth-child(3){display:none}
-.vl-orbit{width:250px;height:250px;right:-75px;top:8%;opacity:.55}
-@media(max-width:430px){
-.vl-title{font-size:40px}
-.vl-sub{font-size:13px}
-.vl-bonus strong{font-size:23px}
-.vl-bonus{padding:10px 13px}
-.vl-cta{width:100%;max-width:290px}
-}
-</style>
-
-
-<section id="vantaLanding" aria-label="Vanta Trade welcome">
-  <div class="wv-aurora wv-aurora-a"></div>
-  <div class="wv-aurora wv-aurora-b"></div>
-  <div class="wv-grid"></div>
-
-  <div class="wv-shell">
-    <header class="wv-topbar">
-      <div class="wv-brand"><span class="wv-mark">V</span><span>VANTA <b>TRADE</b></span></div>
-      <div class="wv-topbar-right">
-        <div class="wv-ticker" id="vlTicker">
-          <span class="wv-ticker-coin">GOLF/USDT</span>
-          <span class="wv-ticker-price" id="vlGolfLivePrice">…</span>
-          <span class="wv-ticker-change" id="vlGolfChangeChip"><i></i><span id="vlGolfChangeText">0.00%</span></span>
+  <div class="vx-shell">
+    <header class="vx-top">
+      <div class="vx-brand"><span class="vx-mark">V</span><span>VANTA <b>TRADE</b></span></div>
+      <div class="vx-top-r">
+        <div class="vx-ticker" id="vlTicker">
+          <span class="c">GOLF/USDT</span>
+          <span class="p" id="vlGolfLivePrice">…</span>
+          <span class="vx-chg" id="vlGolfChangeChip"><i></i><span id="vlGolfChangeText">0.00%</span></span>
         </div>
-        <button type="button" class="wv-cta-small" id="vantaLoginBtn">Log In</button>
-        <button type="button" class="wv-cta-small solid" id="vantaSignupBtn">Create Account</button>
-        <button type="button" class="wv-theme-btn" id="vantaLandingThemeToggle" title="Switch theme" aria-label="Switch theme">
-          <svg id="vlIconMoon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <path d="M21 12.6A9 9 0 1111.4 3a7 7 0 009.6 9.6z"/>
-          </svg>
-          <svg id="vlIconSun" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" style="display:none">
-            <circle cx="12" cy="12" r="4.2"/>
-            <path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/>
-          </svg>
+        <button type="button" class="vx-ghost" id="vantaLoginBtn">Log In</button>
+        <button type="button" class="vx-ghost solid" id="vantaSignupBtn">Sign Up</button>
+        <button type="button" class="vx-icon" id="vantaLandingThemeToggle" title="Switch theme" aria-label="Switch theme">
+          <svg id="vlIconMoon" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 12.6A9 9 0 1111.4 3a7 7 0 009.6 9.6z"/></svg>
+          <svg id="vlIconSun" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" style="display:none"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg>
         </button>
       </div>
     </header>
 
-    <main class="wv-hero">
-      <div class="wv-copy">
-        <div class="wv-eyebrow"><span class="wv-eyebrow-dot"></span> NEXT-GEN TRADING EXPERIENCE</div>
-        <h1>Trade the market.<br><em>Own every move.</em></h1>
-        <p>A clean, fast trading interface with live GOLF/USDT movement, sharp charts and a fully protected wallet.</p>
+    <main class="vx-main">
+      <div class="vx-hero">
+        <div class="vx-eyebrow"><span class="vx-status" id="vxServerDot"></span><span id="vxServerText">Connecting to market…</span></div>
+        <h1 class="vx-h1">Trade the market.<br><em>Own every move.</em></h1>
+        <p class="vx-lead">A fast, focused trading desk with live GOLF/USDT pricing, sharp charts and a PIN-protected wallet — start with a $10,000 virtual balance.</p>
 
-        <button class="wv-cta" id="vantaEnter"><span>Enter Vanta Trade</span><b>→</b></button>
-
-        <div class="wv-reward" id="vlRewardCard">
-          <span class="wv-reward-ic">+</span>
-          <div><strong>Starting bonus</strong><small>Your $10,000 virtual starting balance.</small></div>
-          <span class="wv-reward-tag">$10,000</span>
+        <div class="vx-cta-row">
+          <button type="button" class="vx-cta" id="vantaEnter"><span>Start Trading</span><b>→</b></button>
+          <div class="vx-trust" id="vlTrustRow"><span>Secure account</span><span>Instant execution</span></div>
         </div>
 
-        <div class="wv-trust" id="vlTrustRow"><span>✓ Secure account</span><span>✓ Fast execution</span><span>✓ Wallet protected</span></div>
+        <div class="vx-stats" id="vlRewardCard">
+          <div class="vx-stat"><small>Starting balance</small><strong>$10,000</strong></div>
+          <div class="vx-stat"><small>Max payout</small><strong class="g">+93%</strong></div>
+          <div class="vx-stat"><small>Price feed</small><strong>Live</strong></div>
+        </div>
+
+        <div class="vx-spark" id="vlPreviewCard" aria-hidden="true">
+          <svg viewBox="0 0 560 96" preserveAspectRatio="none">
+            <defs><linearGradient id="vxSparkFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity=".32"/><stop offset="1" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs>
+            <path class="ar" d="M0,74 C40,70 60,80 95,66 C130,52 150,58 185,60 C220,62 240,40 280,44 C320,48 340,58 375,46 C410,34 430,40 465,30 C500,20 525,26 560,14 L560,96 L0,96 Z"/>
+            <path class="ln" d="M0,74 C40,70 60,80 95,66 C130,52 150,58 185,60 C220,62 240,40 280,44 C320,48 340,58 375,46 C410,34 430,40 465,30 C500,20 525,26 560,14"/>
+            <circle class="dt" cx="556" cy="15" r="4"/>
+          </svg>
+        </div>
       </div>
 
-      <div class="wv-visual">
-        <div class="wv-card" id="vlPreviewCard" aria-hidden="true">
-          <div class="wv-card-head">
-            <div><small>MARKET OVERVIEW</small><strong>GOLF / USDT</strong></div>
-            <span class="wv-card-up">↗ Live</span>
-          </div>
-          <div class="wv-chart">
-            <div class="wv-chart-grid"></div>
-            <svg viewBox="0 0 320 140" preserveAspectRatio="none" class="wv-chart-svg">
-              <defs>
-                <linearGradient id="wvFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stop-color="#3b82f6" stop-opacity=".35"/>
-                  <stop offset="1" stop-color="#3b82f6" stop-opacity="0"/>
-                </linearGradient>
-              </defs>
-              <path class="wv-chart-line" d="M0,108 C18,100 30,112 46,102 C62,92 74,80 90,84 C106,88 118,96 134,88 C150,80 162,60 178,64 C194,68 206,80 222,72 C238,64 250,46 266,50 C282,54 298,36 320,28"/>
-              <path class="wv-chart-fill" d="M0,108 C18,100 30,112 46,102 C62,92 74,80 90,84 C106,88 118,96 134,88 C150,80 162,60 178,64 C194,68 206,80 222,72 C238,64 250,46 266,50 C282,54 298,36 320,28 L320,140 L0,140 Z" fill="url(#wvFill)"/>
-              <circle class="wv-chart-dot" cx="320" cy="28" r="4"/>
-            </svg>
-            <span class="wv-chip">$4,052.00</span>
-          </div>
-          <div class="wv-stats">
-            <div><small>24H HIGH</small><b>$4,091</b></div>
-            <div><small>24H LOW</small><b>$3,982</b></div>
-            <div><small>PAYOUT</small><b class="wv-up">+93%</b></div>
-          </div>
-          <div class="wv-order"><span>Position</span><div><b class="wv-sell">SELL</b><b class="wv-buy">BUY</b></div></div>
+      <div class="vx-auth" id="vlAuthCard">
+        <div class="vx-auth-head">
+          <h2 id="vxAuthTitle">Welcome back</h2>
+          <p id="vxAuthSub">Log in to your account to continue trading.</p>
         </div>
 
-        <div class="wv-float wv-float-a"><small>AVAILABLE BALANCE</small><strong>$9,992.00</strong><span>• Virtual USDT</span></div>
-        <div class="wv-float wv-float-b"><span>Today's performance</span><strong class="wv-up">+$428.60</strong><b>+4.48%</b></div>
+        <div class="vx-tabs" id="vxTabs" data-active="login" role="tablist">
+          <span class="ind"></span>
+          <button type="button" class="vx-tab on" data-go="login" role="tab">Log In</button>
+          <button type="button" class="vx-tab" data-go="signup" role="tab">Create Account</button>
+        </div>
+
+        <div class="vx-msg" id="vxAuthMsg"></div>
+
+        <div class="vx-view" data-view="login">
+          <form id="vlLoginForm" novalidate>
+            <label class="vx-field"><span>Email address</span>
+              <div class="vx-inp">
+                <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg>
+                <input type="email" id="vlLoginEmail" autocomplete="email" inputmode="email" placeholder="you@example.com">
+              </div>
+              <em class="vl-field-error" id="vlLoginEmailErr"></em>
+            </label>
+            <label class="vx-field"><span>Password</span>
+              <div class="vx-inp">
+                <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 018 0v3"/></svg>
+                <input type="password" id="vlLoginPassword" autocomplete="current-password" placeholder="Your password">
+                <button type="button" class="vx-eye" data-toggle="vlLoginPassword" aria-label="Show password"><svg class="on" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="off" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.1A10 10 0 0112 6c6.4 0 10 6 10 6a17 17 0 01-3.2 3.9M6.2 6.9C3.6 8.6 2 12 2 12s3.6 7 10 7a9.6 9.6 0 004.5-1.1M9.9 9.9a3 3 0 004.2 4.2"/></svg></button>
+              </div>
+              <em class="vl-field-error" id="vlLoginPasswordErr"></em>
+            </label>
+            <div class="vl-auth-form-error" id="vlLoginFormErr"></div>
+            <button type="submit" class="vx-submit" id="vlLoginSubmit" disabled><span>Log In</span><b>→</b></button>
+          </form>
+          <p class="vx-switch">New to Vanta? <button type="button" data-go="signup">Create an account</button></p>
+        </div>
+
+        <div class="vx-view" data-view="signup" hidden>
+          <form id="vlSignupForm" novalidate>
+            <label class="vx-field"><span>Email address</span>
+              <div class="vx-inp">
+                <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg>
+                <input type="email" id="vlSignupEmail" autocomplete="email" inputmode="email" placeholder="you@example.com">
+              </div>
+              <em class="vl-field-error" id="vlSignupEmailErr"></em>
+            </label>
+            <label class="vx-field"><span>Password</span>
+              <div class="vx-inp">
+                <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 018 0v3"/></svg>
+                <input type="password" id="vlSignupPassword" autocomplete="new-password" placeholder="At least 8 characters">
+                <button type="button" class="vx-eye" data-toggle="vlSignupPassword" aria-label="Show password"><svg class="on" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="off" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.1A10 10 0 0112 6c6.4 0 10 6 10 6a17 17 0 01-3.2 3.9M6.2 6.9C3.6 8.6 2 12 2 12s3.6 7 10 7a9.6 9.6 0 004.5-1.1M9.9 9.9a3 3 0 004.2 4.2"/></svg></button>
+              </div>
+              <div class="vx-meter" id="vxMeter" data-s="0"><i></i><i></i><i></i><i></i></div>
+              <div class="vx-meter-t" id="vxMeterText">Use 8+ characters with letters & numbers</div>
+              <em class="vl-field-error" id="vlSignupPasswordErr"></em>
+            </label>
+            <label class="vx-field"><span>Confirm password</span>
+              <div class="vx-inp">
+                <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+                <input type="password" id="vlSignupConfirm" autocomplete="new-password" placeholder="Re-enter your password">
+                <button type="button" class="vx-eye" data-toggle="vlSignupConfirm" aria-label="Show password"><svg class="on" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="off" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.1A10 10 0 0112 6c6.4 0 10 6 10 6a17 17 0 01-3.2 3.9M6.2 6.9C3.6 8.6 2 12 2 12s3.6 7 10 7a9.6 9.6 0 004.5-1.1M9.9 9.9a3 3 0 004.2 4.2"/></svg></button>
+              </div>
+              <em class="vl-field-error" id="vlSignupConfirmErr"></em>
+            </label>
+            <div class="vl-auth-form-error" id="vlSignupFormErr"></div>
+            <button type="submit" class="vx-submit" id="vlSignupSubmit" disabled><span>Create Account</span><b>→</b></button>
+          </form>
+          <p class="vx-switch">Already have an account? <button type="button" data-go="login">Log in</button></p>
+        </div>
+
+        <div class="vx-wake" id="vxWake">Waking up the server — the first request can take up to a minute…</div>
+
+        <div class="vx-or">or</div>
+        <button type="button" class="vx-guest" id="vantaGuestBtn">
+          <span class="gi"><svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          <div><span>Continue as Guest</span><small>$10,000 practice balance · no sign-up</small></div>
+          <b>→</b>
+        </button>
+        <p class="vl-auth-note">TRON Nile Testnet · Virtual balances only · No real funds involved</p>
       </div>
     </main>
 
-    <div class="wv-features">
-      <div class="wv-feature"><span class="wv-fi wv-fi-1">⚡</span><div><b>Instant execution</b><small>Crisp controls built for fast, confident decisions.</small></div></div>
-      <div class="wv-feature"><span class="wv-fi wv-fi-2">📈</span><div><b>Live market view</b><small>Real-time price movement without visual clutter.</small></div></div>
-      <div class="wv-feature"><span class="wv-fi wv-fi-3">🔒</span><div><b>Protected wallet</b><small>Funds guarded behind your wallet PIN.</small></div></div>
-    </div>
-
-    <footer class="wv-foot">VANTA TRADE <span>•</span> MODERN TRADING INTERFACE</footer>
-
-    <div class="vl-auth-card" id="vlAuthCard" style="display:none">
-      <div class="vl-auth-view" data-view="intro">
-        <div class="vl-auth-card-head">
-          <span class="vl-auth-card-mark">V</span>
-          <div><strong>Welcome to Vanta Trade</strong><small>Log in or create your account to continue</small></div>
-        </div>
-        <button type="button" class="vl-auth-choice" data-go="login"><div><span>Log In</span><small>I already have an account</small></div><b>→</b></button>
-        <button type="button" class="vl-auth-choice primary" data-go="signup"><div><span>Create Account</span><small>New here? Get started in seconds</small></div><b>→</b></button>
-        <p class="vl-auth-note">TRON Nile Testnet • Virtual balances only • No real funds are ever involved.</p>
-      </div>
-
-      <div class="vl-auth-view" data-view="login" hidden>
-        <button type="button" class="vl-auth-back" data-go="intro">← Back</button>
-        <div class="vl-auth-card-head"><div><strong>Log In</strong><small>Welcome back — enter your details</small></div></div>
-        <form id="vlLoginForm" class="vl-auth-form" novalidate>
-          <label class="vl-field"><span>Email address</span>
-            <input type="email" id="vlLoginEmail" autocomplete="email" placeholder="you@example.com">
-            <em class="vl-field-error" id="vlLoginEmailErr"></em>
-          </label>
-          <label class="vl-field"><span>Password</span>
-            <div class="vl-pw-wrap"><input type="password" id="vlLoginPassword" autocomplete="current-password" placeholder="••••••••"><button type="button" class="vl-pw-toggle" data-toggle="vlLoginPassword">👁</button></div>
-            <em class="vl-field-error" id="vlLoginPasswordErr"></em>
-          </label>
-          <div class="vl-auth-form-error" id="vlLoginFormErr"></div>
-          <button type="submit" class="vl-primary vl-auth-submit" id="vlLoginSubmit" disabled><span>Log In</span><b>→</b></button>
-        </form>
-      </div>
-
-      <div class="vl-auth-view" data-view="signup" hidden>
-        <button type="button" class="vl-auth-back" data-go="intro">← Back</button>
-        <div class="vl-auth-card-head"><div><strong>Create Account</strong><small>Start trading in minutes</small></div></div>
-        <form id="vlSignupForm" class="vl-auth-form" novalidate>
-          <label class="vl-field"><span>Email address</span>
-            <input type="email" id="vlSignupEmail" autocomplete="email" placeholder="you@example.com">
-            <em class="vl-field-error" id="vlSignupEmailErr"></em>
-          </label>
-          <label class="vl-field"><span>Password</span>
-            <div class="vl-pw-wrap"><input type="password" id="vlSignupPassword" autocomplete="new-password" placeholder="At least 8 characters"><button type="button" class="vl-pw-toggle" data-toggle="vlSignupPassword">👁</button></div>
-            <em class="vl-field-error" id="vlSignupPasswordErr"></em>
-          </label>
-          <label class="vl-field"><span>Confirm password</span>
-            <div class="vl-pw-wrap"><input type="password" id="vlSignupConfirm" autocomplete="new-password" placeholder="Re-enter your password"><button type="button" class="vl-pw-toggle" data-toggle="vlSignupConfirm">👁</button></div>
-            <em class="vl-field-error" id="vlSignupConfirmErr"></em>
-          </label>
-          <div class="vl-auth-form-error" id="vlSignupFormErr"></div>
-          <button type="submit" class="vl-primary vl-auth-submit" id="vlSignupSubmit" disabled><span>Create Account</span><b>→</b></button>
-        </form>
-      </div>
-    </div>
+    <footer class="vx-foot"><span>© VANTA TRADE</span><span>Modern trading interface · Testnet</span></footer>
   </div>
 </section>
 
-
-<script id="vanta-premium-landing-js">
-// The "Enter Vanta Trade" button is wired by the main app script (vantaBoot):
-// with a session it hides & removes the landing and opens the app; without a
-// session it shows the login/create-account card INSIDE the landing instead.
-// There is deliberately no click handler here anymore — removing the landing
-// node on every click made the auth card vanish 600ms later and the page
-// appear to reset itself.
-
-// Live GOLF/USDT price on the welcome screen — the same real,
-// authoritative price used by the trading engine (public endpoint,
-// no login required).
+<script id="vx-landing-js">
+/* Live GOLF/USDT price + server status on the welcome screen. The first
+   request also wakes the API (free hosting sleeps when idle), so by the time
+   the user has typed their details the server is usually ready. */
 (function(){
-  const priceEl=document.getElementById('vlGolfLivePrice');
-  const changeEl=document.getElementById('vlGolfChangeText');
-  const chip=document.getElementById('vlGolfChangeChip');
-  if(!priceEl)return;
+  var priceEl=document.getElementById('vlGolfLivePrice');
+  var changeEl=document.getElementById('vlGolfChangeText');
+  var chip=document.getElementById('vlGolfChangeChip');
+  var dot=document.getElementById('vxServerDot');
+  var txt=document.getElementById('vxServerText');
+  var online=false, slowTimer=setTimeout(function(){ if(!online && txt) txt.textContent='Waking up server…'; },3500);
+  function setOnline(){ online=true; clearTimeout(slowTimer); if(dot) dot.classList.add('on'); if(txt) txt.textContent='Markets live · GOLF/USDT'; }
   async function loadPrice(){
+    var ctl=('AbortController' in window)?new AbortController():null;
+    var t=setTimeout(function(){ if(ctl) ctl.abort(); },60000);
     try{
-      const res=await fetch((window.VANTA_API_BASE||'')+'/api/golf/stats');
-      const s=await res.json();
-      priceEl.textContent='$'+Number(s.price_usdt).toFixed(4);
-      const ch=Number(s.change_24h_pct||0);
-      if(changeEl)changeEl.textContent=(ch>=0?'+':'')+ch.toFixed(2)+'%';
-      if(chip)chip.classList.toggle('down', ch<0);
-    }catch(e){ priceEl.textContent='—'; }
+      var res=await fetch((window.VANTA_API_BASE||'')+'/api/golf/stats',ctl?{signal:ctl.signal}:{});
+      var s=await res.json();
+      setOnline();
+      if(priceEl) priceEl.textContent='$'+Number(s.price_usdt).toFixed(4);
+      var ch=Number(s.change_24h_pct||0);
+      if(changeEl) changeEl.textContent=(ch>=0?'+':'')+ch.toFixed(2)+'%';
+      if(chip) chip.classList.toggle('down', ch<0);
+    }catch(e){ if(!online && priceEl) priceEl.textContent='—'; }
+    finally{ clearTimeout(t); }
   }
   loadPrice();
-  setInterval(loadPrice, 8000);
+  var iv=setInterval(function(){
+    if(!document.getElementById('vxLanding')){ clearInterval(iv); return; }
+    loadPrice();
+  },8000);
+  window.vxServerOnline=function(){ return online; };
+
+  /* password strength meter */
+  var pw=document.getElementById('vlSignupPassword');
+  var meter=document.getElementById('vxMeter');
+  var mt=document.getElementById('vxMeterText');
+  if(pw && meter){
+    pw.addEventListener('input',function(){
+      var v=pw.value, s=0;
+      if(v.length>=8) s++;
+      if(/[a-z]/i.test(v) && /\d/.test(v)) s++;
+      if(/[A-Z]/.test(v) && /[a-z]/.test(v)) s++;
+      if(/[^A-Za-z0-9]/.test(v) || v.length>=14) s++;
+      if(v && s===0) s=1;
+      if(!v) s=0;
+      meter.setAttribute('data-s',s);
+      mt.textContent=['Use 8+ characters with letters & numbers','Weak password','Fair password','Good password','Strong password'][s];
+    });
+  }
 })();
 </script>
 
@@ -3549,7 +3665,8 @@ let vantaNetRetryAt = 0;
 const VANTA_NET_RETRY_MS = 10000;
 
 async function vantaApi(path, options = {}) {
-    if (vantaNetDown && Date.now() < vantaNetRetryAt) {
+    const isAuthCall = String(path).indexOf("/api/auth/") === 0;
+    if (!isAuthCall && vantaNetDown && Date.now() < vantaNetRetryAt) {
         throw new Error("Can't reach the VANTA TRADE server right now.");
     }
 
@@ -3571,6 +3688,13 @@ async function vantaApi(path, options = {}) {
     }
 
     let res;
+    /* Hard timeout so a sleeping / unreachable API can never leave the UI
+       hanging forever. Auth calls get longer (cold start can take ~50s). */
+    const timeoutMs = options.timeout || (isAuthCall ? 70000 : 25000);
+    delete init.timeout;
+    const ctl = (typeof AbortController !== "undefined" && !init.signal) ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+    if (ctl) init.signal = ctl.signal;
     try {
         res = await fetch(VANTA_API_BASE + path, Object.assign({}, init, { headers }));
         // Any HTTP response means the backend is reachable again.
@@ -3578,7 +3702,9 @@ async function vantaApi(path, options = {}) {
     } catch (e) {
         vantaNetDown = true;
         vantaNetRetryAt = Date.now() + VANTA_NET_RETRY_MS;
-        throw new Error("Can't reach the VANTA TRADE server right now.");
+        throw new Error("Can't reach the VANTA TRADE server right now — please try again in a moment.");
+    } finally {
+        if (timer) clearTimeout(timer);
     }
 
     if (res.status === 401) {
@@ -7518,56 +7644,60 @@ function vantaEmailValid(v) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || "").trim());
 }
 
+function vlSetAuthMessage(message) {
+    const box = document.getElementById("vxAuthMsg");
+    if (!box) return;
+    box.textContent = message || "";
+    box.classList.toggle("show", !!message);
+}
+
 function vlGoView(view, message) {
     if (!vlAuthCard) return;
+    if (view !== "signup") view = "login";
     vlAuthCard.querySelectorAll("[data-view]").forEach(el => {
         el.hidden = el.dataset.view !== view;
     });
-    if (view === "login" && message) {
-        const err = document.getElementById("vlLoginFormErr");
-        if (err) err.textContent = message;
+    const tabs = document.getElementById("vxTabs");
+    if (tabs) {
+        tabs.setAttribute("data-active", view);
+        tabs.querySelectorAll(".vx-tab").forEach(t => t.classList.toggle("on", t.dataset.go === view));
     }
+    const title = document.getElementById("vxAuthTitle");
+    const sub = document.getElementById("vxAuthSub");
+    if (title) title.textContent = view === "signup" ? "Create your account" : "Welcome back";
+    if (sub) sub.textContent = view === "signup"
+        ? "Get your $10,000 starting balance and personal USDT deposit address."
+        : "Log in to your account to continue trading.";
+    vlSetAuthMessage(message || "");
 }
 
 function vantaShowAuth(message, view) {
     // Account creation / log-in is the entry point to the app: it gives
     // each user their own TRON USDT deposit address on the backend.
-    const landing = document.getElementById("vantaLanding");
+    const landing = document.getElementById("vxLanding");
     if (landing) landing.classList.remove("vl-hide");
-    if (vantaEnterBtn) vantaEnterBtn.style.display = "none";
     if (vlAuthCard) {
-        vlAuthCard.style.display = "block";
-        vantaEnsureGuestOption();
-        if ((view === "login" || view === "signup") && !message) {
-            vlGoView(view);
-        } else {
-            vlAuthCard.querySelectorAll("[data-view]").forEach(v => {
-                v.hidden = v.dataset.view !== "intro";
-            });
-            if (message) {
-                const intro = vlAuthCard.querySelector('[data-view="intro"] .vl-auth-note');
-                if (intro) intro.textContent = message;
-            }
-        }
+        vlGoView(view || "login", message || "");
+        const first = document.getElementById(view === "signup" ? "vlSignupEmail" : "vlLoginEmail");
         try {
             vlAuthCard.scrollIntoView({ behavior: "smooth", block: "center" });
         } catch (e) { /* older browsers */ }
+        if (first && window.matchMedia && window.matchMedia("(min-width: 981px)").matches) {
+            setTimeout(() => { try { first.focus({ preventScroll: true }); } catch (e) {} }, 60);
+        }
     }
 }
 
-function vantaEnsureGuestOption() {
-    if (!vlAuthCard) return;
-    const intro = vlAuthCard.querySelector('[data-view="intro"]');
-    if (!intro || document.getElementById("vantaGuestBtn")) return;
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = "vantaGuestBtn";
-    btn.className = "vl-auth-choice";
-    btn.innerHTML = "<div><span>Continue as Guest</span><small>Free $10,000 practice balance • deposits need an account</small></div><b>→</b>";
-    btn.addEventListener("click", () => vantaEnterApp());
-    intro.appendChild(btn);
-    const note = intro.querySelector(".vl-auth-note");
-    if (note) note.textContent = "Create an account to receive your personal USDT deposit address (TRON Nile testnet). Practice trading needs no account.";
+function vantaEnsureGuestOption() { /* guest button is now part of the auth card markup */ }
+
+/* While an auth request is in flight, explain a slow first response (the
+   API host sleeps when idle and needs a moment to wake up). */
+function vlWakeHint(on) {
+    const el = document.getElementById("vxWake");
+    if (!el) return;
+    clearTimeout(vlWakeHint._t);
+    if (on) vlWakeHint._t = setTimeout(() => el.classList.add("show"), 3000);
+    else el.classList.remove("show");
 }
 
 if (vlAuthCard) {
@@ -7579,8 +7709,11 @@ if (vlAuthCard) {
             const input = document.getElementById(btn.dataset.toggle);
             if (!input) return;
             input.type = input.type === "password" ? "text" : "password";
+            btn.classList.toggle("shown", input.type === "text");
         });
     });
+    const guest = document.getElementById("vantaGuestBtn");
+    if (guest) guest.addEventListener("click", () => vantaEnterApp());
 }
 
 /* --- field-level validation helpers --- */
@@ -7629,6 +7762,7 @@ function vlUpdateSubmitState(formEl, submitBtn, validateFn) {
 
         submit.disabled = true;
         submit.classList.add("vl-loading");
+        vlWakeHint(true);
         try {
             const data = await vantaApi("/api/auth/login", {
                 method: "POST",
@@ -7639,6 +7773,7 @@ function vlUpdateSubmitState(formEl, submitBtn, validateFn) {
         } catch (err) {
             formErr.textContent = err.message || "Couldn't log you in — check your details and try again.";
         } finally {
+            vlWakeHint(false);
             submit.disabled = !validate(false);
             submit.classList.remove("vl-loading");
         }
@@ -7682,6 +7817,7 @@ function vlUpdateSubmitState(formEl, submitBtn, validateFn) {
 
         submit.disabled = true;
         submit.classList.add("vl-loading");
+        vlWakeHint(true);
         try {
             const data = await vantaApi("/api/auth/signup", {
                 method: "POST",
@@ -7700,6 +7836,7 @@ function vlUpdateSubmitState(formEl, submitBtn, validateFn) {
         } catch (err) {
             formErr.textContent = err.message || "Couldn't create your account — try a different email.";
         } finally {
+            vlWakeHint(false);
             submit.disabled = !validate(false);
             submit.classList.remove("vl-loading");
         }
@@ -7727,7 +7864,7 @@ async function vantaEnterApp() {
 
     document.documentElement.classList.remove("vanta-boot");
 
-    const landing = document.getElementById("vantaLanding");
+    const landing = document.getElementById("vxLanding");
     if (landing) {
         landing.classList.add("vl-hide");
         setTimeout(() => landing.remove(), 600);
@@ -7788,15 +7925,28 @@ async function vantaHandleEntry() {
     // live wallet would otherwise silently 401 on every poll and the user
     // would be stuck in a broken $0 live mode.
     if (vantaToken()) {
+        const btn = vantaEnterBtn;
+        const label = btn && btn.querySelector("span");
+        if (btn) btn.classList.add("vx-busy");
+        if (label) label.textContent = "Connecting…";
         try {
             await vantaApi("/api/auth/me");
             vantaEnterApp();
         } catch (e) {
-            vantaClearSession();
-            vantaShowAuth("Your session expired — log in or create an account to continue.");
+            if (/expired|log in/i.test(e && e.message || "")) {
+                vantaClearSession();
+                vantaShowAuth("Your session expired — please log in again.", "login");
+            } else {
+                // Server slow/unreachable: keep the session and open the app;
+                // its pollers reconnect on their own once the API is up.
+                vantaEnterApp();
+            }
+        } finally {
+            if (btn) btn.classList.remove("vx-busy");
+            if (label) label.textContent = "Start Trading";
         }
     } else {
-        vantaShowAuth("Create an account or log in to get your personal USDT deposit address.");
+        vantaShowAuth("Create a free account to get your $10,000 balance and personal USDT deposit address.", "signup");
     }
 }
 
@@ -7810,6 +7960,11 @@ async function vantaHandleEntry() {
     const signupBtn = document.getElementById("vantaSignupBtn");
     if (loginBtn) loginBtn.addEventListener("click", () => vantaShowAuth("", "login"));
     if (signupBtn) signupBtn.addEventListener("click", () => vantaShowAuth("", "signup"));
+    // Returning user with a saved session: make the main button say so.
+    if (vantaToken() && vantaEnterBtn) {
+        const label = vantaEnterBtn.querySelector("span");
+        if (label) label.textContent = "Open Dashboard";
+    }
 })();
 
 </script>

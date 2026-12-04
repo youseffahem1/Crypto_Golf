@@ -11,6 +11,7 @@ Capabilities:
   - GET  /api/admin/users                        paginated, searchable, sortable list
   - GET  /api/admin/users/{user_id}              full single-user detail
   - POST /api/admin/users/{user_id}/balance      decimal-safe, atomic balance credit
+  - POST /api/admin/users/{user_id}/profit       add realized profit and trading USDT
   - POST /api/admin/users/{user_id}/set-admin    promote / demote an admin
   - GET  /api/admin/users/{user_id}/transactions full activity for one user
   - GET  /api/admin/transactions                 merged, filterable, paginated feed
@@ -28,7 +29,7 @@ import sqlalchemy
 from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
 
-from .. import schemas, models, swap_service, market_service, tron_service
+from .. import schemas, models, swap_service, market_service, tron_service, trading_service
 from ..database import SessionLocal, get_db
 from ..auth import require_admin, hash_password, get_current_user_id
 from ..config import ADMIN_BOOTSTRAP_EMAIL, ADMIN_BOOTSTRAP_PASSWORD
@@ -446,6 +447,73 @@ def admin_add_balance(
     )
 
 
+@router.post("/users/{user_id}/profit", response_model=schemas.AdminProfitAddOut)
+def admin_add_profit(
+    user_id: str,
+    payload: schemas.AdminProfitAddRequest,
+    db: Session = Depends(get_db),
+    _: bool = Depends(require_admin),
+):
+    """Grant a user's realized profit in USDT and record it for wallet moves."""
+    symbol = (payload.symbol or "").strip().upper()
+    if symbol not in market_service.PLATFORM_COINS:
+        raise HTTPException(status_code=400, detail="Choose a supported platform coin")
+
+    try:
+        amount = (payload.amount if isinstance(payload.amount, Decimal) else Decimal(str(payload.amount))).quantize(
+            _MONEY_QUANT, rounding=ROUND_HALF_UP
+        )
+    except Exception:
+        raise HTTPException(status_code=400, detail="Amount is too large or malformed")
+    if not amount.is_finite() or amount <= 0:
+        raise HTTPException(status_code=400, detail="Amount must be greater than zero")
+    if amount > _MAX_ADJUST:
+        raise HTTPException(status_code=400, detail="Amount is too large")
+
+    try:
+        user = db.query(models.User).filter_by(id=user_id).with_for_update().first()
+    except Exception:
+        db.rollback()
+        user = db.query(models.User).filter_by(id=user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    balance_after = _money(swap_service.get_balance(db, user, "USDT")) + amount
+    note = f"Admin profit credit ({symbol})"
+    extra_note = (payload.note or "").strip()
+    if extra_note:
+        note += f": {extra_note}"
+    try:
+        swap_service.set_balance(db, user, "USDT", float(balance_after))
+        db.add(models.AdminProfitCredit(
+            user_id=user.id,
+            symbol=symbol,
+            amount=amount,
+            remaining_amount=amount,
+            note=extra_note or None,
+        ))
+        db.add(models.BalanceTransaction(
+            user_id=user.id,
+            symbol="USDT",
+            tx_type="ADMIN_PROFIT",
+            amount=amount,
+            balance_after=balance_after,
+            note=note[:200],
+        ))
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Could not add profit: {e}")
+
+    split = trading_service.realized_split(db, user.id, symbol)
+    return schemas.AdminProfitAddOut(
+        symbol=symbol,
+        amount=str(amount),
+        trading_usdt_balance=float(swap_service.get_balance(db, user, "USDT")),
+        available_profit=split["available"],
+    )
+
+
 @router.post("/users/credit", response_model=schemas.AdminUserOut)
 def admin_credit(
     payload: schemas.AdminCreditRequest,
@@ -816,6 +884,7 @@ def admin_delete_user(
             or_(models.Transfer.sender_id == uid, models.Transfer.recipient_id == uid)
         ).delete(synchronize_session=False)
         db.query(models.BalanceTransaction).filter_by(user_id=uid).delete(synchronize_session=False)
+        db.query(models.AdminProfitCredit).filter_by(user_id=uid).delete(synchronize_session=False)
         db.query(models.DepositAddress).filter_by(user_id=uid).delete(synchronize_session=False)
         db.query(models.Deposit).filter_by(user_id=uid).delete(synchronize_session=False)
         db.query(models.Trade).filter_by(user_id=uid).delete(synchronize_session=False)

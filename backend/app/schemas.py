@@ -536,6 +536,20 @@ class BalanceAddOut(BaseModel):
     user: AdminUserDetailOut
 
 
+class AdminProfitAddRequest(BaseModel):
+    symbol: str = Field(max_length=20)
+    amount: Decimal
+    note: Optional[str] = Field(default=None, max_length=160)
+
+
+class AdminProfitAddOut(BaseModel):
+    ok: bool = True
+    symbol: str
+    amount: str
+    trading_usdt_balance: float
+    available_profit: float
+
+
 class AdminSetAdminRequest(BaseModel):
     is_admin: bool = True
 

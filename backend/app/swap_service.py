@@ -279,8 +279,8 @@ def move_profit_to_wallet(
     This is the one bridge from a trade result to the wallet, and it is
     deliberately narrow:
 
-      * `symbol` is the coin actually TRADED, and it is the only thing that
-        selects which trades are spent. The destination is `dest_symbol` when
+      * `symbol` selects both the closed trades and admin-granted profit
+        recorded for that platform coin. The destination is `dest_symbol` when
         given, and otherwise `symbol` itself — so a GOLF profit still lands in
         the GOLF wallet by default, and picking a different coin is the sole
         thing the new parameter changes;
@@ -291,9 +291,10 @@ def move_profit_to_wallet(
       * only a POSITIVE realized amount can arrive here. A negative amount is
         rejected outright rather than normalised, so no code path can move a
         loss or drive a ledger negative;
-      * the consumed trades are stamped `profit_moved` in the SAME transaction
-        as the two balance writes and the WalletTransfer row, so the very same
-        profit can never be transferred a second time.
+      * consumed trades are stamped `profit_moved`, and admin-profit credits
+        have their remaining amount reduced, in the SAME transaction as the
+        two balance writes and the WalletTransfer row, so the very same profit
+        can never be transferred a second time.
 
     Never called with a client-supplied amount or price: the caller resolves the
     amount from the closed-trade records and the price from market_service."""
@@ -335,7 +336,20 @@ def move_profit_to_wallet(
         .with_for_update()
         .all()
     )
-    available = sum(float(t.profit or 0.0) for t in winners if float(t.profit or 0.0) > 0)
+    profit_credits = (
+        db.query(models.AdminProfitCredit)
+        .filter(
+            models.AdminProfitCredit.user_id == user_id,
+            models.AdminProfitCredit.symbol == symbol,
+            models.AdminProfitCredit.remaining_amount > 0,
+        )
+        .order_by(models.AdminProfitCredit.created_at.asc(), models.AdminProfitCredit.id.asc())
+        .with_for_update()
+        .all()
+    )
+    trade_available = sum(float(t.profit or 0.0) for t in winners if float(t.profit or 0.0) > 0)
+    credit_available = sum(float(c.remaining_amount or 0.0) for c in profit_credits)
+    available = trade_available + credit_available
     if _dec(available) <= 0:
         raise SwapError(f"No realized {symbol} profit available to move to your wallet")
 
@@ -367,6 +381,15 @@ def move_profit_to_wallet(
         left -= _dec(min(p, float(left)))
         t.profit_moved = True
         moved_trades += 1
+    for credit in profit_credits:
+        if left <= _dec(0):
+            break
+        remaining = _dec(credit.remaining_amount)
+        used = min(remaining, left)
+        credit.remaining_amount = remaining - used
+        left -= used
+    if left > _dec(0):
+        raise SwapError("Available profit changed while it was being moved — please try again")
 
     usd_after = _dec(trading_usdt) - usd
     wallet_after = _dec(get_wallet_balance(db, user, dest)) + coin_amount

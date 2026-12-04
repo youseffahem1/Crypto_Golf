@@ -341,7 +341,7 @@ def _closed_trades(db: Session, user_id: str, symbol: str | None = None):
 
 
 def realized_split(db: Session, user_id: str, symbol: str | None = None) -> dict:
-    """Realized trading result for `user_id` as separate profit / loss totals.
+    """Realized result for `user_id` as separate profit / loss totals.
 
     Returns profit >= 0, loss <= 0 and their net, plus `available` — the profit
     that has not been moved to the wallet yet. Losses never reduce profit and
@@ -354,9 +354,10 @@ def realized_split(db: Session, user_id: str, symbol: str | None = None) -> dict
     still movable, and it is what the PROFIT card reads — see the card in
     frontend/index.html, which is the one place that shows $0.00 after a move.
 
-    With no `symbol` the result also carries `by_symbol`, so per-coin figures
-    come from the very same classification pass as the total rather than a
-    second, independently-written one."""
+    Admin-granted profit is included in profit and available totals without
+    creating synthetic trade history. With no `symbol` the result also carries
+    `by_symbol`, so per-coin figures come from the very same classification
+    pass as the total rather than a second, independently-written one."""
     profit = 0.0
     loss = 0.0
     available = 0.0

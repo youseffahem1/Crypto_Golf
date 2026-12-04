@@ -322,10 +322,11 @@ class WalletTransfer(Base):
 
 class BalanceTransaction(Base):
     """Permanent, server-side audit ledger for every admin balance adjustment
-    (ADMIN_CREDIT / ADMIN_DEBIT / ADJUSTMENT). Money here is stored as
-    Numeric(24,8) so fractional amounts never round-trip through binary float.
-    The balance change and its ledger row are written in ONE database
-    transaction — if the ledger insert fails, the balance is never updated."""
+    (ADMIN_CREDIT / ADMIN_DEBIT / ADJUSTMENT / ADMIN_PROFIT). Money here is
+    stored as Numeric(24,8) so fractional amounts never round-trip through
+    binary float. The balance change and its ledger row are written in ONE
+    database transaction — if the ledger insert fails, the balance is never
+    updated."""
 
     __tablename__ = "balance_transactions"
 
@@ -335,6 +336,25 @@ class BalanceTransaction(Base):
     tx_type = Column(String, default="ADMIN_CREDIT", nullable=False)
     amount = Column(Numeric(24, 8), nullable=False)       # always positive; sign lives in tx_type
     balance_after = Column(Numeric(24, 8), nullable=False)
+    note = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class AdminProfitCredit(Base):
+    """Auditable admin-granted realized profit, tracked separately from trades.
+
+    The amount is denominated in USDT and is also credited to the user's
+    trading USDT balance. `remaining_amount` is consumed as the user moves the
+    profit into a wallet.
+    """
+
+    __tablename__ = "admin_profit_credits"
+
+    id = Column(String, primary_key=True, default=gen_id)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    symbol = Column(String, nullable=False, index=True)
+    amount = Column(Numeric(24, 8), nullable=False)
+    remaining_amount = Column(Numeric(24, 8), nullable=False)
     note = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 

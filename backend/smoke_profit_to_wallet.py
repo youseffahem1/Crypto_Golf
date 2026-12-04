@@ -21,6 +21,8 @@ import sys
 import tempfile
 from datetime import datetime, timedelta
 
+from fastapi import HTTPException
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 fd, DB_PATH = tempfile.mkstemp(suffix=".db")
@@ -29,6 +31,8 @@ os.environ["DATABASE_URL"] = f"sqlite:///{DB_PATH}"
 
 from app import models, market_service, swap_service, trading_service  # noqa: E402
 from app.database import SessionLocal, engine, Base  # noqa: E402
+from app.routes.admin_routes import admin_add_profit  # noqa: E402
+from app.schemas import AdminProfitAddRequest  # noqa: E402
 
 Base.metadata.create_all(bind=engine)
 db = SessionLocal()
@@ -218,6 +222,55 @@ check("no ordinary BALANCE rows were created here",
       db.query(models.WalletTransfer).filter(
           models.WalletTransfer.user_id == user.id,
           models.WalletTransfer.kind == "BALANCE").count(), 0)
+
+print("\n[13] an admin-granted profit appears in the Profit card and moves once")
+admin_profit_user = models.User(
+    email="admin-profit@example.com",
+    password_hash="x",
+    usdt_balance=100.0,
+    golf_balance=0.0,
+    golf_wallet_balance=0.0,
+)
+db.add(admin_profit_user)
+db.commit()
+db.refresh(admin_profit_user)
+
+raises("admin profit rejects non-platform coins", HTTPException, admin_add_profit,
+       admin_profit_user.id, AdminProfitAddRequest(symbol="BTC", amount="25.00"), db, True)
+raises("admin profit rejects zero amounts", HTTPException, admin_add_profit,
+       admin_profit_user.id, AdminProfitAddRequest(symbol="GOLF", amount="0"), db, True)
+approx("rejected admin profit leaves trading USDT unchanged",
+       swap_service.get_balance(db, admin_profit_user, "USDT"), 100.0)
+check("rejected admin profit creates no ledger entries",
+      db.query(models.AdminProfitCredit).filter_by(user_id=admin_profit_user.id).count(), 0)
+
+admin_result = admin_add_profit(
+    admin_profit_user.id,
+    AdminProfitAddRequest(symbol="GOLF", amount="25.00"),
+    db,
+    True,
+)
+check("admin profit endpoint reports GOLF", admin_result.symbol, "GOLF")
+check("admin profit is available to move", admin_result.available_profit, 25.0)
+approx("admin profit is credited to trading USDT", admin_result.trading_usdt_balance, 125.0)
+split = trading_service.realized_split(db, admin_profit_user.id, "GOLF")
+approx("admin profit appears in realized Profit", split["profit"], 25.0)
+approx("admin profit appears in available Profit", split["available"], 25.0)
+check("admin credit has an auditable ledger row",
+      db.query(models.BalanceTransaction).filter_by(
+          user_id=admin_profit_user.id, tx_type="ADMIN_PROFIT").count(), 1)
+
+admin_move = swap_service.move_profit_to_wallet(
+    db, admin_profit_user.id, "GOLF", 25.0, PRICE, dest_symbol="GOLF"
+)
+approx("admin profit transfers into wallet", admin_move["usd_moved"], 25.0)
+approx("admin profit move debits trading USDT", admin_move["trading_balance"], 100.0)
+approx("admin profit move increases GOLF wallet", admin_move["wallet_balance"], 1250.0)
+split_after_move = trading_service.realized_split(db, admin_profit_user.id, "GOLF")
+approx("moved admin profit remains historical Profit", split_after_move["profit"], 25.0)
+approx("moved admin profit is no longer available", split_after_move["available"], 0.0)
+raises("admin-granted profit cannot be moved twice", swap_service.SwapError,
+       swap_service.move_profit_to_wallet, db, admin_profit_user.id, "GOLF", 25.0, PRICE)
 
 db.close()
 

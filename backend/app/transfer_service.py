@@ -7,12 +7,9 @@ the platform can ever credit a user. The only way coins move between humans
 here is sender -> recipient where BOTH are Vanta accounts, moved entirely
 inside the balances ledger (the same local tables swap/trading already use).
 
-A peer-to-peer send moves WALLET funds: it debits the sender's wallet
-balance and credits the recipient's wallet balance. It deliberately does NOT
-touch the trading account, so sending a coin to a friend can never silently
-liquidate a position that is being traded. Because a wallet only ever holds
-funds the user explicitly moved into it, the "insufficient funds" error points
-at the one action that fixes it.
+A peer-to-peer send moves TRADING funds: it debits the sender's trading
+balance and credits the recipient's trading balance. The wallet ledger stays
+independent and is not changed by a peer-to-peer send.
 
 Security notes:
   - recipient is resolved by exact account email (normalized lowercase),
@@ -114,19 +111,17 @@ def execute_transfer(
     except Exception:
         db.rollback()  # SQLite fallback
 
-    # Sends spend the WALLET balance, not the trading balance.
-    balance = swap_service.get_wallet_balance(db, sender, symbol)
+    balance = swap_service.get_balance(db, sender, symbol)
     if _dec(balance) < amount_dec:
         raise TransferError(
-            f"Insufficient {symbol} in your wallet — you can send at most "
-            f"{_dec(balance).normalize():f} {symbol}. Use “Move to Wallet” to "
-            f"transfer funds from your trading account first."
+            f"Insufficient {symbol} in your trading balance — you can send at most "
+            f"{_dec(balance).normalize():f} {symbol}."
         )
 
-    swap_service.set_wallet_balance(db, sender, symbol, float(_dec(balance) - amount_dec))
-    swap_service.set_wallet_balance(
+    swap_service.set_balance(db, sender, symbol, float(_dec(balance) - amount_dec))
+    swap_service.set_balance(
         db, recipient, symbol,
-        float(_dec(swap_service.get_wallet_balance(db, recipient, symbol)) + amount_dec),
+        float(_dec(swap_service.get_balance(db, recipient, symbol)) + amount_dec),
     )
 
     tx = models.Transfer(

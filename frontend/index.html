@@ -8602,7 +8602,7 @@ async function vantaHandleEntry() {
       <div class="vwd-field">
         <label for="vwdSendAmt">Amount (<span id="vwdSendSym">BTC</span>)</label>
         <input id="vwdSendAmt" type="number" min="0" step="any" placeholder="0.00000000" inputmode="decimal" autocomplete="off">
-        <div class="vwd-field-foot">Available in wallet: <b id="vwdSendAvail">0</b> <span id="vwdSendSym2">BTC</span></div>
+        <div class="vwd-field-foot">Available in trading: <b id="vwdSendAvail">0</b> <span id="vwdSendSym2">BTC</span></div>
       </div>
       <div class="vwd-field">
         <label for="vwdSendNote">Note (optional)</label>
@@ -9174,7 +9174,7 @@ async function vantaHandleEntry() {
     $('vwdDepSym').textContent=sym;
     $('vwdSendSym').textContent=sym; $('vwdSendSym2').textContent=sym;
     $('vwdConvFromSym').textContent=sym; $('vwdConvFromSym2').textContent=sym;
-    $('vwdSendAvail').textContent=fmtCoin(walletBalanceFor(sym),sym);
+    $('vwdSendAvail').textContent=fmtCoin(tradingBalanceFor(sym),sym);
     $('vwdConvAvail').textContent=fmtCoin(walletBalanceFor(sym),sym);
     $('vwdConvFrom').value=sym+' \u2014 '+meta.name;
     $('vwdSendTo').value=''; $('vwdSendAmt').value=''; $('vwdSendNote').value='';
@@ -9303,24 +9303,25 @@ async function vantaHandleEntry() {
     var note=($('vwdSendNote').value||'').trim();
     if(!email){ toast('Enter the recipient email (a Vanta account).'); return; }
     if(!(amt>0)){ toast('Enter a valid amount.'); return; }
-    /* A send spends WALLET funds, so the wallet balance is the ceiling. */
-    var avail=walletBalanceFor(sym);
+    var avail=tradingBalanceFor(sym);
     if(amt>avail+1e-9){
-      toast('Insufficient '+sym+' in your wallet (you have '+fmtCoin(avail,sym)+'). Use \u201cMove to Wallet\u201d to bring funds across from trading first.');
+      toast('Insufficient '+sym+' in your trading balance (you have '+fmtCoin(avail,sym)+').');
       return;
     }
     if(isDemo()){
-      /* Practice keeps its own wallet map inside the practice store, so the
-         practice wallet also starts empty and only explicit moves fund it. */
       var m=practice();
-      if(!m.__wallet||typeof m.__wallet!=='object') m.__wallet={};
-      m.__wallet[sym]=Math.max(0,(Number(m.__wallet[sym])||0)-amt);
+      if(sym==='USDT'){
+        demoBalance=Math.max(0,(Number(demoBalance)||0)-amt);
+        if(typeof vantaSaveDemoBalance==='function') vantaSaveDemoBalance();
+      } else {
+        m[sym]=Math.max(0,(Number(m[sym])||0)-amt);
+      }
       practiceSave(m);
       toast('Practice transfer sent to '+email+' ('+fmtCoin(amt,sym)+' '+sym+').');
       afterChange(); closeModal();
       return;
     }
-    if(!hasToken()){ toast('Log in to send from your wallet \u2014 or use Practice mode.'); return; }
+    if(!hasToken()){ toast('Log in to send from your trading balance \u2014 or use Practice mode.'); return; }
     btn.disabled=true; var old=btn.textContent; btn.textContent='Sending\u2026';
     vantaApi('/api/transfer',{method:'POST',body:JSON.stringify({recipient_email:email,symbol:sym,amount:amt,note:note||null})})
       .then(function(r){ toast('Transferred '+fmtCoin(amt,sym)+' '+sym+' to '+email+'.'); try{ refreshBalance(); }catch(e){} afterChange(); closeModal(); })
@@ -12806,7 +12807,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
 ========================================================== -->
 <div class="vfx-modal" id="vfxTransferModal">
   <section class="vfx-sheet">
-    <div class="vfx-sheet-head"><div><h2>Send Coins</h2><div class="vfx-help">Internal transfer to another platform account. Recipients are found by account email — external wallet addresses are not supported on this platform.</div></div><button class="vfx-close" data-vfx-close="vfxTransferModal">✕</button></div>
+    <div class="vfx-sheet-head"><div><h2>Send Coins</h2><div class="vfx-help">Internal transfer from your trading balance to another platform account's trading balance. Recipients are found by account email — external wallet addresses are not supported on this platform.</div></div><button class="vfx-close" data-vfx-close="vfxTransferModal">✕</button></div>
     <form class="vfx-form" id="vfxTransferForm">
       <div class="vfx-label">Recipient</div>
       <input class="vfx-field" id="vtrRecipient" type="text" placeholder="Recipient account email" autocomplete="off">
@@ -12819,7 +12820,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
       <div class="vfx-label">Note (optional)</div>
       <input class="vfx-field" id="vtrNote" type="text" maxlength="200" placeholder="Short note…">
       <div class="vfx-help" id="vtrBalanceLine">—</div>
-      <div class="vfx-help" id="vtrFeeLine">Internal transfers are free. Both balances update instantly.</div>
+      <div class="vfx-help" id="vtrFeeLine">Internal transfers are free. Both trading balances update instantly.</div>
       <button class="vfx-submit" type="submit" id="vtrSubmit">Send</button>
     </form>
   </section>
@@ -13052,13 +13053,10 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
   function updateBalanceLine(){
     const sel=$('vtrCoin'); if(!sel)return;
     const sym=sel.value;
-    /* A send moves funds out of the WALLET, so that is the balance the user
-       can actually spend here. The trading balance is a separate number — it
-       only reaches the wallet through an explicit "Move to Wallet". */
-    const w=(window.vantaWalletBalances||{})[sym];
-    const amt=(w!=null)?Number(w)||0:0;
+    const trading=(window.vantaCoinBalances||{})[sym];
+    const amt=(trading!=null)?Number(trading)||0:0;
     const line=$('vtrBalanceLine');
-    if(line) line.textContent='Available in wallet: '+coinFmt(amt)+' '+sym;
+    if(line) line.textContent='Available in trading: '+coinFmt(amt)+' '+sym;
   }
   $('vtrCoin')?.addEventListener('change',updateBalanceLine);
   $('vtrAmount')?.addEventListener('input',()=>{
@@ -19762,6 +19760,179 @@ img, canvas, svg {
   .vwd-sheet,
   .vtp-modal-card {
     max-height: calc(100dvh - 16px) !important;
+  }
+  .vwd-m-quick {
+    margin: 10px 0;
+  }
+}
+</style>
+<style id="vanta-vwd-responsive-final">
+/* Final wallet-sheet sizing: keep the sheet inside every viewport and preserve
+   the desktop card shape while allowing mobile content to scroll vertically. */
+.vwd-modal {
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+  overscroll-behavior: contain;
+}
+.vwd-sheet {
+  width: min(520px, calc(100vw - 32px));
+  max-width: min(520px, calc(100vw - 32px));
+  max-height: calc(92vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: calc(92dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.vwd-sheet-head {
+  background: inherit;
+  margin: -2px -2px 0;
+  padding: 2px 2px 8px;
+  border-radius: 14px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.vwd-coin-id,
+.vwd-m-quick,
+.vwd-tabs,
+.vwd-pane,
+.vwd-addr-card,
+.vwd-network-row {
+  min-width: 0;
+  max-width: 100%;
+}
+.vwd-m-quick b,
+.vwd-m-name,
+.vwd-net-chip,
+.vwd-tab {
+  overflow-wrap: anywhere;
+}
+.vwd-tabs {
+  width: 100%;
+  box-sizing: border-box;
+}
+.vwd-tab {
+  width: 100%;
+  min-width: 0;
+  padding: 0 3px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.vwd-field input,
+.vwd-field select,
+.vwd-primary {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 560px) {
+  .vwd-modal {
+    align-items: center !important;
+    justify-content: center !important;
+    padding:
+      calc(10px + env(safe-area-inset-top))
+      calc(10px + env(safe-area-inset-right))
+      calc(10px + env(safe-area-inset-bottom))
+      calc(10px + env(safe-area-inset-left)) !important;
+  }
+  .vwd-sheet {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100vh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .vwd-sheet-head {
+    padding-bottom: 6px;
+  }
+  .vwd-m-quick {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .vwd-addr-card {
+    align-items: center;
+  }
+  .vwd-addr-wrap {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 430px) {
+  .vwd-sheet {
+    padding: 14px !important;
+  }
+  .vwd-m-quick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vwd-m-quick > div:last-child {
+    grid-column: 1 / -1;
+  }
+  .vwd-addr-card {
+    display: grid;
+    grid-template-columns: 82px minmax(0, 1fr);
+    align-items: center;
+  }
+  .vwd-qr {
+    width: 82px;
+    height: 82px;
+  }
+  .vwd-addr-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .vwd-addr-label {
+    grid-column: 1 / -1;
+  }
+  .vwd-addr {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  .vwd-modal {
+    padding:
+      calc(6px + env(safe-area-inset-top))
+      calc(6px + env(safe-area-inset-right))
+      calc(6px + env(safe-area-inset-bottom))
+      calc(6px + env(safe-area-inset-left)) !important;
+  }
+  .vwd-sheet {
+    max-height: calc(100vh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 12px !important;
+  }
+  .vwd-tab {
+    font-size: 9.5px;
+  }
+  .vwd-addr-card {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .vwd-qr {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .vwd-modal {
+    align-items: flex-start !important;
+    padding:
+      calc(8px + env(safe-area-inset-top))
+      calc(8px + env(safe-area-inset-right))
+      calc(8px + env(safe-area-inset-bottom))
+      calc(8px + env(safe-area-inset-left)) !important;
+  }
+  .vwd-sheet {
+    max-height: calc(100vh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
   .vwd-m-quick {
     margin: 10px 0;

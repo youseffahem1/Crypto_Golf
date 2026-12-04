@@ -8,8 +8,8 @@ Runs against a throwaway SQLite file. Asserts, in order:
   5. the destination coin path works (BTC -> CoinBalance row)
   6. the reverse direction works
   7. every move is recorded in the WalletTransfer ledger
-  8. a P2P send spends WALLET, not trading, and credits the peer's wallet
-  9. a P2P send is rejected when the sender has only a trading balance
+  8. a P2P send spends TRADING and credits the peer's trading balance
+  9. a P2P send leaves both wallet ledgers untouched
  10. an unsupported symbol / bad direction / zero amount are all rejected
 """
 import os
@@ -62,10 +62,9 @@ alice = models.User(email="alice@example.com", password_hash="x",
                     usdt_balance=1000.0, golf_balance=0.0)
 bob = models.User(email="bob@example.com", password_hash="x",
                   usdt_balance=500.0, golf_balance=0.0)
-# Carol holds a TRADING balance but has never moved anything into her wallet,
-# which is exactly the case that must be refused by a P2P send.
+# Carol holds a TRADING balance but has never moved anything into her wallet.
 carol = models.User(email="carol@example.com", password_hash="x",
-                    usdt_balance=750.0, golf_balance=0.0)
+                    usdt_balance=50.0, golf_balance=0.0)
 db.add_all([alice, bob, carol])
 db.commit()
 db.refresh(alice)
@@ -140,19 +139,22 @@ check("ledger symbols", sorted(x.symbol for x in rows),
 check("every amount is positive", all(float(x.amount) > 0 for x in rows), True)
 check("bob has no wallet rows", db.query(models.WalletTransfer).filter_by(user_id=bob.id).count(), 0)
 
-print("\n[9] a P2P send spends WALLET and credits the peer's wallet")
+print("\n[9] a P2P send spends TRADING and credits the peer's trading balance")
 tx = transfer_service.execute_transfer(db, alice.id, "bob@example.com", "USDT", 100.0)
 check("transfer completed", tx.status.value, "COMPLETED")
-approx("alice wallet after send", swap_service.user_wallet_balances(db, alice.id)["USDT"], 500.0)
-approx("bob wallet after receive", swap_service.user_wallet_balances(db, bob.id)["USDT"], 100.0)
-approx("alice TRADING untouched by send", swap_service.user_balances(db, alice.id)["USDT"], 400.0)
-approx("bob TRADING untouched by receive", swap_service.user_balances(db, bob.id)["USDT"], 500.0)
+approx("alice trading after send", swap_service.user_balances(db, alice.id)["USDT"], 300.0)
+approx("bob trading after receive", swap_service.user_balances(db, bob.id)["USDT"], 600.0)
+approx("alice wallet untouched by send", swap_service.user_wallet_balances(db, alice.id)["USDT"], 600.0)
+approx("bob wallet untouched by receive", swap_service.user_wallet_balances(db, bob.id)["USDT"], 0.0)
 
-print("\n[10] a P2P send is rejected on a trading-only balance")
-raises("carol has trading USDT but no wallet USDT", transfer_service.TransferError,
-       transfer_service.execute_transfer, db, carol.id, "alice@example.com", "USDT", 1.0)
-check("carol trading untouched", swap_service.user_balances(db, carol.id)["USDT"], 750.0)
+print("\n[10] a P2P send works from trading without touching the empty wallet")
+tx = transfer_service.execute_transfer(db, carol.id, "alice@example.com", "USDT", 30.0)
+check("trading-only transfer completed", tx.status.value, "COMPLETED")
+check("carol trading after sending 30 of 50", swap_service.user_balances(db, carol.id)["USDT"], 20.0)
 check("carol wallet still empty", swap_service.user_wallet_balances(db, carol.id)["USDT"], 0.0)
+check("alice trading after receiving Carol's send", swap_service.user_balances(db, alice.id)["USDT"], 330.0)
+raises("cannot send more than trading balance", transfer_service.TransferError,
+       transfer_service.execute_transfer, db, carol.id, "alice@example.com", "USDT", 21.0)
 raises("send to self", transfer_service.TransferError,
        transfer_service.execute_transfer, db, alice.id, "alice@example.com", "USDT", 1.0)
 raises("send to unknown", transfer_service.TransferError,

@@ -2674,6 +2674,18 @@ linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-siz
                     <span class="side-item-indicator" aria-hidden="true"></span>
                 </button>
 
+                <button class="side-item" data-action="send" type="button">
+                    <span class="side-item-icon">
+                        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path d="M12 19V5"/>
+                            <path d="M5.5 11.5 12 5l6.5 6.5"/>
+                            <path d="M5 19h14"/>
+                        </svg>
+                    </span>
+                    <span class="side-item-label">Send</span>
+                    <span class="side-item-indicator" aria-hidden="true"></span>
+                </button>
+
                 <button class="side-item" data-page="history" type="button">
                     <span class="side-item-icon">
                         <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -3405,6 +3417,17 @@ linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-siz
             </svg>
         </div>
         <div class="nav-label">Messages</div>
+    </button>
+
+    <button class="nav-item" data-action="send">
+        <div class="nav-icon">
+            <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path d="M12 19V5"/>
+                <path d="M5.5 11.5 12 5l6.5 6.5"/>
+                <path d="M5 19h14"/>
+            </svg>
+        </div>
+        <div class="nav-label">Send</div>
     </button>
 
     <button class="nav-item" data-page="admin" data-admin>
@@ -7406,6 +7429,7 @@ document.querySelectorAll('.asset-action').forEach((button, index) => {
 document.querySelectorAll('.side-item').forEach(button => {
     button.type = 'button';
     button.addEventListener('click', () => {
+        if(button.dataset.action==='send') return;
         document.querySelectorAll('.side-item').forEach(b => b.classList.remove('active'));
         button.classList.add('active');
         showToast(button.textContent.trim() + ' selected');
@@ -12856,6 +12880,14 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     else doOpen();
   }
   window.vantaOpenTransfer=vantaOpenTransfer;
+
+  /* Main-navigation shortcut. The desktop/sidebar and mobile bottom bar both
+     open the exact same account-to-account transfer dialog. */
+  document.querySelectorAll('[data-action="send"]').forEach(button=>{
+    button.addEventListener('click',()=>{
+      if(typeof window.vantaOpenTransfer==='function') window.vantaOpenTransfer();
+    });
+  });
 
   function populateCoinSel(){
     const sel=$('vtrCoin');
@@ -19323,6 +19355,81 @@ img, canvas, svg {
       display: none !important;
     }
   }
+</style>
+<style id="vanta-send-navigation-phone">
+@media (max-width: 899px) {
+  body.vanta-admin .bottom-nav,
+  .bottom-nav {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+  .bottom-nav .nav-item[data-action="send"] {
+    position: relative;
+  }
+  .bottom-nav .nav-item[data-action="send"] .nav-icon {
+    background: linear-gradient(135deg, #2563eb, #14b8a6) !important;
+    color: #fff !important;
+    border: 0 !important;
+    box-shadow: 0 8px 24px rgba(37,99,235,.28);
+  }
+  .bottom-nav .nav-item[data-action="send"] .nav-label {
+    color: var(--text);
+  }
+}
+@media (max-width: 899px) {
+  #vfxTransferModal.vfx-modal {
+    align-items: flex-end !important;
+    padding: 8px !important;
+  }
+  #vfxTransferModal .vfx-sheet {
+    width: 100% !important;
+    max-width: 520px !important;
+    max-height: calc(100dvh - 16px) !important;
+    margin: 0 auto;
+    border-radius: 24px 24px 16px 16px !important;
+  }
+  #vfxTransferModal .vfx-sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--panel);
+  }
+  #vfxTransferModal .vfx-close {
+    width: 44px !important;
+    height: 44px !important;
+  }
+  #vfxTransferModal .vfx-form {
+    gap: 9px;
+  }
+  #vfxTransferModal .vfx-field,
+  #vfxTransferModal .vfx-select {
+    height: 50px;
+  }
+  #vfxTransferModal .vfx-submit {
+    height: 52px;
+  }
+  #vfxTransferModal #vtrRecipResults {
+    max-height: 180px;
+    overflow-y: auto;
+  }
+}
+@media (max-width: 430px) {
+  .bottom-nav {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+  #vfxTransferModal.vfx-modal {
+    padding: 0 !important;
+  }
+  #vfxTransferModal .vfx-sheet {
+    max-height: calc(100dvh - 8px) !important;
+    border-radius: 22px 22px 12px 12px !important;
+  }
+  #vfxTransferModal .vfx-sheet-head h2 {
+    font-size: 17px;
+  }
+  #vfxTransferModal .vfx-help {
+    font-size: 10.5px;
+  }
+}
 </style>
 <style id="vanta-modal-phone-lock">
 .vwd-modal,

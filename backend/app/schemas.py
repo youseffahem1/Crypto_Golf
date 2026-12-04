@@ -385,6 +385,16 @@ class MessageSendRequest(BaseModel):
     body: str = Field(min_length=1, max_length=500)
 
 
+class SupportMessageSendRequest(BaseModel):
+    body: str = Field(min_length=1, max_length=1000)
+    guest_id: Optional[str] = Field(default=None, max_length=80)
+    guest_name: Optional[str] = Field(default=None, max_length=80)
+
+
+class SupportAdminReplyRequest(BaseModel):
+    body: str = Field(min_length=1, max_length=1000)
+
+
 class MessageOut(BaseModel):
     id: str
     sender_id: str

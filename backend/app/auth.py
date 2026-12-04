@@ -131,6 +131,26 @@ def get_current_user_id(authorization: str = Header(None)) -> str:
         db.close()
 
 
+def get_optional_user_id(authorization: str = Header(None)) -> str | None:
+    """Returns the authenticated user's id when a valid Bearer token is
+    present, or None for guests/visitors (never raises 401)."""
+    if not authorization or not authorization.startswith("Bearer "):
+        return None
+    token = authorization[len("Bearer "):].strip()
+    if not token:
+        return None
+    try:
+        user_id = _decode_token(token)
+    except HTTPException:
+        return None
+    db = SessionLocal()
+    try:
+        user = db.query(models.User).filter_by(id=user_id).first()
+        return user.id if user else None
+    finally:
+        db.close()
+
+
 def require_admin(authorization: str = Header(None)) -> bool:
     token = _extract_bearer_token(authorization)
     user_id = _decode_token(token)

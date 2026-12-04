@@ -1,11 +1,77 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from .. import schemas, message_service
 from ..database import get_db
-from ..auth import get_current_user_id, require_admin
+from ..auth import get_current_user_id, get_optional_user_id, require_admin
 
 router = APIRouter(prefix="/api/messages", tags=["messages"])
+
+
+# =============================================================================
+# Direct Support Chat (ANY client or guest <-> Admin)
+# Declared BEFORE /{other_id} so static /support/* paths always match first.
+# =============================================================================
+
+@router.get("/support/thread")
+def support_client_thread(
+    guest_id: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    user_id: str | None = Depends(get_optional_user_id),
+):
+    try:
+        return message_service.get_client_support_thread(db, user_id, guest_id)
+    except message_service.MessageError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/support/send")
+def support_client_send(
+    payload: schemas.SupportMessageSendRequest,
+    db: Session = Depends(get_db),
+    user_id: str | None = Depends(get_optional_user_id),
+):
+    try:
+        return message_service.send_client_support_message(
+            db, user_id, payload.guest_id, payload.guest_name, payload.body
+        )
+    except message_service.MessageError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/support/admin/threads")
+def support_admin_threads(
+    q: str | None = Query(default=None),
+    _admin: bool = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    return message_service.admin_list_support_threads(db, q=q)
+
+
+@router.get("/support/admin/threads/{thread_id}")
+def support_admin_thread(
+    thread_id: str,
+    _admin: bool = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    try:
+        return message_service.admin_get_support_thread(db, thread_id)
+    except message_service.MessageError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post("/support/admin/threads/{thread_id}/reply")
+def support_admin_reply(
+    thread_id: str,
+    payload: schemas.SupportAdminReplyRequest,
+    _admin: bool = Depends(require_admin),
+    admin_user_id: str | None = Depends(get_optional_user_id),
+    db: Session = Depends(get_db),
+):
+    try:
+        return message_service.admin_reply_support_thread(db, thread_id, admin_user_id, payload.body)
+    except message_service.MessageError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.get("/conversations")

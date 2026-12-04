@@ -297,3 +297,309 @@ def resolve_report(db: Session, report_id: str) -> bool:
     row.resolved = True
     db.commit()
     return True
+
+
+# =============================================================================
+# Direct Support Chat (Any client or visitor <-> Admin)
+# =============================================================================
+
+def _sanitize_guest_id(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    cleaned = "".join(ch for ch in str(raw).strip() if ch.isalnum() or ch in ("-", "_"))
+    if len(cleaned) < 6:
+        return None
+    return cleaned[:64]
+
+
+def _support_msg_dict(m: models.SupportMessage) -> dict:
+    return {
+        "id": m.id,
+        "thread_id": m.thread_id,
+        "user_id": m.user_id,
+        "sender_role": m.sender_role,
+        "sender_label": m.sender_label or ("Admin" if m.sender_role == "ADMIN" else (m.guest_name or "Client")),
+        "body": m.body,
+        "is_read_by_admin": bool(m.is_read_by_admin),
+        "is_read_by_client": bool(m.is_read_by_client),
+        "created_at": m.created_at,
+    }
+
+
+def _resolve_support_identity(
+    db: Session,
+    user_id: str | None,
+    guest_id: str | None,
+    guest_name: str | None = None,
+) -> tuple[str, models.User | None, str, bool]:
+    """Resolves either a logged-in user or a guest visitor into a stable
+    `(thread_id, user_or_None, display_name, is_guest)` tuple."""
+    if user_id:
+        user = db.query(models.User).filter_by(id=user_id).first()
+        if user:
+            label = (user.label or "").strip() or (user.email.split("@")[0] if user.email else "Client")
+            return f"user:{user.id}", user, label, False
+
+    gid = _sanitize_guest_id(guest_id)
+    if not gid:
+        raise MessageError("Missing chat session identifier")
+    gname = (guest_name or "").strip()[:60] or f"Guest #{gid[-4:].upper()}"
+    return f"guest:{gid}", None, gname, True
+
+
+def get_client_support_thread(
+    db: Session,
+    user_id: str | None,
+    guest_id: str | None = None,
+) -> dict:
+    thread_id, user, display_name, is_guest = _resolve_support_identity(db, user_id, guest_id)
+    rows = (
+        db.query(models.SupportMessage)
+        .filter(models.SupportMessage.thread_id == thread_id)
+        .order_by(models.SupportMessage.created_at.asc())
+        .limit(300)
+        .all()
+    )
+    changed = False
+    for m in rows:
+        if m.sender_role == "ADMIN" and not m.is_read_by_client:
+            m.is_read_by_client = True
+            changed = True
+    if changed:
+        db.commit()
+
+    # Keep the latest non-empty guest name if the guest introduced themselves earlier.
+    if is_guest:
+        for m in reversed(rows):
+            if m.guest_name and m.guest_name.strip():
+                display_name = m.guest_name.strip()
+                break
+
+    return {
+        "thread_id": thread_id,
+        "is_guest": is_guest,
+        "display_name": display_name,
+        "email": user.email if user else None,
+        "messages": [_support_msg_dict(m) for m in rows],
+    }
+
+
+def send_client_support_message(
+    db: Session,
+    user_id: str | None,
+    guest_id: str | None,
+    guest_name: str | None,
+    body: str,
+) -> dict:
+    text = (body or "").strip()
+    if not text:
+        raise MessageError("Message is empty")
+    if len(text) > 1000:
+        raise MessageError("Messages are limited to 1000 characters")
+
+    thread_id, user, display_name, is_guest = _resolve_support_identity(
+        db, user_id, guest_id, guest_name
+    )
+    clean_guest_name = None
+    if is_guest:
+        clean_guest_name = (guest_name or "").strip()[:60] or None
+        if not clean_guest_name:
+            prev = (
+                db.query(models.SupportMessage)
+                .filter(
+                    models.SupportMessage.thread_id == thread_id,
+                    models.SupportMessage.guest_name.isnot(None),
+                )
+                .order_by(models.SupportMessage.created_at.desc())
+                .first()
+            )
+            if prev and prev.guest_name:
+                clean_guest_name = prev.guest_name
+                display_name = prev.guest_name
+
+    msg = models.SupportMessage(
+        thread_id=thread_id,
+        user_id=user.id if user else None,
+        guest_name=clean_guest_name,
+        sender_role="CLIENT",
+        sender_label=user.email if user else (clean_guest_name or display_name),
+        body=text,
+        is_read_by_admin=False,
+        is_read_by_client=True,
+    )
+    db.add(msg)
+    db.commit()
+    db.refresh(msg)
+    return _support_msg_dict(msg)
+
+
+def admin_list_support_threads(db: Session, q: str | None = None) -> dict:
+    """Every client/visitor support conversation, newest activity first,
+    with unread counts for the Admin inbox."""
+    rows = (
+        db.query(models.SupportMessage)
+        .order_by(models.SupportMessage.created_at.desc())
+        .all()
+    )
+    by_thread: dict[str, dict] = {}
+    user_ids: set[str] = set()
+    for m in rows:
+        entry = by_thread.get(m.thread_id)
+        if entry is None:
+            entry = {
+                "thread_id": m.thread_id,
+                "user_id": m.user_id,
+                "guest_name": m.guest_name,
+                "last": m,
+                "unread": 0,
+                "count": 0,
+            }
+            by_thread[m.thread_id] = entry
+        if not entry["user_id"] and m.user_id:
+            entry["user_id"] = m.user_id
+        if not entry["guest_name"] and m.guest_name:
+            entry["guest_name"] = m.guest_name
+        entry["count"] += 1
+        if m.sender_role == "CLIENT" and not m.is_read_by_admin:
+            entry["unread"] += 1
+        if m.user_id:
+            user_ids.add(m.user_id)
+
+    users_map: dict[str, models.User] = {}
+    if user_ids:
+        for u in db.query(models.User).filter(models.User.id.in_(list(user_ids))).all():
+            users_map[u.id] = u
+
+    needle = (q or "").strip().lower()
+    threads = []
+    total_unread = 0
+    for tid, entry in by_thread.items():
+        u = users_map.get(entry["user_id"]) if entry["user_id"] else None
+        is_guest = u is None
+        email = u.email if u else None
+        if u:
+            name = (u.label or "").strip() or (u.email.split("@")[0] if u.email else "Client")
+        else:
+            suffix = tid.split(":", 1)[-1][-4:].upper() if ":" in tid else tid[-4:].upper()
+            name = (entry["guest_name"] or "").strip() or f"Guest #{suffix}"
+
+        total_unread += entry["unread"]
+        if needle:
+            hay = f"{name} {email or ''} {entry['last'].body or ''}".lower()
+            if needle not in hay:
+                continue
+
+        threads.append({
+            "thread_id": tid,
+            "user_id": u.id if u else None,
+            "display_name": name,
+            "email": email,
+            "is_guest": is_guest,
+            "last_message": entry["last"].body,
+            "last_sender_role": entry["last"].sender_role,
+            "last_message_at": entry["last"].created_at,
+            "unread_count": entry["unread"],
+            "message_count": entry["count"],
+        })
+
+    threads.sort(key=lambda t: t["last_message_at"] or datetime.min, reverse=True)
+    return {"threads": threads, "total_unread": total_unread}
+
+
+def admin_get_support_thread(db: Session, thread_id: str) -> dict:
+    tid = (thread_id or "").strip()
+    if not tid:
+        raise MessageError("Thread not found")
+    rows = (
+        db.query(models.SupportMessage)
+        .filter(models.SupportMessage.thread_id == tid)
+        .order_by(models.SupportMessage.created_at.asc())
+        .limit(400)
+        .all()
+    )
+    changed = False
+    user_id = None
+    guest_name = None
+    for m in rows:
+        if m.sender_role == "CLIENT" and not m.is_read_by_admin:
+            m.is_read_by_admin = True
+            changed = True
+        if m.user_id and not user_id:
+            user_id = m.user_id
+        if m.guest_name:
+            guest_name = m.guest_name
+    if changed:
+        db.commit()
+
+    if not user_id and tid.startswith("user:"):
+        user_id = tid[len("user:"):]
+    u = db.query(models.User).filter_by(id=user_id).first() if user_id else None
+    is_guest = u is None
+    if u:
+        name = (u.label or "").strip() or (u.email.split("@")[0] if u.email else "Client")
+    else:
+        suffix = tid.split(":", 1)[-1][-4:].upper() if ":" in tid else tid[-4:].upper()
+        name = (guest_name or "").strip() or f"Guest #{suffix}"
+
+    return {
+        "thread_id": tid,
+        "user_id": u.id if u else None,
+        "display_name": name,
+        "email": u.email if u else None,
+        "is_guest": is_guest,
+        "messages": [_support_msg_dict(m) for m in rows],
+    }
+
+
+def admin_reply_support_thread(
+    db: Session,
+    thread_id: str,
+    admin_user_id: str | None,
+    body: str,
+) -> dict:
+    tid = (thread_id or "").strip()
+    if not tid:
+        raise MessageError("Thread not found")
+    text = (body or "").strip()
+    if not text:
+        raise MessageError("Reply is empty")
+    if len(text) > 1000:
+        raise MessageError("Messages are limited to 1000 characters")
+
+    # Resolve target client user_id / guest_name from existing thread or thread_id prefix.
+    existing = (
+        db.query(models.SupportMessage)
+        .filter(models.SupportMessage.thread_id == tid)
+        .order_by(models.SupportMessage.created_at.desc())
+        .first()
+    )
+    target_user_id = existing.user_id if existing else (tid[len("user:"):] if tid.startswith("user:") else None)
+    target_guest_name = existing.guest_name if existing else None
+
+    admin_label = "Support Admin"
+    if admin_user_id:
+        admin = db.query(models.User).filter_by(id=admin_user_id).first()
+        if admin and (admin.label or "").strip():
+            admin_label = admin.label.strip()
+
+    # Mark any unread client messages in this thread as read when admin replies.
+    db.query(models.SupportMessage).filter(
+        models.SupportMessage.thread_id == tid,
+        models.SupportMessage.sender_role == "CLIENT",
+        models.SupportMessage.is_read_by_admin.is_(False),
+    ).update({"is_read_by_admin": True})
+
+    msg = models.SupportMessage(
+        thread_id=tid,
+        user_id=target_user_id,
+        guest_name=target_guest_name,
+        sender_role="ADMIN",
+        sender_label=admin_label,
+        body=text,
+        is_read_by_admin=True,
+        is_read_by_client=False,
+    )
+    db.add(msg)
+    db.commit()
+    db.refresh(msg)
+    return _support_msg_dict(msg)

@@ -454,3 +454,29 @@ class Report(Base):
     reporter = relationship("User", foreign_keys=[reporter_id])
     reported = relationship("User", foreign_keys=[reported_user_id])
     message = relationship("DirectMessage")
+
+
+class SupportMessage(Base):
+    """Direct client-to-admin support chat message.
+
+    Works for EVERY visitor inside the site:
+      * logged-in account -> thread_id = "user:<user_id>", linked to User
+      * guest / visitor   -> thread_id = "guest:<client_token>"
+
+    All messages arrive in the Admin inbox so any administrator can read,
+    search, and reply in real time.
+    """
+    __tablename__ = "support_messages"
+
+    id = Column(String, primary_key=True, default=gen_id)
+    thread_id = Column(String, nullable=False, index=True)
+    user_id = Column(String, ForeignKey("users.id"), nullable=True, index=True)
+    guest_name = Column(String, nullable=True)
+    sender_role = Column(String, nullable=False)  # "CLIENT" | "ADMIN"
+    sender_label = Column(String, nullable=True)
+    body = Column(Text, nullable=False)
+    is_read_by_admin = Column(Boolean, default=False, nullable=False)
+    is_read_by_client = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+    user = relationship("User", foreign_keys=[user_id])

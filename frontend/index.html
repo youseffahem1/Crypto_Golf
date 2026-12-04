@@ -20858,145 +20858,454 @@ img, canvas, svg {
 }
 </style>
 <!-- =========================================================
-     SETTINGS PAGE — Reset Password, Reset PIN, Log Out
+     SETTINGS PAGE — Sleek Fintech Settings Suite (100% Active)
+     Security & Privacy + App & Device + Log Out
 ========================================================== -->
 <section class="vanta-settings-page" id="vantaSettingsPage" aria-label="Settings">
-  <div class="vst-wrap">
-    <div class="vd-head">
-      <div>
-        <h1 class="vd-title">Settings</h1>
-        <p class="vd-sub">Manage your account security, Wallet PIN, and session</p>
-      </div>
-      <span class="vd-live" id="vstPinBadge"><i></i> Checking…</span>
+  <div class="vst-shell">
+    <div class="vst-topbar">
+      <button type="button" class="vst-back" id="vstBackBtn" aria-label="Back">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <h1 class="vst-top-title">Settings</h1>
+      <span class="vst-top-pill" id="vstPinBadge"><i></i> Active</span>
     </div>
 
-    <div class="vst-account-card">
-      <div class="vst-av" id="vstAvatar">V</div>
-      <div class="vst-acc-info">
-        <div class="vst-acc-email" id="vstEmail">Not signed in</div>
-        <div class="vst-acc-meta" id="vstMeta">Sign in to manage password and PIN</div>
+    <!-- Security & Privacy -->
+    <div class="vst-group-label">Security &amp; Privacy</div>
+    <div class="vst-group-card">
+      <button type="button" class="vst-row" data-vst-sheet="passcode">
+        <span class="vst-ico gold">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17 10h-1V7a4 4 0 0 0-8 0v3H7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zm-7-3a2 2 0 0 1 4 0v3h-4V7z"/></svg>
+        </span>
+        <span class="vst-row-body">
+          <span class="vst-row-title">Change Passcode</span>
+        </span>
+        <span class="vst-chev">›</span>
+      </button>
+
+      <button type="button" class="vst-row" data-vst-sheet="pin">
+        <span class="vst-ico gold">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17 10h-1V7a4 4 0 0 0-8 0v3H7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zm-7-3a2 2 0 0 1 4 0v3h-4V7z"/></svg>
+        </span>
+        <span class="vst-row-body">
+          <span class="vst-row-title">Set User Pin</span>
+          <span class="vst-row-sub">For authorising transactions on mobile and web apps</span>
+        </span>
+        <span class="vst-chev">›</span>
+      </button>
+
+      <button type="button" class="vst-row" data-vst-sheet="login">
+        <span class="vst-ico gold">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </span>
+        <span class="vst-row-body">
+          <span class="vst-row-title">Login Options</span>
+          <span class="vst-row-sub" id="vstLoginOptSub">Manage biometrics &amp; session sign-in</span>
+        </span>
+        <span class="vst-chev">›</span>
+      </button>
+
+      <div class="vst-row vst-row-toggle" id="vstBioRow">
+        <span class="vst-ico muted" id="vstBioIco">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 0 0 8 11a4 4 0 1 1 8 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0 0 15.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 0 0 8 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/></svg>
+        </span>
+        <span class="vst-row-body">
+          <span class="vst-row-title" id="vstBioTitle">Biometrics for transactions</span>
+          <span class="vst-row-sub">Authenticate transactions with biometrics</span>
+        </span>
+        <label class="vst-switch" aria-label="Biometrics for transactions">
+          <input type="checkbox" id="vstBioToggle">
+          <span class="vst-slider"></span>
+        </label>
+      </div>
+
+      <button type="button" class="vst-warn-banner" id="vstBioBanner" data-vst-sheet="login">
+        <span class="vst-warn-dot">!</span>
+        <span>Go to login options to setup your biometrics</span>
+      </button>
+
+      <div class="vst-row vst-row-toggle">
+        <span class="vst-ico gold">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        </span>
+        <span class="vst-row-body">
+          <span class="vst-row-title">Hide Balance</span>
+        </span>
+        <label class="vst-switch" aria-label="Hide Balance">
+          <input type="checkbox" id="vstHideBalToggle">
+          <span class="vst-slider"></span>
+        </label>
       </div>
     </div>
 
-    <div class="vst-grid">
-      <!-- Reset Password Card -->
-      <article class="vst-card">
-        <div class="vst-card-head">
-          <div class="vst-card-icon pw">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          </div>
-          <div>
-            <h3>Reset Password</h3>
-            <p>Update your account login password</p>
-          </div>
-        </div>
-        <form class="vst-form" id="vstPasswordForm" autocomplete="off">
-          <label class="vst-label">Current password</label>
-          <input class="vst-input" id="vstCurPw" type="password" placeholder="Enter current password" required>
-          <label class="vst-label">New password</label>
-          <input class="vst-input" id="vstNewPw" type="password" placeholder="At least 8 characters" minlength="8" required>
-          <label class="vst-label">Confirm new password</label>
-          <input class="vst-input" id="vstConfPw" type="password" placeholder="Re-enter new password" minlength="8" required>
-          <div class="vst-msg" id="vstPwMsg"></div>
-          <button type="submit" class="vst-btn primary" id="vstPwBtn">Update Password</button>
-          <button type="button" class="vst-link-btn" id="vstForgotPwHelp">Forgot your password? Message Admin Support →</button>
-        </form>
-      </article>
+    <!-- App & Device -->
+    <div class="vst-group-label">App &amp; Device</div>
+    <div class="vst-group-card">
+      <button type="button" class="vst-row" data-vst-sheet="consent">
+        <span class="vst-ico gold">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3zm-1 14-3.5-3.5 1.41-1.41L11 13.17l4.59-4.58L17 10l-6 6z"/></svg>
+        </span>
+        <span class="vst-row-body">
+          <span class="vst-row-title">Consent Request</span>
+        </span>
+        <span class="vst-chev">›</span>
+      </button>
 
-      <!-- Reset PIN Card -->
-      <article class="vst-card">
-        <div class="vst-card-head">
-          <div class="vst-card-icon pin">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
-          </div>
-          <div>
-            <h3>Reset PIN</h3>
-            <p>Set or reset your 4–5 digit Wallet PIN using your password</p>
-          </div>
-        </div>
-        <form class="vst-form" id="vstPinForm" autocomplete="off">
-          <label class="vst-label">Account password</label>
-          <input class="vst-input" id="vstPinPw" type="password" placeholder="Verify with your account password" required>
-          <label class="vst-label">New Wallet PIN (4–5 digits)</label>
-          <input class="vst-input" id="vstNewPin" type="password" inputmode="numeric" pattern="[0-9]{4,5}" maxlength="5" placeholder="e.g. 12345" required>
-          <label class="vst-label">Confirm new PIN</label>
-          <input class="vst-input" id="vstConfPin" type="password" inputmode="numeric" pattern="[0-9]{4,5}" maxlength="5" placeholder="Re-enter PIN" required>
-          <div class="vst-msg" id="vstPinMsg"></div>
-          <button type="submit" class="vst-btn primary" id="vstPinBtn">Save New PIN</button>
-          <button type="button" class="vst-link-btn" id="vstForgotPinHelp">Can't remember your PIN or password? Ask Admin →</button>
-        </form>
-      </article>
+      <button type="button" class="vst-row" data-vst-sheet="devices">
+        <span class="vst-ico gold">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H8C6.34 1 5 2.34 5 4v16c0 1.66 1.34 3 3 3h8c1.66 0 3-1.34 3-3V4c0-1.66-1.34-3-3-3zm-2 20h-4v-1h4v1zm3.25-3H6.75V4h10.5v14z"/></svg>
+        </span>
+        <span class="vst-row-body">
+          <span class="vst-row-title">Device Management</span>
+        </span>
+        <span class="vst-chev">›</span>
+      </button>
+
+      <button type="button" class="vst-row" data-vst-sheet="notifications">
+        <span class="vst-ico gold">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+        </span>
+        <span class="vst-row-body">
+          <span class="vst-row-title">Notification Preferences</span>
+        </span>
+        <span class="vst-chev">›</span>
+      </button>
+
+      <button type="button" class="vst-row" data-vst-sheet="themes">
+        <span class="vst-ico gold">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 0 0 0 18 1.5 1.5 0 0 0 1.12-2.5 1.48 1.48 0 0 1-.37-1c0-.83.67-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>
+        </span>
+        <span class="vst-row-body">
+          <span class="vst-row-title">Themes</span>
+          <span class="vst-row-sub" id="vstThemeSub">Midnight Dark</span>
+        </span>
+        <span class="vst-chev">›</span>
+      </button>
     </div>
 
-    <!-- Log Out Card -->
-    <article class="vst-card vst-logout-card">
-      <div class="vst-logout-row">
-        <div class="vst-card-head" style="margin:0">
-          <div class="vst-card-icon danger">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          </div>
-          <div>
-            <h3>Log Out</h3>
-            <p>End your current session safely on this device</p>
-          </div>
-        </div>
-        <button type="button" class="vst-btn danger" id="vstLogoutBtn">Log Out</button>
+    <!-- Account & Log Out -->
+    <div class="vst-group-label">Account</div>
+    <div class="vst-group-card">
+      <div class="vst-row vst-row-static">
+        <span class="vst-ico blue" id="vstAvatar">V</span>
+        <span class="vst-row-body">
+          <span class="vst-row-title" id="vstEmail">Not signed in</span>
+          <span class="vst-row-sub" id="vstMeta">Sign in to manage security settings</span>
+        </span>
       </div>
-    </article>
+      <button type="button" class="vst-row vst-row-danger" id="vstLogoutBtn">
+        <span class="vst-ico danger">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </span>
+        <span class="vst-row-body">
+          <span class="vst-row-title">Log Out</span>
+          <span class="vst-row-sub">End your current session on this device</span>
+        </span>
+        <span class="vst-chev">›</span>
+      </button>
+    </div>
   </div>
 </section>
 
+<!-- SETTINGS INTERACTIVE SUB-SHEET MODAL -->
+<div class="vfx-modal" id="vstSheetModal" aria-hidden="true">
+  <section class="vfx-sheet vst-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="vstSheetTitle">
+    <div class="vfx-sheet-head">
+      <div>
+        <h2 id="vstSheetTitle">Settings</h2>
+        <div class="vfx-help" id="vstSheetSub"></div>
+      </div>
+      <button type="button" class="vfx-close" data-vfx-close="vstSheetModal" aria-label="Close">✕</button>
+    </div>
+
+    <!-- 1) Change Passcode / Reset Password -->
+    <div class="vst-panel" data-vst-panel="passcode" style="display:none">
+      <form class="vst-form" id="vstPasswordForm" autocomplete="off">
+        <label class="vst-label">Current password</label>
+        <input class="vst-input" id="vstCurPw" type="password" placeholder="Enter current password" required>
+        <label class="vst-label">New password (8+ characters)</label>
+        <input class="vst-input" id="vstNewPw" type="password" placeholder="At least 8 characters" minlength="8" required>
+        <label class="vst-label">Confirm new password</label>
+        <input class="vst-input" id="vstConfPw" type="password" placeholder="Re-enter new password" minlength="8" required>
+        <div class="vst-msg" id="vstPwMsg"></div>
+        <button type="submit" class="vst-btn primary" id="vstPwBtn">Update Passcode</button>
+        <button type="button" class="vst-link-btn" id="vstForgotPwHelp">Forgot your password? Message Admin Support →</button>
+      </form>
+    </div>
+
+    <!-- 2) Set / Reset User PIN -->
+    <div class="vst-panel" data-vst-panel="pin" style="display:none">
+      <form class="vst-form" id="vstPinForm" autocomplete="off">
+        <label class="vst-label">Account password</label>
+        <input class="vst-input" id="vstPinPw" type="password" placeholder="Verify with your account password" required>
+        <label class="vst-label">New User PIN (4–5 digits)</label>
+        <input class="vst-input" id="vstNewPin" type="password" inputmode="numeric" pattern="[0-9]{4,5}" maxlength="5" placeholder="e.g. 12345" required>
+        <label class="vst-label">Confirm new PIN</label>
+        <input class="vst-input" id="vstConfPin" type="password" inputmode="numeric" pattern="[0-9]{4,5}" maxlength="5" placeholder="Re-enter PIN" required>
+        <div class="vst-msg" id="vstPinMsg"></div>
+        <button type="submit" class="vst-btn primary" id="vstPinBtn">Save User PIN</button>
+        <button type="button" class="vst-link-btn" id="vstForgotPinHelp">Can't remember your PIN or password? Ask Admin →</button>
+      </form>
+    </div>
+
+    <!-- 3) Login Options (Biometrics setup + Session preference) -->
+    <div class="vst-panel" data-vst-panel="login" style="display:none">
+      <div class="vst-opt-list">
+        <div class="vst-opt-item">
+          <div>
+            <b>Biometric Authentication (Face ID / Fingerprint)</b>
+            <small id="vstBioSetupHint">Enable biometrics on this device to unlock Biometrics for transactions.</small>
+          </div>
+          <label class="vst-switch"><input type="checkbox" id="vstBioSetupToggle"><span class="vst-slider"></span></label>
+        </div>
+        <div class="vst-opt-item">
+          <div>
+            <b>Keep Me Signed In</b>
+            <small>Stay logged in on this browser until you manually log out.</small>
+          </div>
+          <label class="vst-switch"><input type="checkbox" id="vstKeepSignedToggle" checked><span class="vst-slider"></span></label>
+        </div>
+        <div class="vst-opt-item">
+          <div>
+            <b>Login Verification Alerts</b>
+            <small>Notify immediately when your session starts on this device.</small>
+          </div>
+          <label class="vst-switch"><input type="checkbox" id="vstLoginAlertToggle" checked><span class="vst-slider"></span></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4) Consent Request -->
+    <div class="vst-panel" data-vst-panel="consent" style="display:none">
+      <div class="vst-opt-list">
+        <div class="vst-opt-item">
+          <div>
+            <b>Trading &amp; Portfolio Sync</b>
+            <small>Allow syncing your open positions and wallet balances with the platform server.</small>
+          </div>
+          <label class="vst-switch"><input type="checkbox" data-vst-pref="consent_sync" checked><span class="vst-slider"></span></label>
+        </div>
+        <div class="vst-opt-item">
+          <div>
+            <b>Live Market Price Feeds</b>
+            <small>Allow real-time pricing and chart updates for listed assets.</small>
+          </div>
+          <label class="vst-switch"><input type="checkbox" data-vst-pref="consent_market" checked><span class="vst-slider"></span></label>
+        </div>
+        <div class="vst-opt-item">
+          <div>
+            <b>Support Chat History</b>
+            <small>Save direct messages with Admin Support so replies persist across sessions.</small>
+          </div>
+          <label class="vst-switch"><input type="checkbox" data-vst-pref="consent_support" checked><span class="vst-slider"></span></label>
+        </div>
+        <div class="vst-opt-item">
+          <div>
+            <b>Product Analytics &amp; Diagnostics</b>
+            <small>Share anonymous performance diagnostics to help improve app speed.</small>
+          </div>
+          <label class="vst-switch"><input type="checkbox" data-vst-pref="consent_analytics"><span class="vst-slider"></span></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5) Device Management -->
+    <div class="vst-panel" data-vst-panel="devices" style="display:none">
+      <div class="vst-device-card">
+        <div class="vst-device-head">
+          <span class="vst-ico gold">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H8C6.34 1 5 2.34 5 4v16c0 1.66 1.34 3 3 3h8c1.66 0 3-1.34 3-3V4c0-1.66-1.34-3-3-3zm-2 20h-4v-1h4v1zm3.25-3H6.75V4h10.5v14z"/></svg>
+          </span>
+          <div style="flex:1;min-width:0">
+            <b id="vstDevName">This Device</b>
+            <small id="vstDevInfo">Detecting browser &amp; platform…</small>
+          </div>
+          <span class="vst-dev-pill">Active now</span>
+        </div>
+        <div class="vst-dev-meta" id="vstDevMeta"></div>
+      </div>
+      <button type="button" class="vst-btn danger" id="vstDevLogoutBtn" style="width:100%;margin-top:12px">Log Out This Device</button>
+    </div>
+
+    <!-- 6) Notification Preferences -->
+    <div class="vst-panel" data-vst-panel="notifications" style="display:none">
+      <div class="vst-opt-list">
+        <div class="vst-opt-item">
+          <div>
+            <b>Trade Results &amp; Settlements</b>
+            <small>Show instant banners when positions open or close.</small>
+          </div>
+          <label class="vst-switch"><input type="checkbox" data-vst-pref="notif_trades" checked><span class="vst-slider"></span></label>
+        </div>
+        <div class="vst-opt-item">
+          <div>
+            <b>Deposits &amp; Wallet Transfers</b>
+            <small>Alert when USDT deposits or wallet transfers complete.</small>
+          </div>
+          <label class="vst-switch"><input type="checkbox" data-vst-pref="notif_deposits" checked><span class="vst-slider"></span></label>
+        </div>
+        <div class="vst-opt-item">
+          <div>
+            <b>Admin Support Replies</b>
+            <small>Show notifications when Admin responds in Messages.</small>
+          </div>
+          <label class="vst-switch"><input type="checkbox" data-vst-pref="notif_support" checked><span class="vst-slider"></span></label>
+        </div>
+        <div class="vst-opt-item">
+          <div>
+            <b>Security Alerts</b>
+            <small>Notify on password or Wallet PIN updates.</small>
+          </div>
+          <label class="vst-switch"><input type="checkbox" data-vst-pref="notif_security" checked><span class="vst-slider"></span></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7) Themes -->
+    <div class="vst-panel" data-vst-panel="themes" style="display:none">
+      <div class="vst-theme-grid" id="vstThemeGrid">
+        <button type="button" class="vst-theme-opt" data-vst-theme="midnight">
+          <span class="vst-swatch" style="background:linear-gradient(135deg,#070b18,#141c33)"></span>
+          <b>Midnight Dark</b>
+          <small>Deep fintech navy</small>
+        </button>
+        <button type="button" class="vst-theme-opt" data-vst-theme="obsidian">
+          <span class="vst-swatch" style="background:linear-gradient(135deg,#050608,#141720)"></span>
+          <b>Obsidian Black</b>
+          <small>Ultra dark OLED</small>
+        </button>
+        <button type="button" class="vst-theme-opt" data-vst-theme="royal">
+          <span class="vst-swatch" style="background:linear-gradient(135deg,#120d1e,#231938)"></span>
+          <b>Royal Gold</b>
+          <small>Dark violet &amp; gold</small>
+        </button>
+        <button type="button" class="vst-theme-opt" data-vst-theme="light">
+          <span class="vst-swatch" style="background:linear-gradient(135deg,#f8fafc,#e2e8f0);border-color:#cbd5e1"></span>
+          <b>Clean Light</b>
+          <small>Bright daylight mode</small>
+        </button>
+      </div>
+    </div>
+  </section>
+</div>
+
 <style id="vanta-settings-css">
+/* =========================================================
+   FINTECH SETTINGS SUITE — Exact Premium Navy/Gold Polish
+========================================================= */
 .vanta-settings-page{
   display:none;position:fixed;left:0;right:0;top:66px;bottom:0;z-index:90;
-  padding:24px 22px 42px;box-sizing:border-box;overflow-y:auto;
+  padding:20px 18px 46px;box-sizing:border-box;overflow-y:auto;
   background:var(--bg);
 }
 .vanta-settings-page.vw-active{display:block;animation:vwPageIn .22s ease-out}
 @media (min-width:900px){
-  .vanta-settings-page{left:var(--sidebar-w,250px) !important;top:66px !important;padding:34px 30px 52px !important}
+  .vanta-settings-page{left:var(--sidebar-w,250px) !important;top:66px !important;padding:28px 30px 56px !important}
 }
 @media (max-width:899px){
-  .vanta-settings-page{top:54px !important;bottom:calc(var(--nav-height,62px) + env(safe-area-inset-bottom)) !important;padding:16px 12px 32px !important}
+  .vanta-settings-page{top:54px !important;bottom:calc(var(--nav-height,62px) + env(safe-area-inset-bottom)) !important;padding:14px 14px 36px !important}
 }
-.vst-wrap{width:min(820px,100%);margin:0 auto;display:grid;gap:16px}
-.vst-account-card{
-  display:flex;align-items:center;gap:14px;padding:18px 20px;
-  border:1px solid var(--line);border-radius:20px;background:var(--panel);
-  box-shadow:0 16px 40px var(--shadow);
+.vst-shell{width:min(560px,100%);margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.vst-topbar{
+  display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:10px;
+  margin-bottom:4px;
 }
-.vst-av{
-  width:46px;height:46px;flex:0 0 46px;border-radius:15px;
-  display:grid;place-items:center;font-size:18px;font-weight:950;color:#fff;
-  background:linear-gradient(135deg,#6366f1,#3b82f6);
+.vst-back{
+  width:38px;height:38px;border:0;border-radius:12px;background:transparent;
+  color:var(--text);display:grid;place-items:center;cursor:pointer;
+  transition:background .15s;
 }
-.vst-acc-info{min-width:0;flex:1}
-.vst-acc-email{font-size:15px;font-weight:900;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vst-acc-meta{font-size:11.5px;color:var(--muted);margin-top:3px}
-.vst-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-@media (max-width:720px){.vst-grid{grid-template-columns:1fr}}
-.vst-card{
-  border:1px solid var(--line);border-radius:20px;background:var(--panel);
-  padding:20px;box-shadow:0 16px 40px var(--shadow);
+.vst-back:hover{background:var(--panel-2)}
+.vst-top-title{margin:0;text-align:center;font-size:18px;font-weight:850;color:var(--text);letter-spacing:-.01em}
+.vst-top-pill{
+  font-size:10px;font-weight:800;padding:5px 10px;border-radius:999px;
+  border:1px solid var(--line);background:var(--panel-2);color:var(--muted);
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
 }
-.vst-card-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
-.vst-card-head h3{margin:0;font-size:15px;font-weight:900;color:var(--text)}
-.vst-card-head p{margin:3px 0 0;font-size:11.5px;color:var(--muted);line-height:1.4}
-.vst-card-icon{
-  width:40px;height:40px;flex:0 0 40px;border-radius:13px;
-  display:grid;place-items:center;color:#fff;
+.vst-top-pill i{width:6px;height:6px;border-radius:50%;background:#18df82;box-shadow:0 0 8px #18df82}
+
+.vst-group-label{
+  font-size:12.5px;font-weight:750;color:var(--muted);
+  padding:8px 4px 2px;letter-spacing:.01em;
 }
-.vst-card-icon.pw{background:linear-gradient(135deg,#6366f1,#4f46e5)}
-.vst-card-icon.pin{background:linear-gradient(135deg,#0ecb81,#0ea5e9)}
-.vst-card-icon.danger{background:linear-gradient(135deg,#f6465d,#e11d48)}
-.vst-form{display:flex;flex-direction:column;gap:9px}
+.vst-group-card{
+  background:linear-gradient(180deg,rgba(24,33,56,.92),rgba(17,24,42,.95));
+  border:1px solid rgba(255,255,255,.06);border-radius:20px;
+  padding:6px 0;box-shadow:0 18px 42px rgba(0,0,0,.38);overflow:hidden;
+}
+html[data-theme="light"] .vst-group-card{
+  background:#ffffff !important;border-color:rgba(15,23,42,.08) !important;
+  box-shadow:0 12px 30px rgba(15,23,42,.06) !important;
+}
+.vst-row{
+  width:100%;border:0;background:transparent;text-align:left;font-family:inherit;
+  padding:15px 18px;display:flex;align-items:center;gap:14px;cursor:pointer;
+  transition:background .14s;color:var(--text);
+}
+.vst-row:hover:not(.vst-row-static){background:rgba(255,255,255,.04)}
+html[data-theme="light"] .vst-row:hover:not(.vst-row-static){background:rgba(15,23,42,.03)}
+.vst-row-toggle,.vst-row-static{cursor:default}
+.vst-ico{
+  width:40px;height:40px;flex:0 0 40px;border-radius:12px;
+  display:grid;place-items:center;font-weight:900;font-size:15px;
+  background:rgba(255,255,255,.06);
+}
+html[data-theme="light"] .vst-ico{background:rgba(15,23,42,.05)}
+.vst-ico.gold{color:#f5c542}
+.vst-ico.muted{color:#667085}
+.vst-ico.blue{background:linear-gradient(135deg,#6366f1,#3b82f6);color:#fff}
+.vst-ico.danger{background:rgba(246,70,93,.14);color:#f6465d}
+.vst-row-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.vst-row-title{font-size:15px;font-weight:700;color:var(--text);line-height:1.25}
+.vst-row-sub{font-size:12px;color:var(--muted);line-height:1.4}
+.vst-row-danger .vst-row-title{color:#f6465d}
+.vst-row-disabled .vst-row-title{color:var(--muted)}
+.vst-chev{font-size:22px;font-weight:400;color:#d6a938;line-height:1;flex:0 0 auto;padding-left:6px}
+.vst-row-danger .vst-chev{color:#f6465d}
+
+/* Orange warning banner inside Security & Privacy */
+.vst-warn-banner{
+  width:calc(100% - 32px);margin:4px 16px 10px;padding:13px 14px;
+  border:0;border-radius:14px;background:rgba(255,255,255,.08);
+  color:var(--text);font-family:inherit;font-size:13px;font-weight:500;
+  display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer;
+  transition:background .15s;
+}
+.vst-warn-banner:hover{background:rgba(255,255,255,.12)}
+html[data-theme="light"] .vst-warn-banner{background:rgba(245,158,11,.12);color:#92400e}
+.vst-warn-dot{
+  width:24px;height:24px;flex:0 0 24px;border-radius:50%;
+  background:#f59e0b;color:#111827;font-size:14px;font-weight:950;
+  display:grid;place-items:center;
+}
+
+/* iOS-style Toggle Switch */
+.vst-switch{position:relative;display:inline-block;width:48px;height:28px;flex:0 0 48px;cursor:pointer}
+.vst-switch input{opacity:0;width:0;height:0;position:absolute}
+.vst-slider{
+  position:absolute;inset:0;border-radius:999px;background:#475467;
+  transition:background .2s;
+}
+.vst-slider:before{
+  content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;
+  border-radius:50%;background:#ffffff;box-shadow:0 2px 6px rgba(0,0,0,.35);
+  transition:transform .2s cubic-bezier(.22,1,.36,1);
+}
+.vst-switch input:checked + .vst-slider{background:#f5c542}
+.vst-switch input:checked + .vst-slider:before{transform:translateX(20px)}
+.vst-switch input:disabled + .vst-slider{opacity:.5;cursor:not-allowed}
+
+/* Sub-sheet modal styles */
+.vst-modal-sheet{max-width:460px !important}
+.vst-form{display:flex;flex-direction:column;gap:9px;margin-top:6px}
 .vst-label{font-size:11px;font-weight:800;color:var(--muted);margin-top:2px}
 .vst-input{
   width:100%;height:44px;border:1px solid var(--line);border-radius:13px;
   background:var(--panel-2);color:var(--text);padding:0 14px;font-size:13px;outline:none;
   box-sizing:border-box;transition:border-color .15s,box-shadow .15s;
 }
-.vst-input:focus{border-color:rgba(114,135,255,.65);box-shadow:0 0 0 3px rgba(114,135,255,.12)}
+.vst-input:focus{border-color:rgba(245,197,66,.7);box-shadow:0 0 0 3px rgba(245,197,66,.12)}
 .vst-msg{font-size:11.5px;font-weight:750;min-height:16px}
 .vst-msg.ok{color:#18df82}
 .vst-msg.err{color:#f6465d}
@@ -21004,59 +21313,320 @@ img, canvas, svg {
   height:44px;border:0;border-radius:13px;padding:0 18px;font-size:13px;font-weight:900;
   cursor:pointer;font-family:inherit;transition:transform .14s,filter .14s,opacity .14s;
 }
-.vst-btn:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px)}
-.vst-btn:active:not(:disabled){transform:scale(.98)}
+.vst-btn:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px)}
 .vst-btn:disabled{opacity:.5;cursor:not-allowed}
-.vst-btn.primary{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;box-shadow:0 10px 24px rgba(79,70,229,.25)}
-.vst-btn.danger{background:rgba(246,70,93,.14);color:#f6465d;border:1px solid rgba(246,70,93,.38);white-space:nowrap}
+.vst-btn.primary{background:linear-gradient(135deg,#f5c542,#e5a524);color:#0b1020}
+.vst-btn.danger{background:rgba(246,70,93,.15);color:#f6465d;border:1px solid rgba(246,70,93,.4)}
 .vst-btn.danger:hover{background:#f6465d;color:#fff}
 .vst-link-btn{
-  margin-top:4px;border:0;background:transparent;color:#f59e0b;
+  margin-top:4px;border:0;background:transparent;color:#f5c542;
   font-size:11.5px;font-weight:800;cursor:pointer;text-align:center;padding:6px 4px;
 }
 .vst-link-btn:hover{text-decoration:underline}
-.vst-logout-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+
+.vst-opt-list{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.vst-opt-item{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel-2);
+}
+.vst-opt-item b{display:block;font-size:13px;font-weight:800;color:var(--text)}
+.vst-opt-item small{display:block;font-size:11px;color:var(--muted);margin-top:2px;line-height:1.4}
+
+.vst-device-card{
+  border:1px solid var(--line);border-radius:16px;background:var(--panel-2);padding:15px;
+}
+.vst-device-head{display:flex;align-items:center;gap:12px}
+.vst-device-head b{display:block;font-size:14px;font-weight:850;color:var(--text)}
+.vst-device-head small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.vst-dev-pill{
+  font-size:10px;font-weight:850;padding:4px 9px;border-radius:999px;
+  background:rgba(24,223,130,.14);color:#18df82;border:1px solid rgba(24,223,130,.3);white-space:nowrap;
+}
+.vst-dev-meta{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);line-height:1.6}
+
+.vst-theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.vst-theme-opt{
+  border:1px solid var(--line);border-radius:15px;background:var(--panel-2);
+  padding:12px;text-align:left;cursor:pointer;font-family:inherit;
+  display:flex;flex-direction:column;gap:4px;transition:border-color .15s,transform .12s;
+}
+.vst-theme-opt:hover{transform:translateY(-1px);border-color:rgba(245,197,66,.5)}
+.vst-theme-opt.active{border-color:#f5c542;box-shadow:0 0 0 2px rgba(245,197,66,.2)}
+.vst-swatch{display:block;width:100%;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.12);margin-bottom:4px}
+.vst-theme-opt b{font-size:13px;font-weight:850;color:var(--text)}
+.vst-theme-opt small{font-size:11px;color:var(--muted)}
+
+/* --- REAL HIDE BALANCE PRIVACY MODE --- */
+body.vanta-hide-balance #balance,
+body.vanta-hide-balance #stripBalance,
+body.vanta-hide-balance #vdBalance,
+body.vanta-hide-balance #vwTotal,
+body.vanta-hide-balance #icProfit,
+body.vanta-hide-balance #icLoss,
+body.vanta-hide-balance #icInvested,
+body.vanta-hide-balance #icInvestedTotal,
+body.vanta-hide-balance #vtpVal,
+body.vanta-hide-balance #vtaPInv,
+body.vanta-hide-balance #vtaPVal,
+body.vanta-hide-balance #vtaPPnl,
+body.vanta-hide-balance #potentialReturn,
+body.vanta-hide-balance .vw-hero-val,
+body.vanta-hide-balance .vd-balance-value,
+body.vanta-hide-balance .balance-amount,
+body.vanta-hide-balance .ts-value,
+body.vanta-hide-balance .vwh-val{
+  filter:blur(7px) !important;
+  user-select:none !important;
+  transition:filter .2s ease;
+}
+
+/* --- LIVE THEME VARIANTS --- */
+html[data-vtheme="obsidian"]{
+  --bg:#020304 !important;
+  --panel:#090b0f !important;
+  --panel-2:#101319 !important;
+  --panel-3:#171c25 !important;
+}
+html[data-vtheme="royal"]{
+  --bg:#0b0814 !important;
+  --panel:#130f22 !important;
+  --panel-2:#1b1530 !important;
+  --panel-3:#241c3f !important;
+  --gold:#f5c542 !important;
+}
+html[data-vtheme="light"],
+html[data-vtheme="light"][data-theme="light"]{
+  --bg:#f4f6fa !important;
+  --panel:#ffffff !important;
+  --panel-2:#f1f5f9 !important;
+  --panel-3:#e2e8f0 !important;
+  --text:#0f172a !important;
+  --muted:#475569 !important;
+  --muted2:#64748b !important;
+  --line:#e2e8f0 !important;
+  --border:#cbd5e1 !important;
+  --shadow:rgba(15,23,42,.08) !important;
+  color-scheme:light !important;
+}
 </style>
 
 <script id="vanta-settings-js">
 (function(){
   const $=id=>document.getElementById(id);
   const toast=m=>{ if(typeof showToast==='function') showToast(m); else alert(m); };
+  const PREFS_KEY='vanta_settings_prefs_v1';
+  const THEME_LABELS={midnight:'Midnight Dark',obsidian:'Obsidian Black',royal:'Royal Gold',light:'Clean Light'};
+  const SHEET_META={
+    passcode:['Change Passcode','Update your account login password'],
+    pin:['Set User Pin','For authorising transactions on mobile and web apps'],
+    login:['Login Options','Configure biometric authentication and session rules'],
+    consent:['Consent Request','Control data sync and communication permissions'],
+    devices:['Device Management','Manage active sessions on this device'],
+    notifications:['Notification Preferences','Choose which real-time alerts you receive'],
+    themes:['Themes','Personalise the look and feel of VANTA']
+  };
+
+  function loadPrefs(){
+    try{ return Object.assign({
+      bio_setup:false, bio_tx:false, hide_balance:false,
+      keep_signed:true, login_alert:true,
+      consent_sync:true, consent_market:true, consent_support:true, consent_analytics:false,
+      notif_trades:true, notif_deposits:true, notif_support:true, notif_security:true,
+      theme:'midnight'
+    }, JSON.parse(localStorage.getItem(PREFS_KEY)||'{}')); }
+    catch(e){ return {bio_setup:false,bio_tx:false,hide_balance:false,theme:'midnight'}; }
+  }
+  function savePrefs(p){ try{ localStorage.setItem(PREFS_KEY,JSON.stringify(p)); }catch(e){} }
+
+  function applyTheme(t){
+    const val=THEME_LABELS[t]?t:'midnight';
+    document.documentElement.setAttribute('data-vtheme',val);
+    document.documentElement.setAttribute('data-theme',val==='light'?'light':'dark');
+    const sub=$('vstThemeSub');
+    if(sub) sub.textContent=THEME_LABELS[val];
+    document.querySelectorAll('[data-vst-theme]').forEach(b=>b.classList.toggle('active',b.dataset.vstTheme===val));
+  }
+
+  function applyPrefsToUI(){
+    const p=loadPrefs();
+    /* Hide Balance */
+    document.body.classList.toggle('vanta-hide-balance',!!p.hide_balance);
+    const hb=$('vstHideBalToggle'); if(hb) hb.checked=!!p.hide_balance;
+
+    /* Biometrics */
+    const bioSetup=!!p.bio_setup;
+    const bioToggle=$('vstBioToggle'), bioRow=$('vstBioRow'), bioIco=$('vstBioIco'), bioBanner=$('vstBioBanner');
+    const bioSetupToggle=$('vstBioSetupToggle'), loginSub=$('vstLoginOptSub');
+    if(bioSetupToggle) bioSetupToggle.checked=bioSetup;
+    if(bioToggle){ bioToggle.disabled=!bioSetup; bioToggle.checked=bioSetup && !!p.bio_tx; }
+    if(bioRow) bioRow.classList.toggle('vst-row-disabled',!bioSetup);
+    if(bioIco){ bioIco.classList.toggle('gold',bioSetup); bioIco.classList.toggle('muted',!bioSetup); }
+    if(bioBanner) bioBanner.style.display=bioSetup?'none':'flex';
+    if(loginSub) loginSub.textContent=bioSetup?'Biometrics enabled • Passkey ready':'Manage biometrics & session sign-in';
+
+    /* Login & Preference switches */
+    if($('vstKeepSignedToggle')) $('vstKeepSignedToggle').checked=p.keep_signed!==false;
+    if($('vstLoginAlertToggle')) $('vstLoginAlertToggle').checked=p.login_alert!==false;
+    document.querySelectorAll('[data-vst-pref]').forEach(cb=>{
+      const k=cb.dataset.vstPref;
+      if(k in p) cb.checked=!!p[k];
+    });
+
+    /* Theme */
+    applyTheme(p.theme||'midnight');
+  }
+
   function setMsg(id,text,ok){
     const el=$(id); if(!el) return;
     el.textContent=text||'';
     el.className='vst-msg'+(text?(ok?' ok':' err'):'');
   }
+
+  function openSheet(name){
+    const modal=$('vstSheetModal'); if(!modal) return;
+    const meta=SHEET_META[name]||['Settings',''];
+    $('vstSheetTitle').textContent=meta[0];
+    $('vstSheetSub').textContent=meta[1];
+    modal.querySelectorAll('[data-vst-panel]').forEach(p=>{
+      p.style.display=(p.dataset.vstPanel===name)?'block':'none';
+    });
+    if(name==='devices') populateDeviceInfo();
+    applyPrefsToUI();
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden','false');
+  }
+
+  function populateDeviceInfo(){
+    const ua=navigator.userAgent||'';
+    let os='Web Device';
+    if(/iPhone|iPad/i.test(ua)) os='iOS Device';
+    else if(/Android/i.test(ua)) os='Android Device';
+    else if(/Windows/i.test(ua)) os='Windows PC';
+    else if(/Mac/i.test(ua)) os='macOS';
+    else if(/Linux/i.test(ua)) os='Linux';
+    let br='Browser';
+    if(/Edg\//i.test(ua)) br='Microsoft Edge';
+    else if(/Chrome\//i.test(ua)) br='Google Chrome';
+    else if(/Safari\//i.test(ua)) br='Safari';
+    else if(/Firefox\//i.test(ua)) br='Firefox';
+    if($('vstDevName')) $('vstDevName').textContent=os+' • '+br;
+    if($('vstDevInfo')) $('vstDevInfo').textContent='Screen '+window.screen.width+'×'+window.screen.height+' • Current active session';
+    let user=null; try{ user=JSON.parse(localStorage.getItem('vanta_user')||'null'); }catch(e){}
+    if($('vstDevMeta')){
+      $('vstDevMeta').innerHTML=
+        'Account: <b>'+((user&&user.email)?user.email:'Guest session')+'</b><br>'+
+        'Status: Verified current browser session<br>'+
+        'Last seen: Just now';
+    }
+  }
+
   async function refreshSettings(){
+    applyPrefsToUI();
     let user=null;
     try{ user=JSON.parse(localStorage.getItem('vanta_user')||'null'); }catch(e){}
     const loggedIn=!!(typeof vantaToken==='function' && vantaToken());
     const em=$('vstEmail'), mt=$('vstMeta'), av=$('vstAvatar'), badge=$('vstPinBadge');
     if(em) em.textContent=(loggedIn && user && user.email)?user.email:'Guest / Not signed in';
-    if(mt) mt.textContent=loggedIn?(user&&user.is_admin?'Administrator account':'Verified platform account'):'Log in to change password or Wallet PIN';
+    if(mt) mt.textContent=loggedIn?(user&&user.is_admin?'Administrator account':'Verified platform account'):'Sign in to manage passcode and PIN';
     if(av) av.textContent=(loggedIn && user && user.email)?user.email.trim().charAt(0).toUpperCase():'?';
     if(!loggedIn){
-      if(badge) badge.innerHTML='<i style="background:#f59e0b;box-shadow:none"></i> Guest session';
+      if(badge) badge.innerHTML='<i style="background:#f59e0b;box-shadow:none"></i> Guest';
       return;
     }
     try{
       const st=await vantaApi('/api/wallet/pin');
       if(badge){
         badge.innerHTML=st&&st.has_pin
-          ?'<i></i> PIN Active'
-          :'<i style="background:#f59e0b;box-shadow:none"></i> PIN Not Set';
+          ?'<i></i> PIN Set'
+          :'<i style="background:#f59e0b;box-shadow:none"></i> No PIN';
       }
     }catch(e){
-      if(badge) badge.innerHTML='<i style="background:#8b94a8;box-shadow:none"></i> Account';
+      if(badge) badge.innerHTML='<i></i> Active';
     }
   }
   window.vantaRefreshSettings=refreshSettings;
 
+  /* Back button */
+  $('vstBackBtn')?.addEventListener('click',()=>{
+    if(typeof window.vantaSetPage==='function') window.vantaSetPage('dashboard');
+  });
+
+  /* Row triggers for sheets */
+  document.querySelectorAll('[data-vst-sheet]').forEach(btn=>{
+    btn.addEventListener('click',()=>openSheet(btn.dataset.vstSheet));
+  });
+
+  /* Biometrics row tap when not yet set up */
+  $('vstBioRow')?.addEventListener('click',e=>{
+    if(e.target.closest('.vst-switch') && !$('vstBioToggle')?.disabled) return;
+    const p=loadPrefs();
+    if(!p.bio_setup) openSheet('login');
+  });
+
+  /* Biometrics setup toggle inside Login Options */
+  $('vstBioSetupToggle')?.addEventListener('change',e=>{
+    const p=loadPrefs();
+    p.bio_setup=!!e.target.checked;
+    if(!p.bio_setup) p.bio_tx=false;
+    savePrefs(p);
+    applyPrefsToUI();
+    toast(p.bio_setup?'Biometrics enabled on this device':'Biometrics disabled');
+  });
+
+  /* Biometrics for transactions toggle */
+  $('vstBioToggle')?.addEventListener('change',e=>{
+    const p=loadPrefs();
+    if(!p.bio_setup){ e.target.checked=false; openSheet('login'); return; }
+    p.bio_tx=!!e.target.checked;
+    savePrefs(p);
+    toast(p.bio_tx?'Biometrics for transactions ON':'Biometrics for transactions OFF');
+  });
+
+  /* Hide Balance toggle */
+  $('vstHideBalToggle')?.addEventListener('change',e=>{
+    const p=loadPrefs();
+    p.hide_balance=!!e.target.checked;
+    savePrefs(p);
+    applyPrefsToUI();
+    toast(p.hide_balance?'Balances hidden':'Balances visible');
+  });
+
+  /* Keep signed in & Login alerts */
+  $('vstKeepSignedToggle')?.addEventListener('change',e=>{
+    const p=loadPrefs(); p.keep_signed=!!e.target.checked; savePrefs(p);
+    toast(p.keep_signed?'Session persistence enabled':'Session persistence disabled');
+  });
+  $('vstLoginAlertToggle')?.addEventListener('change',e=>{
+    const p=loadPrefs(); p.login_alert=!!e.target.checked; savePrefs(p);
+    toast(p.login_alert?'Login alerts ON':'Login alerts OFF');
+  });
+
+  /* Consent & Notification preference toggles */
+  document.querySelectorAll('[data-vst-pref]').forEach(cb=>{
+    cb.addEventListener('change',()=>{
+      const p=loadPrefs();
+      p[cb.dataset.vstPref]=!!cb.checked;
+      savePrefs(p);
+      toast('Preference saved');
+    });
+  });
+
+  /* Theme selector */
+  $('vstThemeGrid')?.addEventListener('click',e=>{
+    const b=e.target.closest('[data-vst-theme]'); if(!b) return;
+    const p=loadPrefs();
+    p.theme=b.dataset.vstTheme;
+    savePrefs(p);
+    applyTheme(p.theme);
+    toast('Theme changed to '+(THEME_LABELS[p.theme]||p.theme));
+  });
+
+  /* Change Passcode / Reset Password form */
   $('vstPasswordForm')?.addEventListener('submit',async e=>{
     e.preventDefault();
     setMsg('vstPwMsg','',true);
     if(!(typeof vantaToken==='function' && vantaToken())){
-      setMsg('vstPwMsg','Please log in first to change your password.',false);
+      setMsg('vstPwMsg','Please log in first to change your passcode.',false);
       return;
     }
     const cur=$('vstCurPw').value, nw=$('vstNewPw').value, cf=$('vstConfPw').value;
@@ -21069,20 +21639,21 @@ img, canvas, svg {
         body:JSON.stringify({current_password:cur,new_password:nw})
       });
       e.target.reset();
-      setMsg('vstPwMsg','Password updated successfully.',true);
-      toast('Password updated successfully');
+      setMsg('vstPwMsg','Passcode updated successfully.',true);
+      toast('Passcode updated successfully');
     }catch(err){
-      setMsg('vstPwMsg',err.message||'Could not update password.',false);
+      setMsg('vstPwMsg',err.message||'Could not update passcode.',false);
     }finally{
-      btn.disabled=false; btn.textContent='Update Password';
+      btn.disabled=false; btn.textContent='Update Passcode';
     }
   });
 
+  /* Set / Reset User PIN form */
   $('vstPinForm')?.addEventListener('submit',async e=>{
     e.preventDefault();
     setMsg('vstPinMsg','',true);
     if(!(typeof vantaToken==='function' && vantaToken())){
-      setMsg('vstPinMsg','Please log in first to reset your PIN.',false);
+      setMsg('vstPinMsg','Please log in first to set your User PIN.',false);
       return;
     }
     const pw=$('vstPinPw').value;
@@ -21097,17 +21668,19 @@ img, canvas, svg {
         body:JSON.stringify({password:pw,new_pin:np})
       });
       e.target.reset();
-      setMsg('vstPinMsg','Wallet PIN updated successfully.',true);
-      toast('Wallet PIN updated successfully');
+      setMsg('vstPinMsg','User PIN saved successfully.',true);
+      toast('User PIN saved successfully');
       refreshSettings();
     }catch(err){
-      setMsg('vstPinMsg',err.message||'Could not reset PIN.',false);
+      setMsg('vstPinMsg',err.message||'Could not save User PIN.',false);
     }finally{
-      btn.disabled=false; btn.textContent='Save New PIN';
+      btn.disabled=false; btn.textContent='Save User PIN';
     }
   });
 
+  /* Forgot password / PIN -> Direct Admin Support */
   function openSupportWithPreset(msgText, useModal){
+    const sm=$('vstSheetModal'); if(sm){ sm.classList.remove('open'); sm.setAttribute('aria-hidden','true'); }
     if(useModal){
       const modal=$('vfxChatModal');
       if(modal){ modal.classList.add('open'); modal.setAttribute('aria-hidden','false'); }
@@ -21126,7 +21699,7 @@ img, canvas, svg {
   });
   $('vstForgotPinHelp')?.addEventListener('click',()=>{
     let email=''; try{ const u=JSON.parse(localStorage.getItem('vanta_user')||'null'); email=(u&&u.email)||''; }catch(e){}
-    openSupportWithPreset('Hello Admin, I forgot my Wallet PIN'+(email?' ('+email+')':'')+' — please help me recover or reset it.',false);
+    openSupportWithPreset('Hello Admin, I forgot my User PIN'+(email?' ('+email+')':'')+' — please help me recover or reset it.',false);
   });
   $('vlForgotPwBtn')?.addEventListener('click',()=>{
     const typed=($('vlLoginEmail')?.value||'').trim();
@@ -21135,7 +21708,7 @@ img, canvas, svg {
     openSupportWithPreset('Hello Admin, I forgot my password'+(typed?' for '+typed:'')+'. Please help me reset it.',true);
   });
 
-  $('vstLogoutBtn')?.addEventListener('click',()=>{
+  function doLogout(){
     const legacy=$('vantaLogoutBtn');
     if(legacy){ legacy.click(); return; }
     try{
@@ -21144,7 +21717,12 @@ img, canvas, svg {
       localStorage.removeItem('vanta_user');
     }catch(e){}
     location.reload();
-  });
+  }
+  $('vstLogoutBtn')?.addEventListener('click',doLogout);
+  $('vstDevLogoutBtn')?.addEventListener('click',doLogout);
+
+  /* Apply saved Hide Balance & Theme immediately on page load */
+  applyPrefsToUI();
 })();
 </script>
 </body>

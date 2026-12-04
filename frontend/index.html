@@ -17497,8 +17497,10 @@ function vtNoteRealized(row){
           +'" data-pos-tab="'+t[0]+'" role="tab">'+t[1]+'<i class="vta-tcount" id="vtaCnt-'+t[0]+'">0</i></button>').join('')
         +'<div class="vta-tbar-right">'
         +'<span class="vta-tmeta" id="vtaPosMeta"><i class="vta-dot"></i>—</span>'
+        +'<button type="button" class="vta-clear-btn" id="vtaClearBtn" title="Reset summary display to $0.00 until next trade">Clear</button>'
         +'<button type="button" class="vta-close-trade" id="vtaCloseTrade" title="Nothing to close and nothing to collect">CLOSE ALL</button>'
         +'</div></div>'
+        +'<div class="vta-fs-bar" id="vtaFsBar"><span>LIVE TRADE VIEW • Tap anywhere to return to normal</span><button type="button" class="vta-fs-exit" id="vtaFsExit">↙ Normal</button></div>'
         /* ---- account summary (dotted leaders) ----
            This is the ONE place a result is reported. There is no separate
            "last trade" panel: a closed trade lands in the Profit / Loss rows
@@ -17586,10 +17588,40 @@ function vtNoteRealized(row){
           });
           return;
         }
+        const fsExit=ev.target.closest('#vtaFsExit');
+        if(fsExit){
+          ev.stopPropagation();
+          pos.classList.remove('vta-fullscreen');
+          document.body.classList.remove('vta-pos-fs-open');
+          return;
+        }
+        const clrBtn=ev.target.closest('#vtaClearBtn');
+        if(clrBtn){
+          ev.stopPropagation();
+          if(typeof vantaClearLastSettled==='function') vantaClearLastSettled();
+          window.__vantaAcctZeroed = true;
+          updatePosCard();
+          if(typeof showToast==='function') showToast('Cleared to $0.00 — ready for a new trade');
+          return;
+        }
         const btn=ev.target.closest('[data-exit]');
-        if(!btn||typeof sellOpenPositionById!=='function') return;
-        ev.stopPropagation();
-        sellOpenPositionById(btn.getAttribute('data-exit'));
+        if(btn && typeof sellOpenPositionById==='function'){
+          ev.stopPropagation();
+          sellOpenPositionById(btn.getAttribute('data-exit'));
+          return;
+        }
+        /* Tap anywhere on the Positions/Summary card (outside buttons/tabs)
+           to toggle Full-Screen Big View; tap again to return to normal. */
+        if(!ev.target.closest('button, a, input, select')){
+          const on=pos.classList.toggle('vta-fullscreen');
+          document.body.classList.toggle('vta-pos-fs-open', on);
+        }
+      });
+      document.addEventListener('keydown', e=>{
+        if(e.key==='Escape' && pos.classList.contains('vta-fullscreen')){
+          pos.classList.remove('vta-fullscreen');
+          document.body.classList.remove('vta-pos-fs-open');
+        }
       });
     }
   }
@@ -22863,6 +22895,49 @@ html[data-vtheme="light"] .trade-label{
 .trade-label .trade-time{font-size:10px !important;font-weight:850 !important;color:#f5c542 !important;font-variant-numeric:tabular-nums}
 .trade-label .trade-price{font-size:9px !important;color:var(--muted) !important;font-variant-numeric:tabular-nums}
 .trade-label .trade-signal{font-size:8px !important;letter-spacing:.06em !important}
+/* --- TAP-TO-FULLSCREEN POSITIONS MONITOR & CLEAR BUTTON --- */
+#vtaPosCard{cursor:pointer;transition:transform .18s ease}
+.vta-clear-btn{
+  height:28px;padding:0 11px;border-radius:9px;
+  border:1px solid var(--line);background:var(--panel-2);
+  color:var(--muted);font-size:11px;font-weight:850;cursor:pointer;
+  transition:border-color .15s,color .15s,background .15s;white-space:nowrap;
+}
+.vta-clear-btn:hover{border-color:var(--accent-border);color:var(--text);background:var(--accent-soft)}
+.vta-fs-bar{
+  display:none;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 14px;margin:8px 0 14px;border-radius:12px;
+  background:var(--accent-soft);border:1px solid var(--accent-border);
+  font-size:11px;font-weight:850;color:var(--accent);letter-spacing:.03em;
+}
+.vta-fs-exit{
+  border:1px solid var(--accent-border);background:var(--panel);color:var(--text);
+  border-radius:9px;padding:6px 12px;font-size:11.5px;font-weight:850;cursor:pointer;white-space:nowrap;
+}
+#vtaPosCard.vta-fullscreen{
+  position:fixed !important;inset:0 !important;z-index:100500 !important;
+  margin:0 !important;border-radius:0 !important;border:0 !important;
+  width:100vw !important;height:100dvh !important;max-width:100vw !important;
+  background:var(--bg) !important;overflow-y:auto !important;
+  padding:max(20px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom)) !important;
+  display:flex !important;flex-direction:column !important;gap:8px !important;
+  animation:vwPageIn .2s ease-out !important;
+}
+#vtaPosCard.vta-fullscreen .vta-fs-bar{display:flex !important}
+#vtaPosCard.vta-fullscreen .vta-acct{
+  padding:18px 16px !important;border-radius:18px !important;
+  background:var(--card-grad) !important;border:1px solid var(--line) !important;
+}
+#vtaPosCard.vta-fullscreen .vta-acct-row{
+  padding:12px 0 !important;
+}
+#vtaPosCard.vta-fullscreen .vta-acct-l{font-size:16px !important;font-weight:750 !important}
+#vtaPosCard.vta-fullscreen .vta-acct-v{font-size:21px !important;font-weight:950 !important}
+#vtaPosCard.vta-fullscreen .vta-acct-row.is-total .vta-acct-l{font-size:19px !important}
+#vtaPosCard.vta-fullscreen .vta-acct-row.is-total .vta-acct-v{font-size:26px !important}
+#vtaPosCard.vta-fullscreen .vta-row,
+#vtaPosCard.vta-fullscreen .vta-head{font-size:14px !important;padding-top:12px !important;padding-bottom:12px !important}
+body.vta-pos-fs-open{overflow:hidden !important}
 </style>
 </body>
 </html>

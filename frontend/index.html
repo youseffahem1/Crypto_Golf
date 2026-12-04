@@ -17588,20 +17588,13 @@ function vtNoteRealized(row){
           });
           return;
         }
-        const fsExit=ev.target.closest('#vtaFsExit');
-        if(fsExit){
-          ev.stopPropagation();
-          pos.classList.remove('vta-fullscreen');
-          document.body.classList.remove('vta-pos-fs-open');
-          return;
-        }
         const clrBtn=ev.target.closest('#vtaClearBtn');
         if(clrBtn){
           ev.stopPropagation();
           if(typeof vantaClearLastSettled==='function') vantaClearLastSettled();
           window.__vantaAcctZeroed = true;
           updatePosCard();
-          if(typeof showToast==='function') showToast('Cleared to $0.00 — ready for a new trade');
+          if(typeof showToast==='function') showToast('Cleared to 0.00 — ready for a new trade');
           return;
         }
         const btn=ev.target.closest('[data-exit]');
@@ -17611,16 +17604,11 @@ function vtNoteRealized(row){
           return;
         }
         /* Tap anywhere on the Positions/Summary card (outside buttons/tabs)
-           to toggle Full-Screen Big View; tap again to return to normal. */
+           to open the MT5 Full-Screen Monitor; tap again inside it to return. */
         if(!ev.target.closest('button, a, input, select')){
-          const on=pos.classList.toggle('vta-fullscreen');
-          document.body.classList.toggle('vta-pos-fs-open', on);
-        }
-      });
-      document.addEventListener('keydown', e=>{
-        if(e.key==='Escape' && pos.classList.contains('vta-fullscreen')){
-          pos.classList.remove('vta-fullscreen');
-          document.body.classList.remove('vta-pos-fs-open');
+          if(typeof window.vantaToggleMt5Fullscreen==='function'){
+            window.vantaToggleMt5Fullscreen(true);
+          }
         }
       });
     }
@@ -18089,6 +18077,43 @@ function vtNoteRealized(row){
       : (__vantaLastSettled
         ? 'That result is banked in your balance. It stays in the Profit and Loss rows of the account block above, and in DEALS, until you trade again.'
         : 'Buy while the candle is green, then SELL to collect the live value — or let the timer run out, and the server records the price at 00:00 for you to collect with CLOSE.');
+
+    if(typeof window.vantaRenderMt5View==='function'){
+      let totalMargin=0;
+      const mt5Positions=[];
+      all.forEach(t=>{
+        const amt=Number(t.amount||0);
+        const entry=Number(t.entryPrice||0);
+        if(!amt) return;
+        totalMargin+=amt;
+        const tSym=String(t.symbol||'GOLF').toUpperCase();
+        const done=vtTradeDone(t);
+        const liveP=(tSym===String(sym||'GOLF').toUpperCase() && price>0) ? price : (vtLivePriceFor(tSym) || entry);
+        const sell=(t.direction==='DOWN'||t.direction==='SELL');
+        const fp=(typeof vantaFrozenProfit==='function')?vantaFrozenProfit(t):null;
+        let pnl=0;
+        if(done){
+          pnl=(fp!==null&&fp!==undefined)?Number(fp):0;
+        } else if(tSym===String(sym||'GOLF').toUpperCase() && typeof closeValueFor==='function'){
+          pnl=closeValueFor(t)-amt;
+        } else if(liveP>0 && entry>0){
+          pnl=vtPayoutAt(amt, entry, liveP, sell)-amt;
+        }
+        const left=(typeof vantaTimeLeft==='function' && typeof formatTime==='function')
+          ? (done ? '00:00' : formatTime(vantaTimeLeft(t))) : '';
+        mt5Positions.push({
+          id:t.id, sym:tSym, dir:sell?'sell':'buy', amt:amt,
+          entry:entry, cur:done?entry:liveP, pnl:pnl, done:done, left:left
+        });
+      });
+      window.vantaRenderMt5View({
+        zeroed:zeroed,
+        funds:funds,
+        margin:totalMargin,
+        openNet:openAll.net,
+        positions:mt5Positions
+      });
+    }
   }
 
   /* ---------- Wallet: per-coin deposit/withdraw (real config or Not Provided Yet) ---------- */
@@ -22895,7 +22920,7 @@ html[data-vtheme="light"] .trade-label{
 .trade-label .trade-time{font-size:10px !important;font-weight:850 !important;color:#f5c542 !important;font-variant-numeric:tabular-nums}
 .trade-label .trade-price{font-size:9px !important;color:var(--muted) !important;font-variant-numeric:tabular-nums}
 .trade-label .trade-signal{font-size:8px !important;letter-spacing:.06em !important}
-/* --- TAP-TO-FULLSCREEN POSITIONS MONITOR & CLEAR BUTTON --- */
+/* --- TAP-TO-FULLSCREEN MT5 MONITOR & CLEAR BUTTON --- */
 #vtaPosCard{cursor:pointer;transition:transform .18s ease}
 .vta-clear-btn{
   height:28px;padding:0 11px;border-radius:9px;
@@ -22904,41 +22929,347 @@ html[data-vtheme="light"] .trade-label{
   transition:border-color .15s,color .15s,background .15s;white-space:nowrap;
 }
 .vta-clear-btn:hover{border-color:var(--accent-border);color:var(--text);background:var(--accent-soft)}
-.vta-fs-bar{
-  display:none;align-items:center;justify-content:space-between;gap:10px;
-  padding:10px 14px;margin:8px 0 14px;border-radius:12px;
-  background:var(--accent-soft);border:1px solid var(--accent-border);
-  font-size:11px;font-weight:850;color:var(--accent);letter-spacing:.03em;
+.vta-fs-bar{display:none !important}
+body.vta-mt5-open{overflow:hidden !important}
+
+/* Exact iOS MetaTrader 5 Full-Screen Trade View */
+#vtaMt5Overlay{
+  position:fixed;inset:0;z-index:100800;
+  display:none;flex-direction:column;
+  background:#000000;color:#ffffff;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  user-select:none;cursor:pointer;
+  padding-top:env(safe-area-inset-top);
+  padding-bottom:env(safe-area-inset-bottom);
+  overflow-y:auto;
 }
-.vta-fs-exit{
-  border:1px solid var(--accent-border);background:var(--panel);color:var(--text);
-  border-radius:9px;padding:6px 12px;font-size:11.5px;font-weight:850;cursor:pointer;white-space:nowrap;
+#vtaMt5Overlay.open{display:flex;animation:vtaMt5In .18s ease-out}
+@keyframes vtaMt5In{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
+.mt5-topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px 14px;position:relative;flex-shrink:0;
 }
-#vtaPosCard.vta-fullscreen{
-  position:fixed !important;inset:0 !important;z-index:100500 !important;
-  margin:0 !important;border-radius:0 !important;border:0 !important;
-  width:100vw !important;height:100dvh !important;max-width:100vw !important;
-  background:var(--bg) !important;overflow-y:auto !important;
-  padding:max(20px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom)) !important;
-  display:flex !important;flex-direction:column !important;gap:8px !important;
-  animation:vwPageIn .2s ease-out !important;
+.mt5-circle-btn{
+  width:42px;height:42px;border-radius:50%;border:0;
+  background:#1c1c1e;color:#1e88ff;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:background .15s,transform .12s;flex-shrink:0;
 }
-#vtaPosCard.vta-fullscreen .vta-fs-bar{display:flex !important}
-#vtaPosCard.vta-fullscreen .vta-acct{
-  padding:18px 16px !important;border-radius:18px !important;
-  background:var(--card-grad) !important;border:1px solid var(--line) !important;
+.mt5-circle-btn:active{background:#2c2c2e;transform:scale(.94)}
+.mt5-circle-btn svg{width:22px;height:22px;display:block}
+.mt5-title-wrap{text-align:center;line-height:1.18}
+.mt5-title{font-size:19px;font-weight:700;color:#ffffff;letter-spacing:-.01em}
+.mt5-clock{font-size:13.5px;font-weight:500;color:#8e8e93;margin-top:2px;font-variant-numeric:tabular-nums}
+.mt5-metrics{padding:6px 16px 16px;display:flex;flex-direction:column;gap:11px;flex-shrink:0}
+.mt5-mrow{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.mt5-mlabel{font-size:18.5px;font-weight:400;color:#f5f5f7;letter-spacing:-.01em}
+.mt5-mval{font-size:19.5px;font-weight:500;color:#ffffff;font-variant-numeric:tabular-nums;letter-spacing:.005em}
+.mt5-mval.is-zero{color:#9ca3af}
+.mt5-secbar{
+  display:flex;align-items:center;justify-content:space-between;
+  background:#151618;padding:9px 16px;flex-shrink:0;
 }
-#vtaPosCard.vta-fullscreen .vta-acct-row{
-  padding:12px 0 !important;
+.mt5-sectitle{font-size:16.5px;font-weight:700;color:#ffffff;letter-spacing:-.01em}
+.mt5-secdots{
+  border:0;background:transparent;color:#8e8e93;
+  display:flex;align-items:center;justify-content:center;
+  padding:4px 6px;border-radius:8px;cursor:pointer;
 }
-#vtaPosCard.vta-fullscreen .vta-acct-l{font-size:16px !important;font-weight:750 !important}
-#vtaPosCard.vta-fullscreen .vta-acct-v{font-size:21px !important;font-weight:950 !important}
-#vtaPosCard.vta-fullscreen .vta-acct-row.is-total .vta-acct-l{font-size:19px !important}
-#vtaPosCard.vta-fullscreen .vta-acct-row.is-total .vta-acct-v{font-size:26px !important}
-#vtaPosCard.vta-fullscreen .vta-row,
-#vtaPosCard.vta-fullscreen .vta-head{font-size:14px !important;padding-top:12px !important;padding-bottom:12px !important}
-body.vta-pos-fs-open{overflow:hidden !important}
+.mt5-secdots:active{background:#2c2c2e}
+.mt5-list{flex:1 1 auto;display:flex;flex-direction:column;background:#000000}
+.mt5-pos{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:15px 16px;border-bottom:1px solid #161618;
+}
+.mt5-pos-left{min-width:0;display:flex;flex-direction:column;gap:5px}
+.mt5-pos-head{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+.mt5-sym{font-size:19px;font-weight:700;color:#ffffff;letter-spacing:.01em}
+.mt5-side{font-size:17.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.mt5-side.buy{color:#1e88ff}
+.mt5-side.sell{color:#ff453a}
+.mt5-prices{font-size:16.5px;font-weight:400;color:#8e8e93;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.mt5-pos-right{text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.mt5-pnl{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1.1}
+.mt5-pnl.pos{color:#1e88ff}
+.mt5-pnl.neg{color:#ff453a}
+.mt5-pos-sub{display:flex;align-items:center;gap:8px}
+.mt5-timer{font-size:11.5px;font-weight:600;color:#6e6e73;font-variant-numeric:tabular-nums}
+.mt5-close-one{
+  border:1px solid #2c2c2e;background:#161618;color:#d1d5db;
+  border-radius:7px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;
+}
+.mt5-close-one:active{background:#2c2c2e}
+.mt5-empty{
+  padding:42px 20px;text-align:center;color:#6e6e73;
+  font-size:14.5px;line-height:1.6;
+}
+.mt5-foot{
+  padding:14px 16px 20px;display:flex;align-items:center;justify-content:center;gap:10px;
+  flex-shrink:0;background:#000000;
+}
+.mt5-pill-btn{
+  border:1px solid #26262a;background:#141416;color:#e5e7eb;
+  border-radius:999px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer;
+  transition:background .15s,border-color .15s;
+}
+.mt5-pill-btn:hover{background:#1e1e22;border-color:#3a3a40}
+.mt5-pill-btn.primary{color:#1e88ff;border-color:rgba(30,136,255,.35);background:rgba(30,136,255,.1)}
+.mt5-pill-btn.danger{color:#ff453a;border-color:rgba(255,69,58,.35);background:rgba(255,69,58,.1)}
+.mt5-menu{
+  position:absolute;top:58px;right:16px;z-index:10;
+  min-width:190px;border-radius:14px;overflow:hidden;
+  background:#1c1c1e;border:1px solid #2e2e32;
+  box-shadow:0 16px 40px rgba(0,0,0,.7);
+  display:none;flex-direction:column;
+}
+.mt5-menu.open{display:flex}
+.mt5-menu button{
+  width:100%;text-align:left;border:0;background:transparent;
+  color:#ffffff;padding:12px 15px;font-size:14.5px;font-weight:600;
+  cursor:pointer;border-bottom:1px solid #2c2c2e;
+}
+.mt5-menu button:last-child{border-bottom:0}
+.mt5-menu button:hover{background:#2c2c2e}
+.mt5-menu button.mt5-m-blue{color:#1e88ff}
+.mt5-menu button.mt5-m-red{color:#ff453a}
 </style>
+
+<!-- iOS MT5-Style Full-Screen Live Trade Monitor -->
+<div id="vtaMt5Overlay" role="dialog" aria-modal="true" aria-label="Full Screen Trade Monitor">
+  <div class="mt5-topbar">
+    <button type="button" class="mt5-circle-btn" id="mt5BackBtn" aria-label="Back to normal">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <div class="mt5-title-wrap">
+      <div class="mt5-title">Today</div>
+      <div class="mt5-clock" id="mt5Clock">00:00</div>
+    </div>
+    <button type="button" class="mt5-circle-btn" id="mt5MenuBtn" aria-label="Trade options">
+      <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg>
+    </button>
+    <div class="mt5-menu" id="mt5Menu">
+      <button type="button" class="mt5-m-blue" id="mt5MenuClear">Clear to 0.00</button>
+      <button type="button" class="mt5-m-red" id="mt5MenuCloseAll">Close / Collect All</button>
+      <button type="button" id="mt5MenuExit">Return to Normal</button>
+    </div>
+  </div>
+
+  <div class="mt5-metrics">
+    <div class="mt5-mrow"><span class="mt5-mlabel">Balance:</span><span class="mt5-mval" id="mt5Balance">0.00</span></div>
+    <div class="mt5-mrow"><span class="mt5-mlabel">Equity:</span><span class="mt5-mval" id="mt5Equity">0.00</span></div>
+    <div class="mt5-mrow"><span class="mt5-mlabel">Margin:</span><span class="mt5-mval" id="mt5Margin">0.00</span></div>
+    <div class="mt5-mrow"><span class="mt5-mlabel">Free Margin:</span><span class="mt5-mval" id="mt5FreeMargin">0.00</span></div>
+    <div class="mt5-mrow"><span class="mt5-mlabel">Margin Level (%):</span><span class="mt5-mval" id="mt5MarginLevel">0.00</span></div>
+  </div>
+
+  <div class="mt5-secbar">
+    <span class="mt5-sectitle">Positions</span>
+    <button type="button" class="mt5-secdots" id="mt5SecMenuBtn" aria-label="Positions options">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg>
+    </button>
+  </div>
+
+  <div class="mt5-list" id="mt5PosList">
+    <div class="mt5-empty">No open positions</div>
+  </div>
+
+  <div class="mt5-foot">
+    <button type="button" class="mt5-pill-btn primary" id="mt5ClearBtn">Clear 0.00</button>
+    <button type="button" class="mt5-pill-btn danger" id="mt5CloseAllBtn" style="display:none">Close All</button>
+  </div>
+</div>
+
+<script id="vanta-mt5-js">
+(function(){
+  const overlay = document.getElementById('vtaMt5Overlay');
+  if(!overlay) return;
+  const menu = document.getElementById('mt5Menu');
+  let liveTimer = null;
+
+  function mt5Num(n){
+    const num = Number(n) || 0;
+    const neg = num < 0;
+    const abs = Math.abs(num);
+    const parts = abs.toFixed(2).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    return (neg ? '-' : '') + parts[0] + '.' + parts[1];
+  }
+  function mt5Price(p){
+    const n = Number(p) || 0;
+    if(n >= 1000) return n.toFixed(2);
+    if(n >= 10) return n.toFixed(3);
+    return n.toFixed(5);
+  }
+  function mt5Lot(amt){
+    const a = Number(amt) || 0;
+    const lot = Math.max(0.01, a / 1000);
+    return lot.toFixed(2);
+  }
+  function escHtml(s){
+    return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function updateClock(){
+    const el = document.getElementById('mt5Clock');
+    if(!el) return;
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2,'0');
+    const mm = String(d.getMinutes()).padStart(2,'0');
+    el.textContent = hh + ':' + mm;
+  }
+  function closeMenu(){ if(menu) menu.classList.remove('open'); }
+
+  function doClear(){
+    closeMenu();
+    if(typeof vantaClearLastSettled === 'function') vantaClearLastSettled();
+    window.__vantaAcctZeroed = true;
+    if(typeof window.vantaSyncPosCard === 'function') window.vantaSyncPosCard();
+    if(typeof showToast === 'function') showToast('Cleared to 0.00 — ready for a new trade');
+  }
+  function doCloseAll(){
+    closeMenu();
+    const closeBtn = document.getElementById('vtaCloseAllBtn');
+    if(closeBtn){
+      closeBtn.click();
+    } else if(typeof sellOpenPositions === 'function'){
+      Promise.resolve(sellOpenPositions()).then(()=>{
+        window.__vantaAcctZeroed = true;
+        if(typeof window.vantaSyncPosCard === 'function') window.vantaSyncPosCard();
+      });
+    }
+  }
+
+  window.vantaRenderMt5View = function(state){
+    if(!state) return;
+    updateClock();
+    const zeroed = !!state.zeroed;
+    const positions = Array.isArray(state.positions) ? state.positions : [];
+    const funds = Number(state.funds) || 0;
+    const margin = zeroed ? 0 : (Number(state.margin) || 0);
+    const openNet = zeroed ? 0 : (Number(state.openNet) || 0);
+    /* Exact MT5 account equations:
+       Balance     = available funds + committed open margin (0.00 when cleared)
+       Equity      = Balance + floating open P/L
+       Margin      = total active stake committed
+       Free Margin = Equity - Margin
+       Margin Lvl  = (Equity / Margin) * 100 when Margin > 0 else 0.00 */
+    const balance = zeroed ? 0 : (funds + margin);
+    const equity = zeroed ? 0 : (balance + openNet);
+    const freeMargin = zeroed ? 0 : (equity - margin);
+    const marginLevel = (!zeroed && margin > 0) ? ((equity / margin) * 100) : 0;
+
+    const setM = (id, val)=>{
+      const el = document.getElementById(id);
+      if(!el) return;
+      el.textContent = mt5Num(val);
+      el.classList.toggle('is-zero', zeroed);
+    };
+    setM('mt5Balance', balance);
+    setM('mt5Equity', equity);
+    setM('mt5Margin', margin);
+    setM('mt5FreeMargin', freeMargin);
+    setM('mt5MarginLevel', marginLevel);
+
+    const closeAllBtn = document.getElementById('mt5CloseAllBtn');
+    if(closeAllBtn) closeAllBtn.style.display = positions.length ? '' : 'none';
+
+    const listEl = document.getElementById('mt5PosList');
+    if(listEl){
+      if(!positions.length){
+        listEl.innerHTML = '<div class="mt5-empty">'
+          + (zeroed
+            ? 'All values cleared to 0.00 · Ready for a new trade<br><span style="font-size:12px;opacity:.75">Tap anywhere to return to chart</span>'
+            : 'No open positions<br><span style="font-size:12px;opacity:.75">Tap Clear 0.00 to reset or tap anywhere to return</span>')
+          + '</div>';
+      } else {
+        listEl.innerHTML = positions.map(p=>{
+          const pair = p.sym.endsWith('USDT') ? p.sym : (p.sym + 'USDT');
+          const pnl = Number(p.pnl) || 0;
+          const pnlCls = pnl >= 0 ? 'pos' : 'neg';
+          const sideCls = p.dir === 'sell' ? 'sell' : 'buy';
+          const statusTxt = p.done ? 'FROZEN 00:00' : (p.left || 'LIVE');
+          return '<div class="mt5-pos">'
+            + '<div class="mt5-pos-left">'
+              + '<div class="mt5-pos-head">'
+                + '<span class="mt5-sym">'+escHtml(pair)+'</span>'
+                + '<span class="mt5-side '+sideCls+'">'+escHtml(p.dir)+' '+mt5Lot(p.amt)+'</span>'
+              + '</div>'
+              + '<div class="mt5-prices">'+mt5Price(p.entry)+' &rarr; '+mt5Price(p.cur)+'</div>'
+            + '</div>'
+            + '<div class="mt5-pos-right">'
+              + '<div class="mt5-pnl '+pnlCls+'">'+mt5Num(pnl)+'</div>'
+              + '<div class="mt5-pos-sub">'
+                + '<span class="mt5-timer">'+escHtml(statusTxt)+'</span>'
+                + '<button type="button" class="mt5-close-one" data-mt5-close="'+escHtml(String(p.id))+'">Close</button>'
+              + '</div>'
+            + '</div>'
+          + '</div>';
+        }).join('');
+      }
+    }
+  };
+
+  window.vantaToggleMt5Fullscreen = function(force){
+    const open = (typeof force === 'boolean') ? force : !overlay.classList.contains('open');
+    overlay.classList.toggle('open', open);
+    document.body.classList.toggle('vta-mt5-open', open);
+    closeMenu();
+    if(open){
+      updateClock();
+      if(typeof window.vantaSyncPosCard === 'function') window.vantaSyncPosCard();
+      if(!liveTimer){
+        liveTimer = setInterval(()=>{
+          if(!overlay.classList.contains('open')){ clearInterval(liveTimer); liveTimer = null; return; }
+          updateClock();
+          if(typeof window.vantaSyncPosCard === 'function') window.vantaSyncPosCard();
+        }, 500);
+      }
+    } else if(liveTimer){
+      clearInterval(liveTimer);
+      liveTimer = null;
+    }
+  };
+
+  document.getElementById('mt5BackBtn').addEventListener('click', e=>{
+    e.stopPropagation();
+    window.vantaToggleMt5Fullscreen(false);
+  });
+  const toggleMenu = e=>{
+    e.stopPropagation();
+    if(menu) menu.classList.toggle('open');
+  };
+  document.getElementById('mt5MenuBtn').addEventListener('click', toggleMenu);
+  document.getElementById('mt5SecMenuBtn').addEventListener('click', toggleMenu);
+  document.getElementById('mt5MenuClear').addEventListener('click', e=>{ e.stopPropagation(); doClear(); });
+  document.getElementById('mt5ClearBtn').addEventListener('click', e=>{ e.stopPropagation(); doClear(); });
+  document.getElementById('mt5MenuCloseAll').addEventListener('click', e=>{ e.stopPropagation(); doCloseAll(); });
+  document.getElementById('mt5CloseAllBtn').addEventListener('click', e=>{ e.stopPropagation(); doCloseAll(); });
+  document.getElementById('mt5MenuExit').addEventListener('click', e=>{ e.stopPropagation(); window.vantaToggleMt5Fullscreen(false); });
+
+  overlay.addEventListener('click', e=>{
+    const closeOne = e.target.closest('[data-mt5-close]');
+    if(closeOne){
+      e.stopPropagation();
+      const id = closeOne.getAttribute('data-mt5-close');
+      if(typeof sellOpenPositionById === 'function') sellOpenPositionById(id);
+      return;
+    }
+    if(menu && menu.classList.contains('open') && !e.target.closest('#mt5Menu')){
+      closeMenu();
+      return;
+    }
+    if(!e.target.closest('button, a, input, select, #mt5Menu')){
+      window.vantaToggleMt5Fullscreen(false);
+    }
+  });
+
+  document.addEventListener('keydown', e=>{
+    if(e.key === 'Escape' && overlay.classList.contains('open')){
+      window.vantaToggleMt5Fullscreen(false);
+    }
+  });
+})();
+</script>
 </body>
 </html>
 

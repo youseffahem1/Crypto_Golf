@@ -4455,7 +4455,12 @@ async function seedCandles() {
     }
 }
 
+let __vantaResyncBusy = false;
 async function vantaResyncCandles() {
+    if (__vantaResyncBusy) return;
+    const m = document.querySelector(".main");
+    if (!m || m.style.display === "none" || document.hidden) return;
+    __vantaResyncBusy = true;
     try {
         const rows = await vantaApi(vantaCandlesEndpoint());
         if (rows && rows.length) {
@@ -4465,9 +4470,17 @@ async function vantaResyncCandles() {
             chartViewOffset = clamp(chartViewOffset, 0, Math.max(0, candles.length - CHART.visibleCandles));
         }
     } catch (e) { /* keep showing the last known candles */ }
+    finally { __vantaResyncBusy = false; }
 }
 
-async function vantaPollPrice() {
+let __vantaPollBusy = false;
+async function vantaPollPrice(force) {
+    if (__vantaPollBusy) return;
+    const m = document.querySelector(".main");
+    const chartOpen = !!m && m.style.display !== "none" && !document.hidden;
+    const hasOpen = Array.isArray(trades) && trades.length > 0;
+    if (!force && !chartOpen && !hasOpen) return;
+    __vantaPollBusy = true;
     try {
         const p = await vantaApi(vantaPriceEndpoint());
         serverPrice = Number(p.price);
@@ -4516,6 +4529,8 @@ async function vantaPollPrice() {
             next = clamp(currentPrice + (Math.random() - 0.5) * currentPrice * 0.002, 0.02, currentPrice * 1.05);
         }
         serverPrice = next;
+    } finally {
+        __vantaPollBusy = false;
     }
 }
 
@@ -7703,49 +7718,27 @@ document.querySelectorAll('.wallet, .icon-btn').forEach((button, index) => {
 ========================================================= */
 
 let __vantaLastTradePaint = 0;
+const __vantaMainNode = document.querySelector(".main");
 function animationLoop(now) {
 
-    /*
-       1. Move live candle
-    */
+    const chartVisible = !document.hidden
+        && !!__vantaMainNode
+        && __vantaMainNode.style.display !== "none"
+        && chartCard && chartCard.clientWidth > 0;
 
-    updateLiveCandle(
-        now
-    );
-
-    updateCandleTimer(
-        now
-    );
-
-
-    /*
-       2. Render chart
-    */
-
-    renderChart();
-
-
-    /*
-       3. Keep trade markers
-          attached to their prices
-    */
-
-    positionAllTrades();
-
-
-    /*
-       4. Update countdowns & Live Value calmly (~1/sec instead of 60fps)
-    */
+    if (chartVisible) {
+        updateLiveCandle(now);
+        updateCandleTimer(now);
+        renderChart();
+        positionAllTrades();
+    }
 
     if (now - __vantaLastTradePaint >= 900) {
         __vantaLastTradePaint = now;
-        updateTrades();
+        if (chartVisible || (Array.isArray(trades) && trades.length > 0)) {
+            updateTrades();
+        }
     }
-
-
-    /*
-       5. Continue forever
-    */
 
     requestAnimationFrame(
         animationLoop
@@ -7991,59 +7984,63 @@ async function vantaEnterApp() {
 
     document.documentElement.classList.remove("vanta-boot");
 
+    /* Switch to Dashboard IMMEDIATELY before revealing the app so the Trading
+       screen never flashes first on entry. */
+    if (typeof window.vantaSetPage === "function") {
+        window.vantaSetPage("dashboard");
+    } else {
+        const m = document.querySelector(".main");
+        if (m) m.style.display = "none";
+        const dp = document.getElementById("vantaDashPage");
+        if (dp) dp.classList.add("vw-active");
+    }
+
     const landing = document.getElementById("vxLanding");
     if (landing) {
         landing.classList.add("vl-hide");
-        setTimeout(() => landing.remove(), 600);
+        setTimeout(() => landing.remove(), 420);
     }
 
     vantaLoadAccountState();
     vantaRequestNotifPermission();
 
     if (!vantaToken()) {
-        // Guest entry: without an account there is no live wallet / deposit
-        // address, so fall back to the free demo wallet instead of showing
-        // a broken $0 live balance.
         accountMode = "demo";
         vantaSaveMode();
         showToast("Practice mode — create an account to deposit USDT");
     }
 
-    await seedCandles();
-    await vantaPollPrice();
-
     updateBalance();
     updateProfit();
     updateDuration();
-    resizeCanvas();
-    renderChart();
     renderOpenTrades();
     renderHistory();
     vantaRenderAccountPanel();
 
     candleStart = performance.now();
     requestAnimationFrame(animationLoop);
-
-    /* The clock is armed here as well as in renderOpenTrades(): entry is the
-       normal path, and this makes "the countdown runs" a property of the app
-       being open rather than of the chart being animated. */
     vantaStartClock();
 
+    /* Load all initial network data in parallel in the background so the UI
+       stays instant and responsive from frame 1. */
+    seedCandles().then(() => {
+        vantaPollPrice(true);
+        if (__vantaMainNode && __vantaMainNode.style.display !== "none") {
+            resizeCanvas();
+            renderChart();
+        }
+    });
     refreshBalance();
     refreshGolfStats();
     if (accountMode === "live") vantaSyncTrades();
 
-    setInterval(vantaPollPrice, 1000);
-    setInterval(vantaResyncCandles, 5000);
-    setInterval(vantaSyncTrades, 2500);
-    setInterval(refreshGolfStats, 20000);
+    setInterval(() => vantaPollPrice(false), 1200);
+    setInterval(vantaResyncCandles, 12000);
+    setInterval(vantaSyncTrades, 4000);
+    setInterval(refreshGolfStats, 25000);
 
-    /* Last, so the app is already drawn behind it: a brand-new account gets the
-       walkthrough and the PIN it needs, and an account that already has a PIN
-       is asked nothing. Both login and signup land here, so this is the one
-       place that has to know. */
     if (typeof window.vantaOnboardMaybeShow === "function") {
-        try { await window.vantaOnboardMaybeShow(); } catch (e) { /* a guide must never block entry */ }
+        Promise.resolve().then(() => window.vantaOnboardMaybeShow()).catch(() => {});
     }
 }
 
@@ -10026,8 +10023,9 @@ async function vantaHandleEntry() {
     const v=input.value;
     if(!validPin(v)){say('Use exactly 4 or 5 digits.');return;}
     const a=pendingAction;
-    busy=true; submit.disabled=true; say('');
-    const done=()=>{ busy=false; submit.disabled=false; };
+    const prevLabel=submit.textContent;
+    busy=true; submit.disabled=true; submit.textContent=(mode==='setup'?'Saving…':'Verifying…'); say('');
+    const done=()=>{ busy=false; submit.disabled=false; submit.textContent=prevLabel; };
 
     if(practice()){
       /* No server in practice: same behaviour as before. */
@@ -13124,12 +13122,12 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     if(PAGES.includes(b.dataset.page)) b.addEventListener('click',()=>setPage(b.dataset.page));
   });
 
-  /* Enter the app on the Dashboard by default instead of the chart. */
+  /* Enter the app on the Dashboard immediately (no Trading flash). */
   if(window.vantaEnterApp){
     const orig=window.vantaEnterApp;
     window.vantaEnterApp=async function(){
+      setPage('dashboard');
       await orig.apply(this,arguments);
-      setTimeout(()=>setPage('dashboard'),10);
     };
   }
 
@@ -15190,8 +15188,8 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
   if(window.vantaEnterApp){
     const orig=window.vantaEnterApp;
     window.vantaEnterApp=async function(){
-      const ok=await vantaSyncRole();
-      vantaApplyAdminUI(ok);
+      vantaApplyAdminUI(vantaIsAdmin());
+      vantaSyncRole().then(ok=>vantaApplyAdminUI(ok)).catch(()=>{});
       await orig.apply(this,arguments);
     };
   }
@@ -21725,6 +21723,201 @@ html[data-vtheme="light"][data-theme="light"]{
   applyPrefsToUI();
 })();
 </script>
+<style id="vanta-trading-pro-ui">
+/* =========================================================
+   PRO TRADING UI OVERHAUL — Sleek, Responsive & Fast
+   Elevates both the Markets Overview (#vantaTradingPage)
+   and the live Chart Terminal (.main) without altering logic.
+========================================================= */
+
+/* Keep .main hidden by default until user opens a coin chart (prevents flash) */
+html.vanta-boot .main{display:none !important}
+
+/* --- 1. Markets Overview Page (#vantaTradingPage) --- */
+.vtp-inner{width:min(920px,100%);margin:0 auto}
+.vtp-cards{gap:12px !important}
+.vtp-card{
+  position:relative;overflow:hidden;
+  background:linear-gradient(160deg,var(--panel),var(--panel-2)) !important;
+  border:1px solid rgba(255,255,255,.07) !important;
+  border-radius:20px !important;padding:18px !important;
+  box-shadow:0 16px 38px rgba(0,0,0,.32) !important;
+  transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease !important;
+}
+.vtp-card:before{
+  content:"";position:absolute;left:0;right:0;top:0;height:2px;
+  background:linear-gradient(90deg,transparent,rgba(114,135,255,.6),transparent);
+  opacity:.75;
+}
+.vtp-card-profit:before{background:linear-gradient(90deg,transparent,rgba(14,203,129,.8),transparent)}
+.vtp-card-perf:before{background:linear-gradient(90deg,transparent,rgba(245,197,66,.8),transparent)}
+button.vtp-card:hover{
+  transform:translateY(-2px) !important;
+  border-color:rgba(14,203,129,.45) !important;
+  box-shadow:0 20px 44px rgba(14,203,129,.12) !important;
+}
+.vtp-card-value{
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.02em;
+}
+.vtp-list,.vtp-coins{display:grid;gap:10px}
+.vtp-coin{
+  border-radius:18px !important;
+  border:1px solid rgba(255,255,255,.07) !important;
+  background:linear-gradient(155deg,var(--panel),var(--panel-2)) !important;
+  padding:15px 16px !important;
+  transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease !important;
+}
+.vtp-coin:hover{
+  transform:translateY(-2px);
+  border-color:rgba(114,135,255,.45) !important;
+  box-shadow:0 16px 36px rgba(0,0,0,.32);
+}
+
+/* --- 2. Live Trading Terminal (.main) --- */
+.main .info-cards{gap:10px !important;margin-bottom:10px !important}
+.main .info-card{
+  position:relative;overflow:hidden;
+  border-radius:16px !important;
+  border:1px solid rgba(255,255,255,.07) !important;
+  background:linear-gradient(160deg,var(--panel),var(--panel-2)) !important;
+  box-shadow:0 10px 28px rgba(0,0,0,.26) !important;
+}
+.main .ic-value{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+
+.main .trade-strip{
+  border-radius:16px !important;
+  border:1px solid rgba(255,255,255,.07) !important;
+  background:linear-gradient(160deg,var(--panel),var(--panel-2)) !important;
+  padding:8px !important;
+  box-shadow:0 12px 30px rgba(0,0,0,.26) !important;
+}
+.main .ts-balance{
+  border-radius:12px !important;
+  background:rgba(255,255,255,.03) !important;
+  border:1px solid rgba(255,255,255,.05) !important;
+}
+.main .ts-trade{
+  border-radius:12px !important;
+  background:linear-gradient(135deg,#6366f1,#4f46e5) !important;
+  box-shadow:0 8px 20px rgba(79,70,229,.32) !important;
+  transition:transform .14s ease,filter .14s ease !important;
+}
+.main .ts-trade:hover{filter:brightness(1.08);transform:translateY(-1px)}
+
+/* Chart Card — Sleek Pro Frame */
+.main .chart-card{
+  border-radius:20px !important;
+  border:1px solid rgba(114,135,255,.16) !important;
+  box-shadow:0 20px 50px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.05) !important;
+  overflow:hidden !important;
+}
+.main .chart-top{
+  background:linear-gradient(180deg,rgba(7,8,12,.92),rgba(7,8,12,.68)) !important;
+  backdrop-filter:blur(10px);
+}
+.main .tf-btn{
+  border-radius:9px !important;
+  font-weight:800 !important;
+  transition:background .14s,color .14s,border-color .14s !important;
+}
+.main .tf-btn.active{
+  background:linear-gradient(135deg,#6366f1,#4f46e5) !important;
+  color:#fff !important;
+  border-color:transparent !important;
+  box-shadow:0 4px 14px rgba(99,102,241,.38) !important;
+}
+.main .candle-timer{
+  border-radius:999px !important;
+  background:rgba(255,255,255,.06) !important;
+  border:1px solid rgba(255,255,255,.08) !important;
+  padding:4px 10px !important;
+}
+
+/* Controls Panel (Duration + Live Value + BUY/SELL) */
+.main .controls{
+  border-radius:20px !important;
+  border:1px solid rgba(255,255,255,.07) !important;
+  background:linear-gradient(160deg,var(--panel),var(--panel-2)) !important;
+  box-shadow:0 16px 40px rgba(0,0,0,.32) !important;
+}
+.main .controls .setting-box{
+  border-radius:14px !important;
+  border:1px solid rgba(255,255,255,.07) !important;
+  background:rgba(255,255,255,.03) !important;
+  transition:border-color .15s ease !important;
+}
+.main .controls #liveValueBox:hover{
+  border-color:rgba(245,197,66,.45) !important;
+}
+.main .controls .setting-value{
+  font-variant-numeric:tabular-nums !important;
+}
+
+/* Vibrant Pro BUY / SELL Action Buttons */
+.main .trade-btn.up-btn{
+  background:linear-gradient(135deg,#10b981,#059669) !important;
+  border:1px solid rgba(16,185,129,.45) !important;
+  border-radius:15px !important;
+  box-shadow:0 10px 26px rgba(16,185,129,.28) !important;
+  transition:transform .13s ease,filter .13s ease,box-shadow .13s ease !important;
+}
+.main .trade-btn.up-btn:hover{filter:brightness(1.07);transform:translateY(-1px);box-shadow:0 14px 30px rgba(16,185,129,.38) !important}
+.main .trade-btn.up-btn:active{transform:scale(.97) !important}
+
+.main .trade-btn.down-btn{
+  background:linear-gradient(135deg,#f43f5e,#dc2626) !important;
+  border:1px solid rgba(244,63,94,.45) !important;
+  border-radius:15px !important;
+  box-shadow:0 10px 26px rgba(244,63,94,.26) !important;
+  transition:transform .13s ease,filter .13s ease,box-shadow .13s ease !important;
+}
+.main .trade-btn.down-btn:hover{filter:brightness(1.07);transform:translateY(-1px);box-shadow:0 14px 30px rgba(244,63,94,.36) !important}
+.main .trade-btn.down-btn:active{transform:scale(.97) !important}
+
+.main .clock-btn{
+  border-radius:15px !important;
+  border:1px solid rgba(255,255,255,.09) !important;
+  background:var(--panel-2) !important;
+}
+
+/* Positions Card */
+.vta-pos{
+  border-radius:20px !important;
+  border:1px solid rgba(255,255,255,.07) !important;
+  background:linear-gradient(160deg,var(--panel),var(--panel-2)) !important;
+  box-shadow:0 16px 40px rgba(0,0,0,.3) !important;
+}
+.vta-pos-cell{
+  border-radius:14px !important;
+  border:1px solid rgba(255,255,255,.06) !important;
+}
+
+/* Light theme compatibility for Pro Trading UI */
+html[data-theme="light"] .vtp-card,
+html[data-theme="light"] .vtp-coin,
+html[data-theme="light"] .main .info-card,
+html[data-theme="light"] .main .trade-strip,
+html[data-theme="light"] .main .controls,
+html[data-theme="light"] .vta-pos{
+  background:#ffffff !important;
+  border-color:rgba(15,23,42,.08) !important;
+  box-shadow:0 10px 26px rgba(15,23,42,.06) !important;
+}
+html[data-theme="light"] .main .chart-top{
+  background:rgba(255,255,255,.9) !important;
+}
+
+/* Mobile Responsive Polish */
+@media (max-width:600px){
+  .vtp-cards{grid-template-columns:1fr !important;gap:10px !important}
+  .vtp-card{padding:14px !important;border-radius:16px !important}
+  .vtp-card-value{font-size:20px !important}
+  .main .chart-card{border-radius:16px !important}
+  .main .controls{border-radius:16px !important}
+  .main .trade-btn{border-radius:13px !important}
+}
+</style>
 </body>
 </html>
 

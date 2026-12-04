@@ -9381,8 +9381,8 @@ async function vantaHandleEntry() {
      This is the Dashboard "My Wallets" grid, so it lists every coin, exactly as
      before. The three-coin limit applies to the Wallet page only (#vwdAssets). */
   function render(){
-    var html='', total=0, holdings=0;
-    VWD_ORDER.forEach(function(sym){
+    var items=[], total=0, holdings=0;
+    VWD_ORDER.forEach(function(sym, idx){
       var meta=VWD_META[sym]||{name:sym,net:'Network',dec:4};
       var walletBal=walletBalanceFor(sym);
       var tradingBal=tradingBalanceFor(sym);
@@ -9393,18 +9393,23 @@ async function vantaHandleEntry() {
       var ch=changeOf(sym);
       var chStr=ch==null?'—':(ch>=0?'+':'')+Number(ch).toFixed(2)+'%';
       var chCl=ch==null?'flat':(ch>=0?'up':'down');
-      html+=
-        '<button type="button" class="vwd-card" data-wallet="'+sym+'">'+
-          '<div class="vwd-card-top">'+logoHtml(sym)+
-            '<div class="vwd-card-name"><div class="vwd-card-sym">'+sym+'</div><div class="vwd-card-meta">'+esc(meta.name)+' • '+esc(meta.net)+'</div></div>'+
-            '<span class="vwd-card-chev">›</span>'+
-          '</div>'+
-          '<div class="vwd-card-bal">'+fmtCoin(bal,sym)+' <span>'+sym+'</span></div>'+
-          '<div class="vwd-card-split"><span>Trading: '+fmtCoin(tradingBal,sym)+' '+sym+'</span><span>Wallet: '+fmtCoin(walletBal,sym)+' '+sym+'</span></div>'+
-          '<div class="vwd-card-row"><span class="vwd-card-usd">'+fmtMoney(usd)+'</span><span class="vwd-card-chg '+chCl+'">'+chStr+'</span></div>'+
-          '<div class="vwd-card-acts"><span>Deposit</span><span>Withdraw</span><span>Send</span><span>Swap</span></div>'+
-        '</button>';
+      items.push({
+        usd:usd, bal:bal, idx:idx,
+        html:
+          '<button type="button" class="vwd-card" data-wallet="'+sym+'">'+
+            '<div class="vwd-card-top">'+logoHtml(sym)+
+              '<div class="vwd-card-name"><div class="vwd-card-sym">'+sym+'</div><div class="vwd-card-meta">'+esc(meta.name)+' • '+esc(meta.net)+'</div></div>'+
+              '<span class="vwd-card-chev">›</span>'+
+            '</div>'+
+            '<div class="vwd-card-bal">'+fmtCoin(bal,sym)+' <span>'+sym+'</span></div>'+
+            '<div class="vwd-card-split"><span>Trading: '+fmtCoin(tradingBal,sym)+' '+sym+'</span><span>Wallet: '+fmtCoin(walletBal,sym)+' '+sym+'</span></div>'+
+            '<div class="vwd-card-row"><span class="vwd-card-usd">'+fmtMoney(usd)+'</span><span class="vwd-card-chg '+chCl+'">'+chStr+'</span></div>'+
+            '<div class="vwd-card-acts"><span>Deposit</span><span>Withdraw</span><span>Send</span><span>Swap</span></div>'+
+          '</button>'
+      });
     });
+    items.sort(function(a,b){ return (b.usd-a.usd)||(b.bal-a.bal)||(a.idx-b.idx); });
+    var html=items.map(function(x){ return x.html; }).join('');
     if(grid){ grid.innerHTML=html; guardLogos(grid); }
     if(emptyEl) emptyEl.hidden = VWD_ORDER.length>0;
     var t=fmtMoney(total);
@@ -9421,24 +9426,28 @@ async function vantaHandleEntry() {
      coin (data-chip is kept), so every existing handler keeps working. */
   function buildChips(){
     var wrap=$('vwdAssets'); if(!wrap) return;
-    var html='';
-    VWD_WALLET_COINS.forEach(function(sym){
+    var items=[];
+    VWD_WALLET_COINS.forEach(function(sym, idx){
       var meta=VWD_META[sym]||{name:sym,net:'Network',dec:4};
       var bal=walletBalanceFor(sym);
       var usd=bal*priceOf(sym);
-      html+=
-        '<button type="button" class="vwd-asset'+(sym===state.activeSym?' on':'')+'" data-chip="'+sym+'" data-asset="'+sym+'">'+
-          '<span class="vwd-asset-logo">'+logoHtml(sym)+'</span>'+
-          '<span class="vwd-asset-body">'+
-            '<span class="vwd-asset-top"><span class="vwd-asset-sym">'+sym+'</span><span class="vwd-asset-net">'+esc(meta.net)+'</span></span>'+
-            '<span class="vwd-asset-name">'+esc(meta.name)+'</span>'+
-            '<span class="vwd-asset-bal">'+fmtCoin(bal,sym)+' <i>'+sym+'</i></span>'+
-            '<span class="vwd-asset-usd">'+fmtMoney(usd)+'</span>'+
-          '</span>'+
-          '<span class="vwd-asset-go" aria-hidden="true">›</span>'+
-        '</button>';
+      items.push({
+        usd:usd, bal:bal, idx:idx,
+        html:
+          '<button type="button" class="vwd-asset'+(sym===state.activeSym?' on':'')+'" data-chip="'+sym+'" data-asset="'+sym+'">'+
+            '<span class="vwd-asset-logo">'+logoHtml(sym)+'</span>'+
+            '<span class="vwd-asset-body">'+
+              '<span class="vwd-asset-top"><span class="vwd-asset-sym">'+sym+'</span><span class="vwd-asset-net">'+esc(meta.net)+'</span></span>'+
+              '<span class="vwd-asset-name">'+esc(meta.name)+'</span>'+
+              '<span class="vwd-asset-bal">'+fmtCoin(bal,sym)+' <i>'+sym+'</i></span>'+
+              '<span class="vwd-asset-usd">'+fmtMoney(usd)+'</span>'+
+            '</span>'+
+            '<span class="vwd-asset-go" aria-hidden="true">›</span>'+
+          '</button>'
+      });
     });
-    wrap.innerHTML=html;
+    items.sort(function(a,b){ return (b.usd-a.usd)||(b.bal-a.bal)||(a.idx-b.idx); });
+    wrap.innerHTML=items.map(function(x){ return x.html; }).join('');
     guardLogos(wrap);
   }
 
@@ -13560,14 +13569,25 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
       }));
     }
 
-    const plat=layout.platform_coins||[];
+    const sortByBal=arr=>arr.slice().sort((a,b)=>{
+      const wa=Number(wal[a]||0), wb=Number(wal[b]||0);
+      const pa=a==='USDT'?1:(Number(prices[a])||0), pb=b==='USDT'?1:(Number(prices[b])||0);
+      const ua=wa*pa, ub=wb*pb;
+      if(ub!==ua) return ub-ua;
+      if(wb!==wa) return wb-wa;
+      const ta=Number(trd[a]||0)*pa, tb=Number(trd[b]||0)*pb;
+      if(tb!==ta) return tb-ta;
+      return arr.indexOf(a)-arr.indexOf(b);
+    });
+
+    const plat=sortByBal(layout.platform_coins||[]);
     platBox.innerHTML = plat.length
       ? '<div style="padding:2px 0 4px">'+plat.map(s=>rowHtml(s,true)).join('')+
         '<div class="vfx-w-note">Platform coins held in your wallet. These are the same coins you trade on VANTA Markets — move them here from your trading account to park them in the wallet.</div></div>'
       : '<div class="vd-empty">No platform coins issued yet.</div>';
     wireRowBtns(platBox);
 
-    const norm=layout.normal_wallet_coins||[];
+    const norm=sortByBal(layout.normal_wallet_coins||[]);
     normBox.innerHTML = norm.length
       ? '<div style="padding:2px 0 4px">'+norm.map(rowHtml).join('')+
         '<div class="vfx-w-note">Established cryptocurrencies in your wallet. A coin shows 0 here until you move funds into it from your trading account.</div></div>'

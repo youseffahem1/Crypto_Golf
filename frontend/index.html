@@ -3048,9 +3048,10 @@ html[data-theme="light"] #vxLanding .vx-msg{color:#1e40af}
                         <input
                             id="amountInput"
                             type="number"
+                            inputmode="decimal"
                             value="100"
                             min="1"
-                            step="10"
+                            step="1"
                             style="
                                 width:100%;
                                 background:transparent;
@@ -3178,12 +3179,32 @@ html[data-theme="light"] #vxLanding .vx-msg{color:#1e40af}
 
                     </div>
 
-                    <!-- PROFIT -->
-                    <div class="setting-box">
+                    <!-- PROFIT / LIVE VALUE -->
+                    <div class="setting-box" id="liveValueBox" title="Tap to edit amount" style="cursor:text">
 
                         <div class="setting-content">
                             <div class="setting-label">Live Value</div>
                             <div class="setting-value" id="potentialReturn">$100</div>
+                            <input
+                                id="liveValueInput"
+                                type="number"
+                                inputmode="decimal"
+                                value="100"
+                                min="1"
+                                step="1"
+                                aria-label="Live Value amount"
+                                style="
+                                    display:none;
+                                    width:100%;
+                                    background:transparent;
+                                    border:0;
+                                    outline:0;
+                                    color:var(--text);
+                                    text-align:center;
+                                    font-size:15px;
+                                    font-weight:800;
+                                "
+                            >
                         </div>
 
                     </div>
@@ -4157,6 +4178,73 @@ function updateProfit() {
 
 
 amountInput.addEventListener("input", updateProfit);
+
+/* Let the user tap/click the Live Value box directly to type any amount
+   (e.g. 100 -> 50) when no trade is open on the active coin. Stays 2-way
+   synced with #amountInput and automatically returns to read-only live
+   display as soon as a position is open. */
+const liveValueBox = document.getElementById("liveValueBox");
+const liveValueInput = document.getElementById("liveValueInput");
+
+function vantaHasActiveCoinTrade() {
+    const lvSym = window.vantaActiveCoin || "GOLF";
+    return trades.some(t => (t.symbol || "GOLF") === lvSym);
+}
+
+function vantaCloseLiveValueEditor(commit) {
+    if (!liveValueInput || !potentialReturn) return;
+    if (liveValueInput.style.display === "none") return;
+    if (commit) {
+        const raw = Number(liveValueInput.value);
+        const val = Number.isFinite(raw) && raw >= 1 ? Math.round(raw) : getAmount();
+        amountInput.value = val;
+        liveValueInput.value = val;
+    }
+    liveValueInput.style.display = "none";
+    potentialReturn.style.display = "";
+    updateProfit();
+}
+
+if (liveValueBox && liveValueInput) {
+    liveValueBox.addEventListener("click", () => {
+        if (vantaHasActiveCoinTrade()) {
+            /* A live trade is running: Live Value shows the market value,
+               so jump focus to Trade Amount if the user wants to set the
+               next stake. */
+            if (amountInput) { amountInput.focus(); amountInput.select(); }
+            return;
+        }
+        if (liveValueInput.style.display !== "none") return;
+        liveValueInput.value = String(getAmount());
+        potentialReturn.style.display = "none";
+        liveValueInput.style.display = "block";
+        liveValueInput.focus();
+        liveValueInput.select();
+    });
+
+    liveValueInput.addEventListener("input", () => {
+        const raw = Number(liveValueInput.value);
+        if (Number.isFinite(raw) && raw >= 1) {
+            amountInput.value = Math.round(raw);
+            if (profitAmount) profitAmount.textContent = money(getAmount());
+            potentialReturn.textContent = money(getAmount());
+        }
+    });
+
+    liveValueInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            vantaCloseLiveValueEditor(true);
+        } else if (e.key === "Escape") {
+            e.preventDefault();
+            vantaCloseLiveValueEditor(false);
+        }
+    });
+
+    liveValueInput.addEventListener("blur", () => {
+        vantaCloseLiveValueEditor(true);
+    });
+}
 
 
 document.getElementById("amountMinus")
@@ -6410,6 +6498,12 @@ function updateTrades() {
         const lvTotal = lv.length
             ? lv.reduce((s, t) => s + closeValueFor(t), 0)
             : getAmount();
+        if (lv.length && typeof vantaCloseLiveValueEditor === "function") {
+            vantaCloseLiveValueEditor(false);
+        }
+        if (liveValueBox) {
+            liveValueBox.style.cursor = lv.length ? "default" : "text";
+        }
         liveValEl.textContent = money(lvTotal);
         /* Green above the stake paid, red below it, so the direction of the
            move is readable without doing the subtraction. Cleared when there is

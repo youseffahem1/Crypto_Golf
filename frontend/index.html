@@ -17885,14 +17885,12 @@ function vtNoteRealized(row){
 
   /* ---------- Wiring hooks & poll ---------- */
   function vantaUxLoop(){
+    if(document.hidden || !mainEl || mainEl.style.display==='none') return;
     ensureLiveChip();
     ensurePosCard();
     updatePosCard();
-    if(mainEl && mainEl.style.display!=='none'){
-      // keep switch clearing stale rows
-    }
   }
-  setInterval(vantaUxLoop, 2000);
+  setInterval(vantaUxLoop, 2500);
 
   /* The dashboard's "Move to Wallet" button (.ic-btn) runs in a different
      closure and has to redraw the position card after it credits a balance. */
@@ -21358,7 +21356,13 @@ html[data-theme="light"] .vst-warn-banner{background:rgba(245,158,11,.12);color:
 body.vanta-hide-balance #balance,
 body.vanta-hide-balance #stripBalance,
 body.vanta-hide-balance #vdBalance,
+body.vanta-hide-balance #vdUsdtBalance,
 body.vanta-hide-balance #vwTotal,
+body.vanta-hide-balance #vwhBalance,
+body.vanta-hide-balance #vwhAbc,
+body.vanta-hide-balance #vwhGolf,
+body.vanta-hide-balance #vwhNova,
+body.vanta-hide-balance #vtpUsdt,
 body.vanta-hide-balance #icProfit,
 body.vanta-hide-balance #icLoss,
 body.vanta-hide-balance #icInvested,
@@ -21372,6 +21376,7 @@ body.vanta-hide-balance #vtaPVal,
 body.vanta-hide-balance #vtaPPnl,
 body.vanta-hide-balance #potentialReturn,
 body.vanta-hide-balance .vw-hero-val,
+body.vanta-hide-balance .vwh-total,
 body.vanta-hide-balance .vd-balance-value,
 body.vanta-hide-balance .balance-amount,
 body.vanta-hide-balance .ts-value,
@@ -21382,13 +21387,20 @@ body.vanta-hide-balance .vwh-val{
   filter:none !important;
 }
 body.vanta-hide-balance .vd-balance-value *,
-body.vanta-hide-balance .vw-hero-val *{
+body.vanta-hide-balance .vw-hero-val *,
+body.vanta-hide-balance .vwh-total *{
   display:none !important;
 }
 body.vanta-hide-balance #balance::before,
 body.vanta-hide-balance #stripBalance::before,
 body.vanta-hide-balance #vdBalance::before,
+body.vanta-hide-balance #vdUsdtBalance::before,
 body.vanta-hide-balance #vwTotal::before,
+body.vanta-hide-balance #vwhBalance::before,
+body.vanta-hide-balance #vwhAbc::before,
+body.vanta-hide-balance #vwhGolf::before,
+body.vanta-hide-balance #vwhNova::before,
+body.vanta-hide-balance #vtpUsdt::before,
 body.vanta-hide-balance #icProfit::before,
 body.vanta-hide-balance #icLoss::before,
 body.vanta-hide-balance #icInvested::before,
@@ -21402,6 +21414,7 @@ body.vanta-hide-balance #vtaPVal::before,
 body.vanta-hide-balance #vtaPPnl::before,
 body.vanta-hide-balance #potentialReturn::before,
 body.vanta-hide-balance .vw-hero-val::before,
+body.vanta-hide-balance .vwh-total::before,
 body.vanta-hide-balance .vd-balance-value::before,
 body.vanta-hide-balance .balance-amount::before,
 body.vanta-hide-balance .ts-value::before,
@@ -21414,7 +21427,8 @@ body.vanta-hide-balance .vwh-val::before{
   line-height:1.2;
 }
 body.vanta-hide-balance .vd-balance-value::before,
-body.vanta-hide-balance .vw-hero-val::before{
+body.vanta-hide-balance .vw-hero-val::before,
+body.vanta-hide-balance .vwh-total::before{
   font-size:30px !important;
 }
 body.vanta-hide-balance #vtpProfit::before,
@@ -21961,6 +21975,317 @@ html[data-theme="light"] .main .chart-top{
   .main .chart-card{border-radius:16px !important}
   .main .controls{border-radius:16px !important}
   .main .trade-btn{border-radius:13px !important}
+}
+</style>
+<style id="vanta-master-design-system">
+/* =========================================================
+   VANTA MASTER DESIGN SYSTEM — Cohesive Luxury Fintech UI
+   Applies unified Midnight-Navy & Gold craft, fluid 60fps
+   scrolling, and responsive precision across ALL views.
+========================================================= */
+
+/* --- 1. Unified Tokens (Midnight Dark default; honors Light/Obsidian/Royal) --- */
+html:not([data-vtheme="light"]):not([data-vtheme="obsidian"]):not([data-vtheme="royal"]){
+  --bg:#060a14 !important;
+  --panel:#0d1426 !important;
+  --panel-2:#121b33 !important;
+  --panel-3:#192442 !important;
+  --text:#eef2ff !important;
+  --muted:#8f9bb8 !important;
+  --muted2:#5c6885 !important;
+  --line:rgba(255,255,255,.075) !important;
+  --border:rgba(255,255,255,.09) !important;
+  --up:#10b981 !important;
+  --down:#f43f5e !important;
+  --gold:#f5c542 !important;
+  --nav-bg:rgba(9,14,27,.94) !important;
+  --shadow:rgba(0,0,0,.46) !important;
+}
+
+/* --- 2. Global Speed, Smoothness & Tactile Touch --- */
+html,body{
+  background:var(--bg) !important;
+  color:var(--text) !important;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility;
+}
+button,a,input,select,textarea{
+  touch-action:manipulation;
+}
+.vanta-dash-page,.vanta-wallet-page,.vanta-trading-page,.vanta-history-page,
+.vanta-msg-page,.vanta-settings-page,.vanta-admin-page{
+  background:radial-gradient(ellipse 80% 45% at 50% -10%,rgba(99,102,241,.11),transparent 65%),var(--bg) !important;
+  -webkit-overflow-scrolling:touch;
+  contain:layout style;
+}
+html[data-vtheme="light"] .vanta-dash-page,
+html[data-vtheme="light"] .vanta-wallet-page,
+html[data-vtheme="light"] .vanta-trading-page,
+html[data-vtheme="light"] .vanta-history-page,
+html[data-vtheme="light"] .vanta-msg-page,
+html[data-vtheme="light"] .vanta-settings-page,
+html[data-vtheme="light"] .vanta-admin-page{
+  background:var(--bg) !important;
+}
+
+/* Thin sleek scrollbars */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(148,163,184,.22);border-radius:999px}
+::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.38)}
+
+/* --- 3. Header, Desktop Sidebar & Mobile Bottom Nav --- */
+.header{
+  background:rgba(9,14,27,.92) !important;
+  border-bottom:1px solid var(--line) !important;
+  box-shadow:0 8px 28px rgba(0,0,0,.28) !important;
+}
+html[data-vtheme="light"] .header{
+  background:rgba(255,255,255,.94) !important;
+  box-shadow:0 4px 18px rgba(15,23,42,.06) !important;
+}
+.desktop-sidebar{
+  background:linear-gradient(180deg,#0b1121,#070b16) !important;
+  border-right:1px solid var(--line) !important;
+}
+html[data-vtheme="light"] .desktop-sidebar{
+  background:#ffffff !important;
+}
+.desktop-sidebar .brand span{color:#f5c542 !important}
+.desktop-sidebar .balance-card{
+  background:linear-gradient(155deg,#131d38,#0d1528) !important;
+  border:1px solid rgba(245,197,66,.2) !important;
+  border-radius:16px !important;
+  box-shadow:0 12px 28px rgba(0,0,0,.3) !important;
+}
+html[data-vtheme="light"] .desktop-sidebar .balance-card{
+  background:#f8fafc !important;border-color:#e2e8f0 !important;box-shadow:none !important;
+}
+.desktop-sidebar .side-item{
+  border-radius:13px !important;
+  transition:background .14s ease,color .14s ease,transform .12s ease !important;
+}
+.desktop-sidebar .side-item:hover{
+  background:rgba(255,255,255,.05) !important;
+}
+.desktop-sidebar .side-item.active{
+  background:linear-gradient(135deg,rgba(99,102,241,.22),rgba(245,197,66,.12)) !important;
+  border:1px solid rgba(245,197,66,.28) !important;
+  color:#ffffff !important;
+}
+html[data-vtheme="light"] .desktop-sidebar .side-item.active{
+  background:rgba(99,102,241,.1) !important;
+  border-color:rgba(99,102,241,.3) !important;
+  color:#1e293b !important;
+}
+.desktop-sidebar .side-item.active .side-item-icon{color:#f5c542 !important}
+
+.bottom-nav{
+  background:rgba(9,14,27,.96) !important;
+  border-top:1px solid var(--line) !important;
+  box-shadow:0 -10px 30px rgba(0,0,0,.36) !important;
+}
+html[data-vtheme="light"] .bottom-nav{
+  background:rgba(255,255,255,.96) !important;
+  box-shadow:0 -6px 22px rgba(15,23,42,.08) !important;
+}
+.bottom-nav .nav-item{
+  transition:color .14s ease,transform .12s ease !important;
+}
+.bottom-nav .nav-item:active{transform:scale(.94)}
+.bottom-nav .nav-item.active{color:#f5c542 !important}
+.bottom-nav .nav-item.active .nav-icon{
+  background:rgba(245,197,66,.16) !important;
+  color:#f5c542 !important;
+}
+
+/* --- 4. Dashboard (#vantaDashPage) --- */
+.vd-wrap{width:min(820px,100%) !important;gap:16px !important}
+.vd-title,.vw-page-title{
+  font-size:24px !important;font-weight:900 !important;letter-spacing:-.025em !important;
+}
+.vd-live,.vw-market-status{
+  background:rgba(16,185,129,.1) !important;
+  border:1px solid rgba(16,185,129,.28) !important;
+  color:#34d399 !important;
+}
+.vd-balance{
+  background:linear-gradient(145deg,#131e3a 0%,#0c1326 60%,#111930 100%) !important;
+  border:1px solid rgba(245,197,66,.22) !important;
+  border-radius:24px !important;
+  box-shadow:0 24px 60px rgba(0,0,0,.44),inset 0 1px 0 rgba(255,255,255,.08) !important;
+}
+html[data-vtheme="light"] .vd-balance{
+  background:linear-gradient(145deg,#ffffff,#f1f5f9) !important;
+  border-color:#e2e8f0 !important;
+  box-shadow:0 16px 36px rgba(15,23,42,.07) !important;
+}
+.vd-balance-value{
+  font-variant-numeric:tabular-nums !important;
+  font-size:clamp(30px,6vw,44px) !important;
+}
+.vd-cap,.vwh-cap{
+  background:rgba(245,197,66,.12) !important;
+  border:1px solid rgba(245,197,66,.32) !important;
+  color:#f5c542 !important;
+}
+.vd-btn-swap{
+  background:linear-gradient(135deg,#6366f1,#4f46e5) !important;
+  box-shadow:0 12px 26px rgba(79,70,229,.32) !important;
+}
+.vd-btn-trade{
+  background:linear-gradient(135deg,#10b981,#059669) !important;
+  box-shadow:0 12px 26px rgba(16,185,129,.28) !important;
+}
+.vd-option{
+  background:linear-gradient(160deg,#121c35,#0c1325) !important;
+  border:1px solid var(--line) !important;
+  border-radius:18px !important;
+}
+.vd-option:hover{
+  border-color:rgba(245,197,66,.42) !important;
+  transform:translateY(-2px) !important;
+}
+.vd-card{
+  background:linear-gradient(160deg,#111a31,#0b1121) !important;
+  border:1px solid var(--line) !important;
+  border-radius:20px !important;
+  box-shadow:0 14px 34px rgba(0,0,0,.3) !important;
+}
+html[data-vtheme="light"] .vd-option,
+html[data-vtheme="light"] .vd-card{
+  background:#ffffff !important;border-color:#e2e8f0 !important;
+  box-shadow:0 8px 22px rgba(15,23,42,.05) !important;
+}
+
+/* --- 5. Wallet (#vantaWalletPage) --- */
+.vwh-balance{
+  background:linear-gradient(145deg,#131e3a 0%,#0c1326 65%,#111930 100%) !important;
+  border:1px solid rgba(245,197,66,.22) !important;
+  border-radius:24px !important;
+  box-shadow:0 22px 54px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.07) !important;
+}
+.vwh-total{font-variant-numeric:tabular-nums !important}
+.vwd-ops-card,.vw-card,.vw-coin,.vfx-card{
+  background:linear-gradient(160deg,#111a31,#0c1325) !important;
+  border:1px solid var(--line) !important;
+  border-radius:18px !important;
+}
+.vw-coin:hover{
+  border-color:rgba(245,197,66,.35) !important;
+}
+html[data-vtheme="light"] .vwh-balance,
+html[data-vtheme="light"] .vwd-ops-card,
+html[data-vtheme="light"] .vw-card,
+html[data-vtheme="light"] .vw-coin,
+html[data-vtheme="light"] .vfx-card{
+  background:#ffffff !important;border-color:#e2e8f0 !important;
+  box-shadow:0 10px 24px rgba(15,23,42,.05) !important;
+}
+
+/* --- 6. History (#vantaHistoryPage) --- */
+.vhp-inner{width:min(820px,100%) !important;margin:0 auto !important}
+.vhp-tabs{
+  background:var(--panel) !important;
+  border:1px solid var(--line) !important;
+  border-radius:15px !important;
+  padding:4px !important;
+  gap:4px !important;
+}
+.vhp-tab{
+  border-radius:11px !important;
+  font-weight:800 !important;
+  transition:background .15s,color .15s !important;
+}
+.vhp-tab.active{
+  background:linear-gradient(135deg,#6366f1,#4f46e5) !important;
+  color:#fff !important;
+  box-shadow:0 6px 16px rgba(79,70,229,.28) !important;
+}
+.vhp-panel{
+  background:linear-gradient(160deg,#111a31,#0b1121) !important;
+  border:1px solid var(--line) !important;
+  border-radius:20px !important;
+  padding:14px !important;
+}
+.vh-item{
+  border-radius:14px !important;
+  border:1px solid rgba(255,255,255,.05) !important;
+  background:rgba(255,255,255,.025) !important;
+  padding:12px 14px !important;
+  margin-bottom:8px !important;
+}
+html[data-vtheme="light"] .vhp-panel,
+html[data-vtheme="light"] .vh-item{
+  background:#ffffff !important;border-color:#e2e8f0 !important;
+}
+
+/* --- 7. Admin Panel (#vantaAdminPage) --- */
+.vadm-stat,.vadm-card{
+  background:linear-gradient(160deg,#111a31,#0c1325) !important;
+  border:1px solid var(--line) !important;
+  border-radius:18px !important;
+  box-shadow:0 14px 34px rgba(0,0,0,.3) !important;
+}
+.vadm-stat b{font-variant-numeric:tabular-nums !important}
+.vadm-tab.active{
+  background:linear-gradient(135deg,#f5c542,#e5a524) !important;
+  color:#0b1020 !important;
+  border-color:transparent !important;
+  font-weight:900 !important;
+}
+.vadm-user{
+  border-radius:15px !important;
+  border:1px solid rgba(255,255,255,.06) !important;
+  background:rgba(255,255,255,.025) !important;
+  transition:border-color .14s,background .14s !important;
+}
+.vadm-user:hover{
+  border-color:rgba(245,197,66,.35) !important;
+  background:rgba(255,255,255,.045) !important;
+}
+html[data-vtheme="light"] .vadm-stat,
+html[data-vtheme="light"] .vadm-card,
+html[data-vtheme="light"] .vadm-user{
+  background:#ffffff !important;border-color:#e2e8f0 !important;
+}
+
+/* --- 8. Modals, Sheets & Toasts --- */
+.vfx-sheet,.vadm-modal-box{
+  background:linear-gradient(165deg,#121b33,#0b1121) !important;
+  border:1px solid rgba(255,255,255,.1) !important;
+  border-radius:24px !important;
+  box-shadow:0 28px 70px rgba(0,0,0,.6) !important;
+}
+html[data-vtheme="light"] .vfx-sheet,
+html[data-vtheme="light"] .vadm-modal-box{
+  background:#ffffff !important;border-color:#e2e8f0 !important;
+}
+.toast{
+  border-radius:14px !important;
+  border:1px solid rgba(245,197,66,.28) !important;
+  background:rgba(13,20,38,.96) !important;
+  color:#eef2ff !important;
+  box-shadow:0 16px 40px rgba(0,0,0,.48) !important;
+  font-weight:750 !important;
+}
+
+/* --- 9. Mobile 60fps Boost (remove expensive blur overhead on phones) --- */
+@media (max-width:899px){
+  .header,.bottom-nav,.vfx-modal,.vadm-modal,#vantaPinModal{
+    backdrop-filter:none !important;
+    -webkit-backdrop-filter:none !important;
+  }
+  .vd-balance{padding:20px 18px !important;border-radius:20px !important}
+  .vd-actions{gap:10px !important}
+  .vd-btn{height:48px !important;font-size:13.5px !important;border-radius:14px !important}
+  .vwh-balance{padding:20px 16px !important;border-radius:20px !important}
+}
+@media (max-width:430px){
+  .vd-title,.vw-page-title{font-size:21px !important}
+  .vd-balance-value,.vwh-total{font-size:28px !important}
+  .vfx-sheet,.vadm-modal-box{border-radius:20px !important}
 }
 </style>
 </body>

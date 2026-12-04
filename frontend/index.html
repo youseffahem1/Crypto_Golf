@@ -4384,13 +4384,13 @@ async function vantaPollPrice() {
             if (dm.regimeLeft <= 0) {
                 const r = random(0, 100);
                 dm.dir = r < 46 ? 1 : (r < 92 ? -1 : 0);
-                dm.impulse = random(0.8, 2.0);
-                dm.regimeLeft = 10000 + random(0, 20000);
+                dm.impulse = random(0.7, 1.6);
+                dm.regimeLeft = 12000 + random(0, 22000);
             }
             /* Natural per-tick moves so each 1-minute candle forms smoothly
                at a realistic pace — neither racing wildly nor frozen. */
-            const drift = dm.dir * currentPrice * (0.0010 * dm.impulse) * (dt / 1000);
-            const shake = (Math.random() - 0.5) * currentPrice * 0.004 * (dt / 1000);
+            const drift = dm.dir * currentPrice * (0.0007 * dm.impulse) * (dt / 1000);
+            const shake = (Math.random() - 0.5) * currentPrice * 0.0025 * (dt / 1000);
             const pull = (VANTA_GOLF_WALK_ANCHOR - currentPrice) * 0.0012;
             next = clamp(currentPrice + drift + shake + pull, 0.08, VANTA_GOLF_OSC_HIGH - 0.02);
         } else {
@@ -5576,7 +5576,7 @@ function vantaPeakBest(trade) {
    has always done; anything higher makes a given price swing worth proportionally
    more. It multiplies the MOVE, never the stake, so it scales wins and losses
    together and a position can never be closed for less than it is worth. */
-let VANTA_PAYOUT_MULTIPLIER = 10;
+let VANTA_PAYOUT_MULTIPLIER = 3;
 
 /* What a stake is worth at a given price, in the same currency as the stake.
    `sell` positions move against the market, so a falling price is their gain.
@@ -6380,7 +6380,7 @@ function renderOpenTrades() {
 let __vantaAcctTick = 0;
 function vantaTickAcct() {
     const now = Date.now();
-    if (now - __vantaAcctTick < 400) return;
+    if (now - __vantaAcctTick < 850) return;
     __vantaAcctTick = now;
     if (typeof window.vantaSyncPosCard === "function") {
         try { window.vantaSyncPosCard(); } catch (e) { /* the 2s loop will get it */ }
@@ -7574,6 +7574,7 @@ document.querySelectorAll('.wallet, .icon-btn').forEach((button, index) => {
    MAIN ANIMATION LOOP
 ========================================================= */
 
+let __vantaLastTradePaint = 0;
 function animationLoop(now) {
 
     /*
@@ -7605,10 +7606,13 @@ function animationLoop(now) {
 
 
     /*
-       4. Update countdowns
+       4. Update countdowns & Live Value calmly (~1/sec instead of 60fps)
     */
 
-    updateTrades();
+    if (now - __vantaLastTradePaint >= 900) {
+        __vantaLastTradePaint = now;
+        updateTrades();
+    }
 
 
     /*

@@ -45,7 +45,7 @@ TRADE_PAYOUT_RATE = float(os.environ.get("TRADE_PAYOUT_RATE", "0.93"))  # matche
 # original behaviour). It multiplies the MOVE, not the stake, so the P/L on any
 # stake is the same percentage of that stake and grows with it. The frontend
 # reads this back so the row can never show a number the wallet will not pay.
-TRADE_PAYOUT_MULTIPLIER = float(os.environ.get("TRADE_PAYOUT_MULTIPLIER", "10"))
+TRADE_PAYOUT_MULTIPLIER = float(os.environ.get("TRADE_PAYOUT_MULTIPLIER", "3"))
 MIN_TRADE_AMOUNT = float(os.environ.get("MIN_TRADE_AMOUNT", "1"))
 MAX_TRADE_AMOUNT = float(os.environ.get("MAX_TRADE_AMOUNT", "100000"))
 
@@ -158,14 +158,14 @@ WITHDRAW_ADDRESSES = _addr_map(os.environ.get("WITHDRAW_ADDRESSES", ""))
 # GOLF_RAMP_DAYS. Prices never exceed GOLF_TARGET_PRICE.
 #   GOLF_OSC_HIGH     band ceiling today (default 0.6)
 #   GOLF_RAMP_DAYS    days until the ceiling reaches GOLF_TARGET_PRICE (30)
-#   GOLF_VOLATILITY   per-tick relative noise (0.0022)
+#   GOLF_VOLATILITY   per-tick relative noise (0.0014)
 #   GOLF_REVERT       pull-back strength toward the band anchor (0.0006)
 MARKET_TICK_INTERVAL_SECONDS = float(os.environ.get("MARKET_TICK_INTERVAL_SECONDS", "1"))
 GOLF_START_PRICE = float(os.environ.get("GOLF_START_PRICE", "0.1"))
 GOLF_TARGET_PRICE = float(os.environ.get("GOLF_TARGET_PRICE", "3.0"))
 GOLF_RAMP_DAYS = float(os.environ.get("GOLF_RAMP_DAYS", "30"))
 GOLF_OSC_HIGH = float(os.environ.get("GOLF_OSC_HIGH", "0.6"))
-GOLF_VOLATILITY = float(os.environ.get("GOLF_VOLATILITY", "0.0022"))
+GOLF_VOLATILITY = float(os.environ.get("GOLF_VOLATILITY", "0.0014"))
 GOLF_REVERT = float(os.environ.get("GOLF_REVERT", "0.0006"))
 MARKET_STARTING_PRICE = float(os.environ.get("MARKET_STARTING_PRICE", str(GOLF_START_PRICE)))
 

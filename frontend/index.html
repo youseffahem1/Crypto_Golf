@@ -7962,10 +7962,11 @@ async function vantaHandleEntry() {
     const signupBtn = document.getElementById("vantaSignupBtn");
     if (loginBtn) loginBtn.addEventListener("click", () => vantaShowAuth("", "login"));
     if (signupBtn) signupBtn.addEventListener("click", () => vantaShowAuth("", "signup"));
-    // Returning user with a saved session: make the main button say so.
-    if (vantaToken() && vantaEnterBtn) {
-        const label = vantaEnterBtn.querySelector("span");
-        if (label) label.textContent = "Open Dashboard";
+    // Resume a returning user's persistent localStorage session on page load.
+    if (vantaToken()) {
+        const label = vantaEnterBtn && vantaEnterBtn.querySelector("span");
+        if (label) label.textContent = "Connecting…";
+        vantaHandleEntry();
     }
 })();
 

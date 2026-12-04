@@ -177,5 +177,15 @@ ENVIRONMENT = os.environ.get("ENVIRONMENT", "test")
 # nothing is hardcoded in code. Add these on Render as:
 #   email_admin   e.g. you@gmail.com
 #   password_admin   e.g. 123123aa
-ADMIN_BOOTSTRAP_EMAIL = os.environ.get("email_admin", "")
-ADMIN_BOOTSTRAP_PASSWORD = os.environ.get("password_admin", "")
+ADMIN_BOOTSTRAP_EMAIL = (
+    os.environ.get("email_admin")
+    or os.environ.get("ADMIN_EMAIL")
+    or os.environ.get("ADMIN_BOOTSTRAP_EMAIL")
+    or ""
+).strip()
+ADMIN_BOOTSTRAP_PASSWORD = (
+    os.environ.get("password_admin")
+    or os.environ.get("ADMIN_PASSWORD")
+    or os.environ.get("ADMIN_BOOTSTRAP_PASSWORD")
+    or ""
+)

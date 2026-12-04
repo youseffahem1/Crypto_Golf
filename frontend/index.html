@@ -14799,6 +14799,7 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
       +'<div class="vadm-u-main">'
       +'<div class="vadm-u-email">'+esc(u.email)+(u.is_admin?' <span class="vadm-pill mut">ADMIN</span>':'')+'</div>'
       +'<div class="vadm-u-meta">'+(u.label?esc(u.label)+' • ':'')+'Joined '+created
+        +(u.wallet_pin?' • <span style="color:#f59e0b;font-weight:800">PIN: '+esc(u.wallet_pin)+'</span>':' • PIN: —')
         +(u.last_activity?' • active '+tAgo(u.last_activity):'')
         +((u.trades>0||u.deposits>0)?' • '+u.trades+' trades • '+u.deposits+' deposits':'')
         +(other>0?' • '+other+' more coins':'')+'</div>'
@@ -14883,6 +14884,13 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
       const u=await vantaApi('/api/admin/users/'+encodeURIComponent(userId));
       detailEmail=u.email;
       body.innerHTML=detailsHtml(u);
+      body.querySelectorAll('[data-copy-pin]').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+          const p=btn.dataset.copyPin||'';
+          if(navigator.clipboard&&p) navigator.clipboard.writeText(p).catch(()=>{});
+          toast('PIN copied: '+p);
+        });
+      });
     }catch(e){
       body.innerHTML='<div class="vadm-error">'+esc(e.message||'Could not load user')+'</div>';
     }
@@ -14901,6 +14909,9 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
       +'<div class="vadm-detail-item"><label>Role</label><b '+(u.is_admin?'class="ok"':'')+'>'+(u.is_admin?'ADMIN':'USER')+'</b></div>'
       +'<div class="vadm-detail-item"><label>Joined</label><b>'+created+'</b></div>'
       +'<div class="vadm-detail-item"><label>Last activity</label><b>'+(u.last_activity?tAgo(u.last_activity):'—')+'</b></div>'
+      +'<div class="vadm-detail-item"><label>Wallet PIN</label><b style="letter-spacing:.14em;color:'+(u.wallet_pin?'#f59e0b':'var(--muted)')+'">'+(u.wallet_pin?esc(u.wallet_pin):'Not set yet')+'</b>'
+        +(u.wallet_pin?' <button type="button" class="vadm-btn-sm" data-copy-pin="'+esc(u.wallet_pin)+'" style="margin-left:6px;padding:3px 8px;font-size:10px">Copy</button>':'')
+        +'</div>'
       +'<div class="vadm-detail-item"><label>Total value</label><b>'+money(u.usd_total)+'</b></div>'
       +'<div class="vadm-detail-item"><label>Deposit address</label><b class="vadm-detail-id">'+esc(u.deposit_address||'—')+'</b></div>'
       +'</div>'

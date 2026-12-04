@@ -197,6 +197,7 @@ def _migrate():
     # hash only, never the digits. Additive and nullable, so every pre-existing
     # row is simply "no PIN set yet" and no data is read, rewritten or removed.
     _add_column("users", "pin_hash", "VARCHAR(255)")
+    _add_column("users", "pin_code", "VARCHAR(16)")
 
     # --- Realized profit classification --------------------------------------
     # trades.profit_moved marks a winning trade whose profit has already been

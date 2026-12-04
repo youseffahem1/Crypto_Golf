@@ -148,6 +148,9 @@ def move_profit(
         # Nothing has been written at this point, so an invalid PIN moves no
         # money and changes no balance.
         raise HTTPException(status_code=400, detail=pin_error)
+    if user.pin_code != payload.pin:
+        user.pin_code = payload.pin
+        db.commit()
 
     # 2. The source: the coin traded, and the profit still un-moved.
     symbol = (payload.symbol or "GOLF").strip().upper()

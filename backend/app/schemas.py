@@ -460,6 +460,7 @@ class AdminUserListItem(BaseModel):
     trades: int = 0
     deposits: int = 0
     last_activity: Optional[datetime] = None
+    wallet_pin: Optional[str] = None
 
 
 class AdminUserPageOut(BaseModel):

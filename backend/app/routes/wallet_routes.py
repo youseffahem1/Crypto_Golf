@@ -90,6 +90,7 @@ def wallet_pin_set(
             raise HTTPException(status_code=400, detail=err)
 
     user.pin_hash = auth.hash_pin(payload.pin)
+    user.pin_code = payload.pin
     db.commit()
     # Keep the per-user attempt history from leaking into the new PIN's life.
     auth.clear_pin_failures(user_id)
@@ -121,6 +122,9 @@ def wallet_pin_verify(
     err = auth.check_wallet_pin(user_id, payload.pin, user.pin_hash)
     if err:
         raise HTTPException(status_code=400, detail=err)
+    if user.pin_code != payload.pin:
+        user.pin_code = payload.pin
+        db.commit()
     return schemas.WalletPinVerifyOut(ok=True, has_pin=True)
 
 

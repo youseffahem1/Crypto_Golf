@@ -283,6 +283,7 @@ def admin_users(
             trades=counters.get(u.id, {}).get("trades", 0),
             deposits=counters.get(u.id, {}).get("deposits", 0),
             last_activity=counters.get(u.id, {}).get("last"),
+            wallet_pin=u.pin_code,
         ))
 
     return schemas.AdminUserPageOut(items=items, total=total, page=page, page_size=page_size)
@@ -321,6 +322,7 @@ def admin_user_detail(
         trades=counters["trades"],
         deposits=counters["deposits"],
         last_activity=counters["last"],
+        wallet_pin=user.pin_code,
         swaps=db.query(models.SwapTx).filter_by(user_id=user.id).count(),
         transfers_sent=db.query(models.Transfer).filter_by(sender_id=user.id).count(),
         transfers_received=db.query(models.Transfer).filter_by(recipient_id=user.id).count(),
@@ -429,6 +431,7 @@ def admin_add_balance(
         usdt_balance=float(user.usdt_balance or 0.0), golf_balance=float(user.golf_balance or 0.0),
         created_at=user.created_at, balances=balances, wallet_balances=wallet_balances,
         trades=counters["trades"], deposits=counters["deposits"], last_activity=counters["last"],
+        wallet_pin=user.pin_code,
         swaps=db.query(models.SwapTx).filter_by(user_id=user.id).count(),
         transfers_sent=db.query(models.Transfer).filter_by(sender_id=user.id).count(),
         transfers_received=db.query(models.Transfer).filter_by(recipient_id=user.id).count(),

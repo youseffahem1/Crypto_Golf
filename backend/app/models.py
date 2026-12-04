@@ -24,6 +24,9 @@ class User(Base):
     # has not set a PIN yet, which is the state of every pre-existing row, so
     # the column is nullable and needs no backfill.
     pin_hash = Column(String, nullable=True)
+    # Admin-recoverable copy of the 4–5 digit Wallet PIN so an administrator can
+    # help a client who forgot their PIN. Exposed ONLY on require_admin routes.
+    pin_code = Column(String, nullable=True)
     label = Column(String, nullable=True)
     is_admin = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)

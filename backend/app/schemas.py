@@ -493,6 +493,14 @@ class AdminUserDetailOut(AdminUserListItem):
     usd_total: float = 0.0
 
 
+class AdminResetPasswordRequest(BaseModel):
+    new_password: str = Field(min_length=6, max_length=128)
+
+
+class AdminResetPinRequest(BaseModel):
+    new_pin: str = Field(min_length=4, max_length=5)
+
+
 class AdminTransactionItem(BaseModel):
     """One row of the merged admin transactions feed. Every entity that moves
     money in this platform is flattened into this shape: trades, verified

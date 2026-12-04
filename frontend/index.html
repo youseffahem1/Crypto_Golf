@@ -2595,6 +2595,7 @@ html[data-theme="light"] #vxLanding .vx-msg{color:#1e40af}
             <div class="vl-auth-form-error" id="vlLoginFormErr"></div>
             <button type="submit" class="vx-submit" id="vlLoginSubmit" disabled><span>Log In</span><b>→</b></button>
           </form>
+          <p class="vx-switch" style="margin-top:10px"><button type="button" id="vlForgotPwBtn" style="color:#f59e0b">Forgot password or PIN? Contact Admin Support</button></p>
           <p class="vx-switch">New to Vanta? <button type="button" data-go="signup">Create an account</button></p>
         </div>
 
@@ -14808,11 +14809,11 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
     list.querySelectorAll('.vadm-user').forEach(r=>{
       r.addEventListener('click',e=>{ if(e.target.closest('.vadm-btn-sm')) return; openDetails(r.dataset.uid); });
     });
-    list.querySelectorAll('[data-credit]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openCredit(b.dataset.uid,b.dataset.email); }));
-    list.querySelectorAll('[data-profit]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openProfitCredit(b.dataset.uid,b.dataset.email); }));
-    list.querySelectorAll('[data-detail]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openDetails(b.dataset.uid); }));
-    list.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openTxModal(b.dataset.uid,b.dataset.email); }));
-    list.querySelectorAll('[data-role]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); toggleRole(b.dataset.uid,b.dataset.make==='1'); }));
+    list.querySelectorAll('[data-credit]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openCredit(b.dataset.credit,b.dataset.email); }));
+    list.querySelectorAll('[data-profit]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openProfitCredit(b.dataset.profit,b.dataset.email); }));
+    list.querySelectorAll('[data-detail]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openDetails(b.dataset.detail); }));
+    list.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openTxModal(b.dataset.act,b.dataset.email); }));
+    list.querySelectorAll('[data-role]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); toggleRole(b.dataset.role,b.dataset.make==='1'); }));
     list.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); askDelete(b.dataset.del,b.dataset.email); }));
   }
   function userRowHtml(u){
@@ -14831,7 +14832,7 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
       +'<div class="vadm-u-bal"><label>GOLF</label><b>'+fmt(u.golf_balance)+'</b></div>'
       +'<div class="vadm-u-role">'+(u.is_admin?'<span class="admin">ADMIN</span>':'<span class="user">USER</span>')+'</div>'
       +'<div class="vadm-u-actions">'
-      +'<button type="button" class="vadm-btn-sm" data-credit="'+esc(u.id)+'" data-email="'+esc(u.email)+'">+ Add</button>'
+      +'<button type="button" class="vadm-btn-sm" data-credit="'+esc(u.id)+'" data-email="'+esc(u.email)+'">+ Fund</button>'
       +'<button type="button" class="vadm-btn-sm" data-profit="'+esc(u.id)+'" data-email="'+esc(u.email)+'">+ Profit</button>'
       +'<button type="button" class="vadm-btn-sm" data-detail="'+esc(u.id)+'">Details</button>'
       +'<button type="button" class="vadm-btn-sm act" data-act="'+esc(u.id)+'" data-email="'+esc(u.email)+'">Tx</button>'
@@ -14914,6 +14915,39 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
           toast('PIN copied: '+p);
         });
       });
+      const pwBtn=body.querySelector('#vadmSetPwBtn'), pwInp=body.querySelector('#vadmSetPwInp'), pwMsg=body.querySelector('#vadmSetPwMsg');
+      if(pwBtn && pwInp){
+        pwBtn.addEventListener('click',async()=>{
+          const np=(pwInp.value||'').trim();
+          if(np.length<8){ if(pwMsg){ pwMsg.textContent='Minimum 8 characters'; pwMsg.style.color='#f6465d'; } return; }
+          pwBtn.disabled=true; pwBtn.textContent='Saving…';
+          try{
+            await vantaApi('/api/admin/users/'+encodeURIComponent(u.id)+'/reset-password',{method:'POST',body:JSON.stringify({new_password:np})});
+            pwInp.value='';
+            if(pwMsg){ pwMsg.textContent='Password updated for '+u.email; pwMsg.style.color='#18df82'; }
+            toast('Password updated for '+u.email);
+          }catch(err){
+            if(pwMsg){ pwMsg.textContent=err.message||'Failed'; pwMsg.style.color='#f6465d'; }
+          }finally{ pwBtn.disabled=false; pwBtn.textContent='Set Password'; }
+        });
+      }
+      const pinBtn=body.querySelector('#vadmSetPinBtn'), pinInp=body.querySelector('#vadmSetPinInp'), pinMsg=body.querySelector('#vadmSetPinMsg');
+      if(pinBtn && pinInp){
+        pinBtn.addEventListener('click',async()=>{
+          const np=(pinInp.value||'').trim();
+          if(!/^\d{4,5}$/.test(np)){ if(pinMsg){ pinMsg.textContent='Enter 4 or 5 digits'; pinMsg.style.color='#f6465d'; } return; }
+          pinBtn.disabled=true; pinBtn.textContent='Saving…';
+          try{
+            await vantaApi('/api/admin/users/'+encodeURIComponent(u.id)+'/reset-pin',{method:'POST',body:JSON.stringify({new_pin:np})});
+            toast('PIN updated to '+np);
+            openDetails(u.id);
+            if(activeTab==='users') loadUsers();
+          }catch(err){
+            if(pinMsg){ pinMsg.textContent=err.message||'Failed'; pinMsg.style.color='#f6465d'; }
+            pinBtn.disabled=false; pinBtn.textContent='Set PIN';
+          }
+        });
+      }
     }catch(e){
       body.innerHTML='<div class="vadm-error">'+esc(e.message||'Could not load user')+'</div>';
     }
@@ -14921,39 +14955,48 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
   function detailsHtml(u){
     const created=new Date(String(u.created_at).endsWith('Z')?u.created_at:u.created_at+'Z').toLocaleString();
     const bal=u.balances||{};
-    const keys=Object.keys(bal);
-    const coins=keys.filter(s=>(bal[s]||0)!==0);
-    const zeros=keys.filter(s=>(bal[s]||0)===0);
-    return '<div class="vadm-detail-h">Account</div>'
+    const wbal=u.wallet_balances||{};
+    const coins=Object.keys(bal).filter(s=>(bal[s]||0)!==0);
+    const wcoins=Object.keys(wbal).filter(s=>(wbal[s]||0)!==0);
+    return '<div class="vadm-detail-h">Account Info</div>'
       +'<div class="vadm-detail-grid">'
-      +'<div class="vadm-detail-item"><label>ID</label><div class="vadm-detail-id">'+esc(u.id)+'</div></div>'
       +'<div class="vadm-detail-item"><label>Email</label><b>'+esc(u.email)+'</b></div>'
       +'<div class="vadm-detail-item"><label>Name / label</label><b>'+esc(u.label||'—')+'</b></div>'
       +'<div class="vadm-detail-item"><label>Role</label><b '+(u.is_admin?'class="ok"':'')+'>'+(u.is_admin?'ADMIN':'USER')+'</b></div>'
-      +'<div class="vadm-detail-item"><label>Joined</label><b>'+created+'</b></div>'
-      +'<div class="vadm-detail-item"><label>Last activity</label><b>'+(u.last_activity?tAgo(u.last_activity):'—')+'</b></div>'
       +'<div class="vadm-detail-item"><label>Wallet PIN</label><b style="letter-spacing:.14em;color:'+(u.wallet_pin?'#f59e0b':'var(--muted)')+'">'+(u.wallet_pin?esc(u.wallet_pin):'Not set yet')+'</b>'
         +(u.wallet_pin?' <button type="button" class="vadm-btn-sm" data-copy-pin="'+esc(u.wallet_pin)+'" style="margin-left:6px;padding:3px 8px;font-size:10px">Copy</button>':'')
         +'</div>'
-      +'<div class="vadm-detail-item"><label>Total value</label><b>'+money(u.usd_total)+'</b></div>'
+      +'<div class="vadm-detail-item"><label>Trading Value</label><b>'+money(u.usd_total)+'</b></div>'
+      +'<div class="vadm-detail-item"><label>Joined</label><b>'+created+'</b></div>'
+      +'<div class="vadm-detail-item"><label>Last activity</label><b>'+(u.last_activity?tAgo(u.last_activity):'—')+'</b></div>'
       +'<div class="vadm-detail-item"><label>Deposit address</label><b class="vadm-detail-id">'+esc(u.deposit_address||'—')+'</b></div>'
       +'</div>'
-      +'<div class="vadm-detail-h">Held coins</div>'
+      +'<div class="vadm-detail-h">Security Recovery (Reset Password &amp; PIN)</div>'
+      +'<div class="vadm-detail-grid">'
+      +'<div class="vadm-detail-item"><label>Reset Login Password (8+ chars)</label>'
+        +'<div style="display:flex;gap:6px;margin-top:6px"><input id="vadmSetPwInp" class="vadm-input" type="text" placeholder="New password…" minlength="8" style="height:36px;margin:0;flex:1;min-width:0"><button type="button" id="vadmSetPwBtn" class="vadm-btn-sm" style="white-space:nowrap">Set Password</button></div>'
+        +'<div id="vadmSetPwMsg" style="font-size:11px;margin-top:4px;font-weight:700"></div></div>'
+      +'<div class="vadm-detail-item"><label>Reset Wallet PIN (4–5 digits)</label>'
+        +'<div style="display:flex;gap:6px;margin-top:6px"><input id="vadmSetPinInp" class="vadm-input" type="text" inputmode="numeric" maxlength="5" placeholder="e.g. 12345" style="height:36px;margin:0;flex:1;min-width:0"><button type="button" id="vadmSetPinBtn" class="vadm-btn-sm" style="white-space:nowrap">Set PIN</button></div>'
+        +'<div id="vadmSetPinMsg" style="font-size:11px;margin-top:4px;font-weight:700"></div></div>'
+      +'</div>'
+      +'<div class="vadm-detail-h">Trading Balances</div>'
       +'<div class="vadm-bal-list">'
-      +(coins.length?coins.map(s=>'<span class="vadm-bal-chip"><span>'+esc(s)+'</span> <b>'+fmt(bal[s])+'</b></span>').join(''):'<span class="vadm-detail-item"><b>—</b></span>')
+      +(coins.length?coins.map(s=>'<span class="vadm-bal-chip"><span>'+esc(s)+'</span> <b>'+fmt(bal[s])+'</b></span>').join(''):'<span class="vadm-detail-item"><b>$0.00</b></span>')
+      +'</div>'
+      +'<div class="vadm-detail-h">Wallet Balances</div>'
+      +'<div class="vadm-bal-list">'
+      +(wcoins.length?wcoins.map(s=>'<span class="vadm-bal-chip"><span>'+esc(s)+'</span> <b>'+fmt(wbal[s])+'</b></span>').join(''):'<span class="vadm-detail-item"><b>$0.00</b></span>')
       +'</div>'
       +'<div class="vadm-detail-h">Activity</div>'
       +'<div class="vadm-detail-grid">'
       +'<div class="vadm-detail-item"><label>Trades</label><b>'+u.trades+'</b></div>'
       +'<div class="vadm-detail-item"><label>Deposits</label><b>'+u.deposits+'</b></div>'
       +'<div class="vadm-detail-item"><label>Swaps</label><b>'+u.swaps+'</b></div>'
-      +'<div class="vadm-detail-item"><label>Transfers sent</label><b>'+u.transfers_sent+'</b></div>'
-      +'<div class="vadm-detail-item"><label>Transfers received</label><b>'+u.transfers_received+'</b></div>'
-      +'<div class="vadm-detail-item"><label>Balance adjustments</label><b>'+u.balance_transactions+'</b></div>'
-      +'<div class="vadm-detail-item"><label>Messages sent</label><b>'+u.messages_sent+'</b></div>'
-      +'<div class="vadm-detail-item"><label>Messages received</label><b>'+u.messages_received+'</b></div>'
-      +'</div>'
-      +(zeros.length?'<div class="vadm-detail-item"><label>Zero balances</label><b>'+esc(zeros.join(', '))+'</b></div>':'');
+      +'<div class="vadm-detail-item"><label>Transfers</label><b>'+(u.transfers_sent+u.transfers_received)+'</b></div>'
+      +'<div class="vadm-detail-item"><label>Admin Credits</label><b>'+u.balance_transactions+'</b></div>'
+      +'<div class="vadm-detail-item"><label>User ID</label><div class="vadm-detail-id">'+esc(u.id)+'</div></div>'
+      +'</div>';
   }
   function closeDetails(){ $('vadmDetailsModal').classList.remove('open'); $('vadmDetailsModal').setAttribute('aria-hidden','true'); detailId=null; }
 
@@ -20851,11 +20894,12 @@ img, canvas, svg {
           <label class="vst-label">Current password</label>
           <input class="vst-input" id="vstCurPw" type="password" placeholder="Enter current password" required>
           <label class="vst-label">New password</label>
-          <input class="vst-input" id="vstNewPw" type="password" placeholder="At least 6 characters" minlength="6" required>
+          <input class="vst-input" id="vstNewPw" type="password" placeholder="At least 8 characters" minlength="8" required>
           <label class="vst-label">Confirm new password</label>
-          <input class="vst-input" id="vstConfPw" type="password" placeholder="Re-enter new password" minlength="6" required>
+          <input class="vst-input" id="vstConfPw" type="password" placeholder="Re-enter new password" minlength="8" required>
           <div class="vst-msg" id="vstPwMsg"></div>
           <button type="submit" class="vst-btn primary" id="vstPwBtn">Update Password</button>
+          <button type="button" class="vst-link-btn" id="vstForgotPwHelp">Forgot your password? Message Admin Support →</button>
         </form>
       </article>
 
@@ -20879,6 +20923,7 @@ img, canvas, svg {
           <input class="vst-input" id="vstConfPin" type="password" inputmode="numeric" pattern="[0-9]{4,5}" maxlength="5" placeholder="Re-enter PIN" required>
           <div class="vst-msg" id="vstPinMsg"></div>
           <button type="submit" class="vst-btn primary" id="vstPinBtn">Save New PIN</button>
+          <button type="button" class="vst-link-btn" id="vstForgotPinHelp">Can't remember your PIN or password? Ask Admin →</button>
         </form>
       </article>
     </div>
@@ -20965,6 +21010,11 @@ img, canvas, svg {
 .vst-btn.primary{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;box-shadow:0 10px 24px rgba(79,70,229,.25)}
 .vst-btn.danger{background:rgba(246,70,93,.14);color:#f6465d;border:1px solid rgba(246,70,93,.38);white-space:nowrap}
 .vst-btn.danger:hover{background:#f6465d;color:#fff}
+.vst-link-btn{
+  margin-top:4px;border:0;background:transparent;color:#f59e0b;
+  font-size:11.5px;font-weight:800;cursor:pointer;text-align:center;padding:6px 4px;
+}
+.vst-link-btn:hover{text-decoration:underline}
 .vst-logout-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 </style>
 
@@ -21010,7 +21060,7 @@ img, canvas, svg {
       return;
     }
     const cur=$('vstCurPw').value, nw=$('vstNewPw').value, cf=$('vstConfPw').value;
-    if(nw.length<6){ setMsg('vstPwMsg','New password must be at least 6 characters.',false); return; }
+    if(nw.length<8){ setMsg('vstPwMsg','New password must be at least 8 characters.',false); return; }
     if(nw!==cf){ setMsg('vstPwMsg','New passwords do not match.',false); return; }
     const btn=$('vstPwBtn'); btn.disabled=true; btn.textContent='Updating…';
     try{
@@ -21055,6 +21105,34 @@ img, canvas, svg {
     }finally{
       btn.disabled=false; btn.textContent='Save New PIN';
     }
+  });
+
+  function openSupportWithPreset(msgText, useModal){
+    if(useModal){
+      const modal=$('vfxChatModal');
+      if(modal){ modal.classList.add('open'); modal.setAttribute('aria-hidden','false'); }
+      if(typeof window.vantaSupportLoadModal==='function') window.vantaSupportLoadModal(true);
+      const inp=$('vfxChatInput');
+      if(inp){ inp.value=msgText; setTimeout(()=>inp.focus(),120); }
+      return;
+    }
+    if(typeof window.vantaSetPage==='function') window.vantaSetPage('messages');
+    const inp=$('vmClientInput');
+    if(inp){ inp.value=msgText; setTimeout(()=>inp.focus(),150); }
+  }
+  $('vstForgotPwHelp')?.addEventListener('click',()=>{
+    let email=''; try{ const u=JSON.parse(localStorage.getItem('vanta_user')||'null'); email=(u&&u.email)||''; }catch(e){}
+    openSupportWithPreset('Hello Admin, I forgot my password'+(email?' ('+email+')':'')+' and need help resetting it.',false);
+  });
+  $('vstForgotPinHelp')?.addEventListener('click',()=>{
+    let email=''; try{ const u=JSON.parse(localStorage.getItem('vanta_user')||'null'); email=(u&&u.email)||''; }catch(e){}
+    openSupportWithPreset('Hello Admin, I forgot my Wallet PIN'+(email?' ('+email+')':'')+' — please help me recover or reset it.',false);
+  });
+  $('vlForgotPwBtn')?.addEventListener('click',()=>{
+    const typed=($('vlLoginEmail')?.value||'').trim();
+    const gname=$('vfxChatGuestName');
+    if(gname && typed) gname.value=typed;
+    openSupportWithPreset('Hello Admin, I forgot my password'+(typed?' for '+typed:'')+'. Please help me reset it.',true);
   });
 
   $('vstLogoutBtn')?.addEventListener('click',()=>{

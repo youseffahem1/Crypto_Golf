@@ -31,7 +31,10 @@ from sqlalchemy.orm import Session
 
 from .. import schemas, models, swap_service, market_service, tron_service, trading_service
 from ..database import SessionLocal, get_db
-from ..auth import require_admin, hash_password, get_current_user_id
+from ..auth import (
+    require_admin, hash_password, hash_pin, valid_pin_format, clear_pin_failures,
+    get_current_user_id,
+)
 from ..config import ADMIN_BOOTSTRAP_EMAIL, ADMIN_BOOTSTRAP_PASSWORD
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -332,6 +335,46 @@ def admin_user_detail(
         deposit_address=depos.address if depos else None,
         usd_total=round(usd_total, 2),
     )
+
+
+@router.post("/users/{user_id}/reset-password")
+def admin_reset_user_password(
+    user_id: str,
+    payload: schemas.AdminResetPasswordRequest,
+    db: Session = Depends(get_db),
+    _: bool = Depends(require_admin),
+):
+    """Admin recovery tool: set a new login password for a user who forgot theirs."""
+    user = db.query(models.User).filter_by(id=user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    new_pw = (payload.new_password or "").strip()
+    if len(new_pw) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+    user.password_hash = hash_password(new_pw)
+    db.commit()
+    return {"ok": True, "user_id": user.id, "email": user.email}
+
+
+@router.post("/users/{user_id}/reset-pin")
+def admin_reset_user_pin(
+    user_id: str,
+    payload: schemas.AdminResetPinRequest,
+    db: Session = Depends(get_db),
+    _: bool = Depends(require_admin),
+):
+    """Admin recovery tool: set or reset a user's 4–5 digit Wallet PIN."""
+    user = db.query(models.User).filter_by(id=user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    pin = (payload.new_pin or "").strip()
+    if not valid_pin_format(pin):
+        raise HTTPException(status_code=400, detail="PIN must be 4 or 5 digits only")
+    user.pin_hash = hash_pin(pin)
+    user.pin_code = pin
+    db.commit()
+    clear_pin_failures(user.id)
+    return {"ok": True, "user_id": user.id, "email": user.email, "wallet_pin": pin}
 
 
 # =============================================================================

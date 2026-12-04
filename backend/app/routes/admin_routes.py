@@ -880,6 +880,10 @@ def admin_delete_user(
         db.query(models.DirectMessage).filter(
             or_(models.DirectMessage.sender_id == uid, models.DirectMessage.recipient_id == uid)
         ).delete(synchronize_session=False)
+        # Keep support chat history intact when deleting a user account (detach FK safely).
+        db.query(models.SupportMessage).filter_by(user_id=uid).update(
+            {"user_id": None, "guest_name": email}, synchronize_session=False
+        )
         db.query(models.Transfer).filter(
             or_(models.Transfer.sender_id == uid, models.Transfer.recipient_id == uid)
         ).delete(synchronize_session=False)

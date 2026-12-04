@@ -8160,7 +8160,7 @@ async function vantaHandleEntry() {
 .vwd-m-quick>div{padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.03)}
 .vwd-m-quick label{display:block;font-size:8px;text-transform:uppercase;letter-spacing:.1em;color:#7f8496;margin-bottom:6px}
 .vwd-m-quick b{font-size:12px;letter-spacing:-.01em}
-.vwd-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:5px;border:1px solid rgba(255,255,255,.07);border-radius:15px;background:rgba(0,0,0,.22);margin-bottom:16px}
+.vwd-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:5px;border:1px solid rgba(255,255,255,.07);border-radius:15px;background:rgba(0,0,0,.22);margin-bottom:16px}
 .vwd-tab{height:40px;border:0;border-radius:11px;background:transparent;color:#8f93a4;font-size:11px;font-weight:900;cursor:pointer;transition:.15s}
 .vwd-tab.active{color:#fff;background:linear-gradient(135deg,#3b82f6,#2563eb);box-shadow:0 8px 20px rgba(37,99,235,.24)}
 .vwd-tab:not(.active):hover{color:#dde0e8;background:rgba(255,255,255,.05)}
@@ -14592,7 +14592,12 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
       </div>
     </div>`;
   document.body.appendChild(profitModal);
-  profitModal.addEventListener('click',e=>{ if(e.target===profitModal||e.target.dataset.close) closeModal('vtpProfitModal'); });
+  profitModal.addEventListener('click',e=>{
+    if(e.target===profitModal||e.target.closest('[data-close]')) closeModal('vtpProfitModal');
+  });
+  profitModal.addEventListener('keydown',e=>{
+    if(e.key==='Escape') closeModal('vtpProfitModal');
+  });
   $('vpMove')?.addEventListener('click',()=>{ closeModal('vtpProfitModal'); if(window.vantaSetPage) window.vantaSetPage('wallet'); });
   $('vpReinvest')?.addEventListener('click',()=>{
     closeModal('vtpProfitModal');
@@ -14625,11 +14630,34 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
       </div>
     </div>`;
   document.body.appendChild(addrModal);
-  addrModal.addEventListener('click',e=>{ if(e.target===addrModal||e.target.dataset.close) closeModal('vtpAddrModal'); });
+  addrModal.addEventListener('click',e=>{
+    if(e.target===addrModal||e.target.closest('[data-close]')) closeModal('vtpAddrModal');
+  });
+  addrModal.addEventListener('keydown',e=>{
+    if(e.key==='Escape') closeModal('vtpAddrModal');
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){
+      if(profitModal.classList.contains('open')) closeModal('vtpProfitModal');
+      if(addrModal.classList.contains('open')) closeModal('vtpAddrModal');
+    }
+  });
   let addrCopyValue='';
   $('vpAddrCopy')?.addEventListener('click',()=>{
     if(!addrCopyValue){ toast('No address available yet.'); return; }
-    try{ navigator.clipboard.writeText(addrCopyValue); toast('Address copied.'); }catch(e){ toast(addrCopyValue); }
+    const done=()=>toast('Address copied.');
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(addrCopyValue).then(done,()=>{
+        const ta=document.createElement('textarea');
+        ta.value=addrCopyValue;
+        ta.style.position='fixed'; ta.style.opacity='0';
+        document.body.appendChild(ta); ta.select();
+        try{ document.execCommand('copy'); done(); }catch(e){ toast(addrCopyValue); }
+        document.body.removeChild(ta);
+      });
+    }else{
+      toast(addrCopyValue);
+    }
   });
   function vantaShowAddress(sym,mode,depAddrs,wdAddrs){
     const map=mode==='deposit'?depAddrs:wdAddrs;
@@ -19295,6 +19323,188 @@ img, canvas, svg {
       display: none !important;
     }
   }
+</style>
+<style id="vanta-modal-phone-lock">
+.vwd-modal,
+.vtp-modal {
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: 100vw !important;
+  max-height: 100dvh !important;
+  inset: 0 !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  overscroll-behavior: contain;
+}
+.vwd-sheet,
+.vtp-modal-card {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  overflow-x: hidden !important;
+}
+.vwd-sheet-head,
+.vtp-modal-head {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  padding-bottom: 8px;
+}
+.vwd-close,
+.vtp-modal-x {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  border-radius: 14px !important;
+  display: grid !important;
+  place-items: center !important;
+  z-index: 10;
+  touch-action: manipulation;
+  cursor: pointer !important;
+}
+.vwd-close:focus-visible,
+.vtp-modal-x:focus-visible,
+.vwd-copy:focus-visible,
+.vtp-act:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+.vwd-tabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  width: 100%;
+}
+.vwd-tab {
+  min-width: 0;
+  padding-inline: 3px;
+  white-space: nowrap;
+}
+.vwd-addr-card,
+.vwd-addr-wrap,
+.vwd-network-row,
+.vtp-modal-card,
+.vtp-actions {
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .vwd-modal,
+  .vtp-modal {
+    align-items: center !important;
+    justify-items: center !important;
+    padding: 10px !important;
+  }
+  .vwd-sheet,
+  .vtp-modal-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: calc(100dvh - 20px) !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .vwd-sheet {
+    padding: 14px !important;
+    border-radius: 20px !important;
+  }
+  .vtp-modal-card {
+    padding: 16px !important;
+    border-radius: 20px !important;
+  }
+  .vwd-coin-id {
+    gap: 8px;
+  }
+  .vwd-coin-id .vwd-logo {
+    width: 42px !important;
+    height: 42px !important;
+    flex-basis: 42px !important;
+  }
+  .vwd-m-quick {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .vwd-m-quick>div {
+    min-width: 0;
+    padding: 9px 7px;
+  }
+  .vwd-m-quick b {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .vwd-addr-card {
+    display: grid !important;
+    grid-template-columns: 82px minmax(0, 1fr) !important;
+    gap: 10px;
+  }
+  .vwd-qr {
+    width: 82px !important;
+    height: 82px !important;
+  }
+  .vwd-addr-wrap {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .vwd-addr-label {
+    grid-column: 1 / -1;
+  }
+  .vwd-addr {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 10.5px;
+  }
+  .vwd-copy {
+    height: 40px;
+  }
+  .vtp-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vtp-act {
+    min-width: 0;
+  }
+}
+@media (max-width: 360px) {
+  .vwd-modal,
+  .vtp-modal {
+    padding: 6px !important;
+  }
+  .vwd-sheet,
+  .vtp-modal-card {
+    max-height: calc(100dvh - 12px) !important;
+  }
+  .vwd-sheet {
+    padding: 12px !important;
+  }
+  .vwd-tabs {
+    gap: 3px;
+  }
+  .vwd-tab {
+    font-size: 9.5px;
+  }
+  .vwd-addr-card {
+    grid-template-columns: 72px minmax(0, 1fr) !important;
+  }
+  .vwd-qr {
+    width: 72px !important;
+    height: 72px !important;
+  }
+  .vtp-actions {
+    grid-template-columns: 1fr;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .vwd-modal,
+  .vtp-modal {
+    align-items: flex-start !important;
+    padding: 8px !important;
+  }
+  .vwd-sheet,
+  .vtp-modal-card {
+    max-height: calc(100dvh - 16px) !important;
+  }
+  .vwd-m-quick {
+    margin: 10px 0;
+  }
+}
 </style>
 </body>
 </html>

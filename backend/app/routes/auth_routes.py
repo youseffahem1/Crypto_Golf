@@ -50,3 +50,23 @@ def login(payload: schemas.LoginRequest, db: Session = Depends(get_db)):
 @router.get("/me", response_model=schemas.UserOut)
 def me(db: Session = Depends(get_db), user_id: str = Depends(get_current_user_id)):
     return db.query(models.User).filter_by(id=user_id).first()
+
+
+@router.post("/change-password")
+def change_password(
+    payload: schemas.ChangePasswordRequest,
+    db: Session = Depends(get_db),
+    user_id: str = Depends(get_current_user_id),
+):
+    """Change the signed-in user's account password after verifying the
+    current password."""
+    user = db.query(models.User).filter_by(id=user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Account not found")
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    if payload.new_password == payload.current_password:
+        raise HTTPException(status_code=400, detail="New password must be different from current password")
+    user.password_hash = hash_password(payload.new_password)
+    db.commit()
+    return {"ok": True, "message": "Password updated successfully"}

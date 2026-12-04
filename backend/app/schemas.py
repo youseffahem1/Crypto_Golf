@@ -15,6 +15,11 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=6, max_length=128)
+
+
 class UserOut(BaseModel):
     id: str
     email: str
@@ -351,6 +356,11 @@ class WalletPinVerifyRequest(BaseModel):
 class WalletPinVerifyOut(BaseModel):
     ok: bool
     has_pin: bool = True
+
+
+class WalletPinResetRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+    new_pin: str = Field(min_length=4, max_length=5)
 
 
 class UserSearchOut(BaseModel):

@@ -2813,6 +2813,17 @@ html[data-theme="light"] #vxLanding .vx-msg{color:#1e40af}
                     <span class="side-item-indicator" aria-hidden="true"></span>
                 </button>
 
+                <button class="side-item" data-page="settings" type="button">
+                    <span class="side-item-icon">
+                        <svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="3"/>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                        </svg>
+                    </span>
+                    <span class="side-item-label">Settings</span>
+                    <span class="side-item-indicator" aria-hidden="true"></span>
+                </button>
+
                 <button class="side-item" data-page="admin" data-admin type="button">
                     <span class="side-item-icon">
                         <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -3565,6 +3576,16 @@ html[data-theme="light"] #vxLanding .vx-msg{color:#1e40af}
             </svg>
         </div>
         <div class="nav-label">Send</div>
+    </button>
+
+    <button class="nav-item" data-page="settings" type="button">
+        <div class="nav-icon">
+            <svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+        </div>
+        <div class="nav-label">Settings</div>
     </button>
 
     <button class="nav-item" data-page="admin" data-admin>
@@ -13049,7 +13070,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
   };
 
   /* ---------------- PAGE ROUTER ---------------- */
-  const PAGES=['dashboard','trading','wallet','messages','history','admin'];
+  const PAGES=['dashboard','trading','wallet','messages','history','settings','admin'];
   const dashPage=$('vantaDashPage'), walletPage=$('vantaWalletPage'), msgPage=$('vantaMessagesPage'), adminPage=$('vantaAdminPage');
   const tradingPage=$('vantaTradingPage'), historyPage=$('vantaHistoryPage');
   const mainEl=document.querySelector('.main');
@@ -13058,6 +13079,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     walletPage?.classList.toggle('vw-active',page==='wallet');
     msgPage?.classList.toggle('vw-active',page==='messages');
     historyPage?.classList.toggle('vw-active',page==='history');
+    document.getElementById('vantaSettingsPage')?.classList.toggle('vw-active',page==='settings');
     document.getElementById('vantaAdminPage')?.classList.toggle('vw-active',page==='admin');
     if(page==='trading'){
       /* Always land on the coin list so the user picks what to trade —
@@ -13074,6 +13096,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     if(page==='wallet'){ if(window.vantaRefreshWalletSplit) window.vantaRefreshWalletSplit(); refreshCoinPricesInWallet(); }
     if(page==='dashboard'){ if(typeof refreshBalance==='function') refreshBalance(); renderDashboardTransfers(); refreshGolfCard(); }
     if(page==='messages'){ if(window.vantaRefreshMessages) window.vantaRefreshMessages(false); }
+    if(page==='settings'){ if(window.vantaRefreshSettings) window.vantaRefreshSettings(); }
     if(page==='admin'){ if(window.vantaAdminRefresh) window.vantaAdminRefresh(); }
     if(page==='trading'||page==='history'){ if(window.vantaRenderTradingPage) window.vantaRenderTradingPage(page); }
   }
@@ -19967,7 +19990,9 @@ img, canvas, svg {
 @media (max-width: 899px) {
   body.vanta-admin .bottom-nav,
   .bottom-nav {
-    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    grid-template-columns: none !important;
+    grid-auto-flow: column !important;
+    grid-auto-columns: minmax(0, 1fr) !important;
   }
   .bottom-nav .nav-item[data-action="send"] {
     position: relative;
@@ -20021,7 +20046,9 @@ img, canvas, svg {
 }
 @media (max-width: 430px) {
   .bottom-nav {
-    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    grid-template-columns: none !important;
+    grid-auto-flow: column !important;
+    grid-auto-columns: minmax(0, 1fr) !important;
   }
   #vfxTransferModal.vfx-modal {
     padding: 0 !important;
@@ -20787,6 +20814,261 @@ img, canvas, svg {
   .vs-send{width:40px;height:40px;flex:0 0 40px}
 }
 </style>
+<!-- =========================================================
+     SETTINGS PAGE — Reset Password, Reset PIN, Log Out
+========================================================== -->
+<section class="vanta-settings-page" id="vantaSettingsPage" aria-label="Settings">
+  <div class="vst-wrap">
+    <div class="vd-head">
+      <div>
+        <h1 class="vd-title">Settings</h1>
+        <p class="vd-sub">Manage your account security, Wallet PIN, and session</p>
+      </div>
+      <span class="vd-live" id="vstPinBadge"><i></i> Checking…</span>
+    </div>
+
+    <div class="vst-account-card">
+      <div class="vst-av" id="vstAvatar">V</div>
+      <div class="vst-acc-info">
+        <div class="vst-acc-email" id="vstEmail">Not signed in</div>
+        <div class="vst-acc-meta" id="vstMeta">Sign in to manage password and PIN</div>
+      </div>
+    </div>
+
+    <div class="vst-grid">
+      <!-- Reset Password Card -->
+      <article class="vst-card">
+        <div class="vst-card-head">
+          <div class="vst-card-icon pw">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <div>
+            <h3>Reset Password</h3>
+            <p>Update your account login password</p>
+          </div>
+        </div>
+        <form class="vst-form" id="vstPasswordForm" autocomplete="off">
+          <label class="vst-label">Current password</label>
+          <input class="vst-input" id="vstCurPw" type="password" placeholder="Enter current password" required>
+          <label class="vst-label">New password</label>
+          <input class="vst-input" id="vstNewPw" type="password" placeholder="At least 6 characters" minlength="6" required>
+          <label class="vst-label">Confirm new password</label>
+          <input class="vst-input" id="vstConfPw" type="password" placeholder="Re-enter new password" minlength="6" required>
+          <div class="vst-msg" id="vstPwMsg"></div>
+          <button type="submit" class="vst-btn primary" id="vstPwBtn">Update Password</button>
+        </form>
+      </article>
+
+      <!-- Reset PIN Card -->
+      <article class="vst-card">
+        <div class="vst-card-head">
+          <div class="vst-card-icon pin">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          </div>
+          <div>
+            <h3>Reset PIN</h3>
+            <p>Set or reset your 4–5 digit Wallet PIN using your password</p>
+          </div>
+        </div>
+        <form class="vst-form" id="vstPinForm" autocomplete="off">
+          <label class="vst-label">Account password</label>
+          <input class="vst-input" id="vstPinPw" type="password" placeholder="Verify with your account password" required>
+          <label class="vst-label">New Wallet PIN (4–5 digits)</label>
+          <input class="vst-input" id="vstNewPin" type="password" inputmode="numeric" pattern="[0-9]{4,5}" maxlength="5" placeholder="e.g. 12345" required>
+          <label class="vst-label">Confirm new PIN</label>
+          <input class="vst-input" id="vstConfPin" type="password" inputmode="numeric" pattern="[0-9]{4,5}" maxlength="5" placeholder="Re-enter PIN" required>
+          <div class="vst-msg" id="vstPinMsg"></div>
+          <button type="submit" class="vst-btn primary" id="vstPinBtn">Save New PIN</button>
+        </form>
+      </article>
+    </div>
+
+    <!-- Log Out Card -->
+    <article class="vst-card vst-logout-card">
+      <div class="vst-logout-row">
+        <div class="vst-card-head" style="margin:0">
+          <div class="vst-card-icon danger">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </div>
+          <div>
+            <h3>Log Out</h3>
+            <p>End your current session safely on this device</p>
+          </div>
+        </div>
+        <button type="button" class="vst-btn danger" id="vstLogoutBtn">Log Out</button>
+      </div>
+    </article>
+  </div>
+</section>
+
+<style id="vanta-settings-css">
+.vanta-settings-page{
+  display:none;position:fixed;left:0;right:0;top:66px;bottom:0;z-index:90;
+  padding:24px 22px 42px;box-sizing:border-box;overflow-y:auto;
+  background:var(--bg);
+}
+.vanta-settings-page.vw-active{display:block;animation:vwPageIn .22s ease-out}
+@media (min-width:900px){
+  .vanta-settings-page{left:var(--sidebar-w,250px) !important;top:66px !important;padding:34px 30px 52px !important}
+}
+@media (max-width:899px){
+  .vanta-settings-page{top:54px !important;bottom:calc(var(--nav-height,62px) + env(safe-area-inset-bottom)) !important;padding:16px 12px 32px !important}
+}
+.vst-wrap{width:min(820px,100%);margin:0 auto;display:grid;gap:16px}
+.vst-account-card{
+  display:flex;align-items:center;gap:14px;padding:18px 20px;
+  border:1px solid var(--line);border-radius:20px;background:var(--panel);
+  box-shadow:0 16px 40px var(--shadow);
+}
+.vst-av{
+  width:46px;height:46px;flex:0 0 46px;border-radius:15px;
+  display:grid;place-items:center;font-size:18px;font-weight:950;color:#fff;
+  background:linear-gradient(135deg,#6366f1,#3b82f6);
+}
+.vst-acc-info{min-width:0;flex:1}
+.vst-acc-email{font-size:15px;font-weight:900;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vst-acc-meta{font-size:11.5px;color:var(--muted);margin-top:3px}
+.vst-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:720px){.vst-grid{grid-template-columns:1fr}}
+.vst-card{
+  border:1px solid var(--line);border-radius:20px;background:var(--panel);
+  padding:20px;box-shadow:0 16px 40px var(--shadow);
+}
+.vst-card-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.vst-card-head h3{margin:0;font-size:15px;font-weight:900;color:var(--text)}
+.vst-card-head p{margin:3px 0 0;font-size:11.5px;color:var(--muted);line-height:1.4}
+.vst-card-icon{
+  width:40px;height:40px;flex:0 0 40px;border-radius:13px;
+  display:grid;place-items:center;color:#fff;
+}
+.vst-card-icon.pw{background:linear-gradient(135deg,#6366f1,#4f46e5)}
+.vst-card-icon.pin{background:linear-gradient(135deg,#0ecb81,#0ea5e9)}
+.vst-card-icon.danger{background:linear-gradient(135deg,#f6465d,#e11d48)}
+.vst-form{display:flex;flex-direction:column;gap:9px}
+.vst-label{font-size:11px;font-weight:800;color:var(--muted);margin-top:2px}
+.vst-input{
+  width:100%;height:44px;border:1px solid var(--line);border-radius:13px;
+  background:var(--panel-2);color:var(--text);padding:0 14px;font-size:13px;outline:none;
+  box-sizing:border-box;transition:border-color .15s,box-shadow .15s;
+}
+.vst-input:focus{border-color:rgba(114,135,255,.65);box-shadow:0 0 0 3px rgba(114,135,255,.12)}
+.vst-msg{font-size:11.5px;font-weight:750;min-height:16px}
+.vst-msg.ok{color:#18df82}
+.vst-msg.err{color:#f6465d}
+.vst-btn{
+  height:44px;border:0;border-radius:13px;padding:0 18px;font-size:13px;font-weight:900;
+  cursor:pointer;font-family:inherit;transition:transform .14s,filter .14s,opacity .14s;
+}
+.vst-btn:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px)}
+.vst-btn:active:not(:disabled){transform:scale(.98)}
+.vst-btn:disabled{opacity:.5;cursor:not-allowed}
+.vst-btn.primary{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;box-shadow:0 10px 24px rgba(79,70,229,.25)}
+.vst-btn.danger{background:rgba(246,70,93,.14);color:#f6465d;border:1px solid rgba(246,70,93,.38);white-space:nowrap}
+.vst-btn.danger:hover{background:#f6465d;color:#fff}
+.vst-logout-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+</style>
+
+<script id="vanta-settings-js">
+(function(){
+  const $=id=>document.getElementById(id);
+  const toast=m=>{ if(typeof showToast==='function') showToast(m); else alert(m); };
+  function setMsg(id,text,ok){
+    const el=$(id); if(!el) return;
+    el.textContent=text||'';
+    el.className='vst-msg'+(text?(ok?' ok':' err'):'');
+  }
+  async function refreshSettings(){
+    let user=null;
+    try{ user=JSON.parse(localStorage.getItem('vanta_user')||'null'); }catch(e){}
+    const loggedIn=!!(typeof vantaToken==='function' && vantaToken());
+    const em=$('vstEmail'), mt=$('vstMeta'), av=$('vstAvatar'), badge=$('vstPinBadge');
+    if(em) em.textContent=(loggedIn && user && user.email)?user.email:'Guest / Not signed in';
+    if(mt) mt.textContent=loggedIn?(user&&user.is_admin?'Administrator account':'Verified platform account'):'Log in to change password or Wallet PIN';
+    if(av) av.textContent=(loggedIn && user && user.email)?user.email.trim().charAt(0).toUpperCase():'?';
+    if(!loggedIn){
+      if(badge) badge.innerHTML='<i style="background:#f59e0b;box-shadow:none"></i> Guest session';
+      return;
+    }
+    try{
+      const st=await vantaApi('/api/wallet/pin');
+      if(badge){
+        badge.innerHTML=st&&st.has_pin
+          ?'<i></i> PIN Active'
+          :'<i style="background:#f59e0b;box-shadow:none"></i> PIN Not Set';
+      }
+    }catch(e){
+      if(badge) badge.innerHTML='<i style="background:#8b94a8;box-shadow:none"></i> Account';
+    }
+  }
+  window.vantaRefreshSettings=refreshSettings;
+
+  $('vstPasswordForm')?.addEventListener('submit',async e=>{
+    e.preventDefault();
+    setMsg('vstPwMsg','',true);
+    if(!(typeof vantaToken==='function' && vantaToken())){
+      setMsg('vstPwMsg','Please log in first to change your password.',false);
+      return;
+    }
+    const cur=$('vstCurPw').value, nw=$('vstNewPw').value, cf=$('vstConfPw').value;
+    if(nw.length<6){ setMsg('vstPwMsg','New password must be at least 6 characters.',false); return; }
+    if(nw!==cf){ setMsg('vstPwMsg','New passwords do not match.',false); return; }
+    const btn=$('vstPwBtn'); btn.disabled=true; btn.textContent='Updating…';
+    try{
+      await vantaApi('/api/auth/change-password',{
+        method:'POST',
+        body:JSON.stringify({current_password:cur,new_password:nw})
+      });
+      e.target.reset();
+      setMsg('vstPwMsg','Password updated successfully.',true);
+      toast('Password updated successfully');
+    }catch(err){
+      setMsg('vstPwMsg',err.message||'Could not update password.',false);
+    }finally{
+      btn.disabled=false; btn.textContent='Update Password';
+    }
+  });
+
+  $('vstPinForm')?.addEventListener('submit',async e=>{
+    e.preventDefault();
+    setMsg('vstPinMsg','',true);
+    if(!(typeof vantaToken==='function' && vantaToken())){
+      setMsg('vstPinMsg','Please log in first to reset your PIN.',false);
+      return;
+    }
+    const pw=$('vstPinPw').value;
+    const np=($('vstNewPin').value||'').trim();
+    const cp=($('vstConfPin').value||'').trim();
+    if(!/^\d{4,5}$/.test(np)){ setMsg('vstPinMsg','PIN must be 4 or 5 digits only.',false); return; }
+    if(np!==cp){ setMsg('vstPinMsg','PIN confirmation does not match.',false); return; }
+    const btn=$('vstPinBtn'); btn.disabled=true; btn.textContent='Saving…';
+    try{
+      await vantaApi('/api/wallet/pin/reset',{
+        method:'POST',
+        body:JSON.stringify({password:pw,new_pin:np})
+      });
+      e.target.reset();
+      setMsg('vstPinMsg','Wallet PIN updated successfully.',true);
+      toast('Wallet PIN updated successfully');
+      refreshSettings();
+    }catch(err){
+      setMsg('vstPinMsg',err.message||'Could not reset PIN.',false);
+    }finally{
+      btn.disabled=false; btn.textContent='Save New PIN';
+    }
+  });
+
+  $('vstLogoutBtn')?.addEventListener('click',()=>{
+    const legacy=$('vantaLogoutBtn');
+    if(legacy){ legacy.click(); return; }
+    try{
+      if(typeof vantaClearSession==='function') vantaClearSession();
+      localStorage.removeItem('vanta_token');
+      localStorage.removeItem('vanta_user');
+    }catch(e){}
+    location.reload();
+  });
+})();
+</script>
 </body>
 </html>
 

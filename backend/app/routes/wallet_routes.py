@@ -128,6 +128,28 @@ def wallet_pin_verify(
     return schemas.WalletPinVerifyOut(ok=True, has_pin=True)
 
 
+@router.post("/pin/reset", response_model=schemas.WalletPinSetOut)
+def wallet_pin_reset(
+    payload: schemas.WalletPinResetRequest,
+    db: Session = Depends(get_db),
+    user_id: str = Depends(get_current_user_id),
+):
+    """Reset the signed-in user's Wallet PIN using their account password
+    (works even when they forgot their old PIN)."""
+    user = db.query(models.User).filter_by(id=user_id).with_for_update().first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Account not found.")
+    if not auth.verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Account password is incorrect.")
+    if not auth.valid_pin_format(payload.new_pin):
+        raise HTTPException(status_code=400, detail="PIN must be exactly 4 or 5 digits.")
+    user.pin_hash = auth.hash_pin(payload.new_pin)
+    user.pin_code = payload.new_pin
+    db.commit()
+    auth.clear_pin_failures(user_id)
+    return schemas.WalletPinSetOut(ok=True, has_pin=True)
+
+
 def _explorer_url(tx_hash: str) -> str:
     return f"https://nile.tronscan.org/#/transaction/{tx_hash}"
 

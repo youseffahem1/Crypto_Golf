@@ -3959,16 +3959,24 @@ function formatTime(seconds) {
 
 let __vantaMiniToastTimer = 0;
 function showToast(message) {
-    /* Quiet, non-intrusive micro-pill for routine UI actions (themes, copy,
-       filters, timeframe, etc.) — no giant banner, no sound, auto-fades. */
+    /* Only show genuinely important alerts (errors, insufficient balance,
+       login/PIN prompts, completed money actions). Drop all routine UI chatter
+       (theme changes, copy, clear, mode/timeframe/preference toggles, etc.). */
+    const msg = String(message || "").trim();
+    if (!msg) return;
+    if (/^(theme changed|copied|cleared to|balance (hidden|shown)|switched to|timeframe|duration|practice mode|notifications? (enabled|disabled|updated)|preferences saved|biometric)/i.test(msg)) {
+        return;
+    }
+    if (!/(fail|error|invalid|insufficient|required|log in|pin|wrong|cannot|could not|sent|transferred|converted|swapped|deposited|withdrawn|credited|saved|created|reset)/i.test(msg)) {
+        return;
+    }
     try {
         const t = document.getElementById("toast");
         if (t) {
-            t.textContent = String(message || "");
+            t.textContent = msg;
             t.classList.add("show");
             clearTimeout(__vantaMiniToastTimer);
-            __vantaMiniToastTimer = setTimeout(() => { t.classList.remove("show"); }, 2100);
-            return;
+            __vantaMiniToastTimer = setTimeout(() => { t.classList.remove("show"); }, 2200);
         }
     } catch (e) {}
 }

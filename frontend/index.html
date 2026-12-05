@@ -4110,7 +4110,31 @@ window.vantaBellSound = vantaNotifSound;
 function updateBalance() {
 
     const shown = accountMode === "demo" ? demoBalance : balance;
-    const value = money(shown);
+    const activeSym = window.vantaActiveCoin ? String(window.vantaActiveCoin).toUpperCase() : "";
+    const mainEl = document.querySelector(".main");
+    const inCoinTrade = !!(activeSym && mainEl && mainEl.style.display !== "none");
+    document.body.classList.toggle("vanta-in-coin-trade", inCoinTrade);
+
+    let value = money(shown);
+    let labelPrefix = "My Account";
+
+    if (activeSym && activeSym !== "USDT") {
+        let coinAmt = 0;
+        if (accountMode === "demo") {
+            const pMap = (typeof window.vantaPracticeStore === "function") ? window.vantaPracticeStore() : null;
+            coinAmt = pMap ? (Number(pMap[activeSym]) || 0) : 0;
+        } else {
+            const cb = window.vantaCoinBalances || (typeof coinBalances !== "undefined" ? coinBalances : {}) || {};
+            coinAmt = Number(cb[activeSym] != null ? cb[activeSym] : cb[activeSym.toLowerCase()]) || 0;
+        }
+        const formatted = coinAmt === 0
+            ? "0.00"
+            : coinAmt.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+        value = formatted + " " + activeSym;
+        labelPrefix = activeSym + " Balance";
+    } else if (activeSym === "USDT") {
+        labelPrefix = "USDT Balance";
+    }
 
     balanceEl.textContent = value;
 
@@ -4118,6 +4142,12 @@ function updateBalance() {
 
     const stripBalanceEl = document.getElementById("stripBalance");
     if (stripBalanceEl) stripBalanceEl.textContent = value;
+
+    const lbl = document.querySelector("#vantaAccountBtn2 .account-label");
+    if (lbl) {
+        const tagHtml = '<span id="vantaModeTag" class="vanta-mode-tag' + (accountMode === "demo" ? " demo" : "") + '">' + (accountMode === "demo" ? "PRACTICE" : "LIVE") + '</span>';
+        lbl.innerHTML = labelPrefix + " " + tagHtml;
+    }
 
     const tag = document.getElementById("vantaModeTag");
     if (tag) {
@@ -13781,9 +13811,11 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
       /* Always land on the coin list so the user picks what to trade —
          never straight into the last chart. */
       window.vantaActiveCoin=null;
+      document.body.classList.remove('vanta-in-coin-trade');
       if(tradingPage) tradingPage.classList.add('vw-active');
       if(mainEl) mainEl.style.display = 'none';
     }else{
+      document.body.classList.remove('vanta-in-coin-trade');
       tradingPage?.classList.remove('vw-active');
       if(mainEl) mainEl.style.display = 'none';
     }
@@ -16275,6 +16307,8 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
     window.vantaActiveCoin=sym;
     tradingPage?.classList.remove('vw-active');
     if(mainEl) mainEl.style.display='';
+    document.body.classList.add('vanta-in-coin-trade');
+    if(typeof updateBalance==='function') updateBalance();
     const assetBar=q('.asset-bar');
     if(assetBar) assetBar.dataset.coin=sym;
     const goldIcon=q('.gold-icon');
@@ -16316,6 +16350,8 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
   }
   function vantaBackToOverview(){
     window.vantaActiveCoin=null;
+    document.body.classList.remove('vanta-in-coin-trade');
+    if(typeof updateBalance==='function') updateBalance();
     if(backBtn){ backBtn.remove(); backBtn=null; }
     const assetBar=q('.asset-bar');
     if(assetBar) assetBar.removeAttribute('data-coin');
@@ -24209,6 +24245,10 @@ body.vanta-admin .desktop-sidebar .side-item[data-page="admin"]{
   content:"";position:absolute;top:-2px;right:-2px;width:12px;height:12px;
   border-radius:50%;background:#f6465d;border:2px solid #12161c;
   box-shadow:0 0 10px rgba(246,70,93,.8);
+}
+/* Hide header MY ACCOUNT balance pill outside active coin trading */
+body:not(.vanta-in-coin-trade) #vantaAccountBtn2{
+  display:none !important;
 }
 /* --- TAP-TO-FULLSCREEN TRADING CHART --- */
 #chartCard{cursor:pointer}

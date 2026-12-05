@@ -9461,6 +9461,14 @@ async function vantaHandleEntry() {
   /* ---------- Render grid (combined wallet and trading balances) -----------
      This is the Dashboard "My Wallets" grid, so it lists every coin, exactly as
      before. The three-coin limit applies to the Wallet page only (#vwdAssets). */
+  var _dFlame='<svg class="vwd-bn-flame" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8.7 1.2c.2 1.8-.8 3-1.7 4-1 1.1-1.8 2-1.8 3.6 0 1.4.9 2.6 2.3 2.9-.5-.6-.6-1.5-.1-2.2.4-.6 1.1-1.1 1.4-1.9.6.8 1.2 1.7 1.2 2.8 0 .7-.2 1.2-.6 1.6 1.6-.6 2.7-2.2 2.7-4.1 0-2.6-1.7-5-3.4-6.7z"/></svg>';
+  var _dFall={USDT:0.01,USDC:0.00,BTC:2.41,ETH:1.86,BNB:3.12,SOL:4.78,XRP:-1.34,LTC:0.84,TRX:1.14,DOGE:2.95,ADA:-0.82,LINK:3.25};
+  function _dFmtPx(p){
+    var n=Number(p)||0;
+    if(n>=1000) return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+    if(n>=10) return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+    return n.toLocaleString('en-US',{minimumFractionDigits:4,maximumFractionDigits:4});
+  }
   function render(){
     var items=[], total=0, holdings=0;
     VWD_ORDER.forEach(function(sym, idx){
@@ -9469,24 +9477,39 @@ async function vantaHandleEntry() {
       var walletBal=walletBalanceFor(sym);
       var tradingBal=tradingBalanceFor(sym);
       var bal=walletBal+tradingBal;
-      var usd=bal*priceOf(sym);
+      var px=priceOf(sym);
+      var usd=bal*px;
       if(bal>0) holdings++;
       total+=usd;
       var ch=changeOf(sym);
-      var chStr=ch==null?'—':(ch>=0?'+':'')+Number(ch).toFixed(2)+'%';
-      var chCl=ch==null?'flat':(ch>=0?'up':'down');
+      if(ch==null){
+        var base=Number(VWD_DEFAULT[sym])||0;
+        if(px>0 && base>0 && Math.abs(px-base)>1e-9) ch=Math.max(-99.99,Math.min(999.99,((px-base)/base)*100));
+        else ch=(_dFall[sym]!=null?_dFall[sym]:0);
+      }
+      var chNum=Number(ch)||0;
+      var chStr=(chNum>=0?'+':'')+chNum.toFixed(2)+'%';
+      var chCl=chNum<0?'down':'up';
+      var isHot=(sym==='BTC'||sym==='ETH'||sym==='BNB'||sym==='USDT'||bal>0);
+      var subTxt=bal>0?(fmtCoin(bal,sym)+' '+sym):esc(meta.name);
       items.push({
         usd:usd, bal:bal, idx:idx,
         html:
-          '<button type="button" class="vwd-card" data-wallet="'+sym+'">'+
-            '<div class="vwd-card-top">'+logoHtml(sym)+
-              '<div class="vwd-card-name"><div class="vwd-card-sym">'+sym+'</div><div class="vwd-card-meta">'+esc(meta.name)+' • '+esc(meta.net)+'</div></div>'+
-              '<span class="vwd-card-chev">›</span>'+
-            '</div>'+
-            '<div class="vwd-card-bal">'+fmtCoin(bal,sym)+' <span>'+sym+'</span></div>'+
-            '<div class="vwd-card-split"><span>Trading: '+fmtCoin(tradingBal,sym)+' '+sym+'</span><span>Wallet: '+fmtCoin(walletBal,sym)+' '+sym+'</span></div>'+
-            '<div class="vwd-card-row"><span class="vwd-card-usd">'+fmtMoney(usd)+'</span><span class="vwd-card-chg '+chCl+'">'+chStr+'</span></div>'+
-            '<div class="vwd-card-acts"><span>Deposit</span><span>Withdraw</span><span>Send</span><span>Swap</span></div>'+
+          '<button type="button" class="vwd-card vwd-bn-row" data-wallet="'+sym+'">'+
+            '<span class="vwd-bn-left">'+
+              '<span class="vwd-asset-logo">'+logoHtml(sym)+'</span>'+
+              '<span class="vwd-asset-body">'+
+                '<span class="vwd-asset-top"><span class="vwd-asset-sym">'+sym+'</span>'+(isHot?_dFlame:'')+'</span>'+
+                '<span class="vwd-asset-name'+(bal>0?' has-bal':'')+'">'+subTxt+'</span>'+
+              '</span>'+
+            '</span>'+
+            '<span class="vwd-bn-mid">'+
+              '<span class="vwd-asset-bal">'+_dFmtPx(px)+'</span>'+
+              '<span class="vwd-asset-usd">'+fmtMoney(usd)+'</span>'+
+            '</span>'+
+            '<span class="vwd-bn-right">'+
+              '<span class="vwd-bn-chg '+chCl+'">'+chStr+'</span>'+
+            '</span>'+
           '</button>'
       });
     });
@@ -9498,6 +9521,32 @@ async function vantaHandleEntry() {
     var te=$('vwdTotal'); if(te) te.textContent=t;
     var th=$('vwdHoldings'); if(th) th.textContent=holdings;
     var tc=$('vwdHoldingsCount'); if(tc) tc.textContent=holdings+' '+(holdings===1?'asset':'assets');
+    /* Sync Dashboard BTC mini-sparkline card */
+    var btcPx=priceOf('BTC'), btcCh=changeOf('BTC');
+    if(btcCh==null){
+      var bBase=Number(VWD_DEFAULT.BTC)||77386;
+      btcCh=(btcPx>0 && Math.abs(btcPx-bBase)>1e-6)?(((btcPx-bBase)/bBase)*100):2.41;
+    }
+    var spP=$('vdSparkPrice'), spC=$('vdSparkChg');
+    if(spP) spP.textContent=_dFmtPx(btcPx);
+    if(spC){
+      var dn=btcCh<0;
+      spC.textContent=(dn?'▼ ':'▲ ')+(btcCh>=0?'+':'')+Number(btcCh).toFixed(2)+'%';
+      spC.className='bn-spark-chg '+(dn?'down':'up');
+      var ln=$('vdSparkLine'), ar=$('vdSparkArea'), gr=$('vdSparkFill');
+      var clr=dn?'#f6465d':'#0ecb81';
+      if(ln&&ar){
+        var sh=dn?[0.85,0.78,0.82,0.68,0.72,0.58,0.62,0.48,0.54,0.40,0.45,0.34,0.38,0.28,0.31,0.22]:[0.22,0.28,0.24,0.38,0.34,0.48,0.42,0.55,0.50,0.64,0.58,0.72,0.68,0.80,0.76,0.88];
+        var d='';
+        for(var k=0;k<sh.length;k++){
+          var x=(k/(sh.length-1))*160, y=44-4-sh[k]*36;
+          d+=(k===0?'M':'L')+x.toFixed(1)+','+y.toFixed(1);
+        }
+        ln.setAttribute('d',d); ln.setAttribute('stroke',clr);
+        ar.setAttribute('d',d+' L160,44 L0,44 Z');
+        if(gr){ var st=gr.querySelectorAll('stop'); if(st[0]) st[0].setAttribute('stop-color',clr); if(st[1]) st[1].setAttribute('stop-color',clr); }
+      }
+    }
     buildChips();
   }
 
@@ -10054,6 +10103,31 @@ async function vantaHandleEntry() {
     document.body.classList.toggle('vanta-hide-balance', !cur);
     try{ localStorage.setItem('vanta_hide_balance', !cur?'1':'0'); }catch(e){}
   });
+  function wireDashBinance(){
+    var go=function(p){ if(typeof window.vantaGoPage==='function') window.vantaGoPage(p); else { var b=document.querySelector('[data-page="'+p+'"]'); if(b) b.click(); } };
+    var bind=function(id,fn){ var el=$(id); if(el && !el.__bnW){ el.__bnW=1; el.addEventListener('click',fn); } };
+    bind('vdSegWallet', function(){ go('wallet'); });
+    bind('vdSegExchange', function(){ go('trading'); });
+    bind('vdTopSupport', function(){ var c=$('vfxChatFab'); if(c) c.click(); });
+    bind('vdTopMsg', function(){ go('messages'); });
+    bind('vdTopEye', function(){
+      var cur=document.body.classList.contains('vanta-hide-balance');
+      document.body.classList.toggle('vanta-hide-balance', !cur);
+      try{ localStorage.setItem('vanta_hide_balance', !cur?'1':'0'); }catch(e){}
+    });
+    bind('vdDashSendQuick', function(){
+      if(typeof window.vantaOpenTransfer==='function') window.vantaOpenTransfer();
+      else { var b=$('vdSendBtn'); if(b) b.click(); }
+    });
+    bind('vdQuickP2P', function(){ var b=$('vdSwapBtn'); if(b) b.click(); });
+    bind('vdQuickSend', function(){
+      if(typeof window.vantaOpenTransfer==='function') window.vantaOpenTransfer();
+      else { var b=$('vdSendBtn'); if(b) b.click(); }
+    });
+    bind('vdSparkCard', function(){ go('trading'); });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', wireDashBinance);
+  else setTimeout(wireDashBinance, 0);
   function topHeldSym(){
     var best='GOLF', bestVal=-1;
     ['GOLF','ABC','NOVA'].forEach(function(s){
@@ -13374,52 +13448,120 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
      DASHBOARD PAGE — balance box + Deposit / Swap / Trade
 ========================================================== -->
 <section class="vanta-dash-page" id="vantaDashPage">
-  <div class="vd-wrap">
-    <div class="vd-head">
-      <div>
-        <h1 class="vd-title">Dashboard</h1>
-        <p class="vd-sub">Your USDT balance and the fastest routes into the market</p>
+  <div class="vd-wrap bn-wallet-shell bn-dash-shell">
+
+    <!-- Binance-style Top Bar (identical to Wallet) -->
+    <div class="bn-topbar">
+      <div class="bn-top-left">
+        <button type="button" class="bn-icon-btn bn-brand-dot" id="vdTopHome" aria-label="Home">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 16.5 7l-4.5 4.5L7.5 7 12 2.5zm0 10 4.5 4.5L12 21.5 7.5 17l4.5-4.5zM2.5 12 7 7.5 11.5 12 7 16.5 2.5 12zm10 0L17 7.5 21.5 12 17 16.5 12.5 12z"/></svg>
+        </button>
+        <button type="button" class="bn-icon-btn" id="vdTopSupport" aria-label="Support">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13" width="3.5" height="6" rx="1.5"/><rect x="18" y="13" width="3.5" height="6" rx="1.5"/><path d="M19 19v1a2 2 0 0 1-2 2h-3"/></svg>
+        </button>
       </div>
-      <div class="vd-live"><i></i> Market Live</div>
+      <div class="bn-seg-pill" role="tablist" aria-label="Mode switch">
+        <button type="button" class="bn-seg-btn active" id="vdSegExchange">Exchange</button>
+        <button type="button" class="bn-seg-btn" id="vdSegWallet">Wallet</button>
+      </div>
+      <div class="bn-top-right">
+        <button type="button" class="bn-icon-btn" id="vdTopEye" aria-label="Hide balance">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+        <button type="button" class="bn-icon-btn" id="vdTopMsg" aria-label="Messages">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/></svg>
+        </button>
+      </div>
     </div>
 
-    <section class="vd-balance" id="vdBalanceCard">
-      <div class="vd-glow" aria-hidden="true"></div>
-      <div class="vd-balance-top">
-        <div>
-          <div class="vd-balance-label">Total Balance (USDT equivalent)</div>
-          <div class="vd-balance-value" id="vdUsdtBalance">$0.00 <small>USDT equivalent</small></div>
-          <div class="vd-balance-note" id="vdBalanceNote">Your full balance across every coin — USDT, platform tokens & crypto.</div>
-        </div>
-        <div class="vd-cap">TESTNET • VIRTUAL</div>
+    <!-- Binance Total Balance Hero Card (matches Wallet) -->
+    <section class="vd-balance bn-bal-card" id="vdBalanceCard">
+      <div class="bn-bal-head">
+        <span class="vd-balance-label bn-bal-lbl">Est. Total Value (USDT)</span>
+        <span class="bn-live-tag"><i></i> LIVE</span>
       </div>
-      <div class="vd-actions">
-        <button class="vd-btn vd-btn-swap" id="vdSwapBtn" type="button">⇄ Swap</button>
-        <button class="vd-btn vd-btn-trade" id="vdTradeBtn" type="button">⚡ Trade</button>
+      <div class="vd-balance-value bn-bal-num" id="vdUsdtBalance">$0.00 <small>USDT</small></div>
+      <div class="vd-balance-note" id="vdBalanceNote" style="display:none">Your full balance across every coin.</div>
+      <div class="bn-bal-acts vd-actions">
+        <button class="bn-act-btn bn-act-gold vd-btn-trade" id="vdTradeBtn" type="button">Trade</button>
+        <button class="bn-act-btn vd-btn-swap" id="vdSwapBtn" type="button">Swap</button>
+        <button class="bn-act-btn" id="vdDashSendQuick" type="button">Send</button>
+      </div>
+      <div class="bn-bal-strip bn-dash-stats">
+        <div class="vwh-stat"><span>Portfolio</span><b id="vwdTotal">$0.00</b></div>
+        <div class="vwh-stat"><span>Holdings</span><b id="vwdHoldings">0</b></div>
+        <div class="vwh-stat"><span>Active</span><b id="vwdHoldingsCount">0 assets</b></div>
       </div>
     </section>
 
-        <section class="vwd-dash">
-      <div class="vwd-row vwd-grid-head">
-        <div>
-          <h2 class="vwd-section-title">My Wallets</h2>
-          <span class="vwd-section-note" id="vwdHoldingsCount">0 assets</span>
+    <!-- Binance 2-Column Top Cards (BTC Live Sparkline + Buy/Sell Quick Card) -->
+    <div class="bn-duo-grid">
+      <button type="button" class="bn-spark-card" id="vdSparkCard">
+        <div class="bn-spark-head">
+          <span class="bn-spark-logo" data-vfx-logo="BTC"></span>
+          <span class="bn-spark-sym">BTC</span>
         </div>
-        <div class="vwd-dash-meta">
-          <span class="vwd-hero-stat"><label>Portfolio</label><strong id="vwdTotal">.00</strong></span>
-          <span class="vwd-hero-stat"><label>Holdings</label><strong id="vwdHoldings">0</strong></span>
-          <span class="vwd-live" id="vwLastUpdate" hidden>Live</span>
+        <div class="bn-spark-price" id="vdSparkPrice">77,386.00</div>
+        <div class="bn-spark-chg up" id="vdSparkChg">▲ +2.41%</div>
+        <div class="bn-spark-chart">
+          <svg id="vdSparkSvg" viewBox="0 0 160 46" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="vdSparkFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0ecb81" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="#0ecb81" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <path id="vdSparkArea" d="" fill="url(#vdSparkFill)"/>
+            <path id="vdSparkLine" d="" fill="none" stroke="#0ecb81" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </button>
+
+      <div class="bn-quick-card">
+        <div class="bn-quick-title">Buy/Sell Crypto<br>with USD</div>
+        <div class="bn-quick-row">
+          <button type="button" class="bn-quick-tile" id="vdQuickP2P">
+            <span class="bn-quick-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="2.5"/><path d="M3.5 14a4.5 4.5 0 0 1 9 0"/><circle cx="17" cy="14" r="2.2"/><path d="M13.5 20a3.5 3.5 0 0 1 7 0"/><path d="M14.5 7h5m-2-2 2 2-2 2"/></svg>
+            </span>
+            <span>P2P Swap</span>
+          </button>
+          <button type="button" class="bn-quick-tile" id="vdQuickSend">
+            <span class="bn-quick-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="16" rx="2"/><path d="M7 9h6M7 13h3"/><circle cx="17" cy="17" r="3.2"/><path d="m19.5 19.5 2 2"/></svg>
+            </span>
+            <span>Transfer</span>
+          </button>
         </div>
       </div>
-      <div class="vwd-grid" id="vwdGrid"></div>
+    </div>
+
+    <!-- Binance Normal Coins Card (USDT, BTC, ETH, BNB, LTC, TRX, SOL, XRP...) -->
+    <section class="vwd-dash bn-mkt-card vwd-ops-card">
+      <div class="bn-cat-tabs">
+        <span class="bn-cat-tab on">My Wallets</span>
+        <span class="bn-cat-tab">Crypto</span>
+        <span class="bn-cat-tab">Spot</span>
+        <span class="vwd-live bn-dash-live-pill" id="vwLastUpdate" hidden style="margin-left:auto">Live</span>
+      </div>
+      <div class="bn-sub-tabs">
+        <span class="bn-sub-tab on">Normal Coins</span>
+        <span class="bn-sub-tab">Markets</span>
+      </div>
+      <div class="vwd-bn-cols" aria-hidden="true">
+        <span>Name</span>
+        <span class="vwd-bn-c-mid">Last Price</span>
+        <span class="vwd-bn-c-right">24h chg%</span>
+      </div>
+      <div class="vwd-grid bn-dash-grid" id="vwdGrid"></div>
       <div class="vwd-empty" id="vwdEmpty" hidden>No wallets to show yet.</div>
     </section>
 
     <div class="vd-grid">
-      <section class="vd-card">
+      <section class="vd-card bn-recent-card">
         <div class="vd-card-head">
           <div class="vd-card-title">Recent Transfers</div>
-          <button class="vd-link" id="vdSendBtn" type="button">Send coins →</button>
+          <button class="vd-link bn-gold-link" id="vdSendBtn" type="button">Send coins →</button>
         </div>
         <div id="vdTransfers" class="vd-empty">No internal transfers yet.</div>
       </section>
@@ -23754,6 +23896,97 @@ body.vta-mt5-open{overflow:hidden !important}
     color:#848e9c !important;font-weight:600 !important;
   }
 }
+
+/* =========================================================================
+   BINANCE-STYLE DASHBOARD (EXACT VISUAL TWIN OF BINANCE WALLET)
+   ========================================================================= */
+#vantaDashPage{
+  background:#12161c !important;
+}
+[data-theme="light"] #vantaDashPage{
+  background:#f5f7fa !important;
+}
+#vantaDashPage .bn-dash-shell{
+  width:min(860px,100%) !important;
+  gap:12px !important;
+}
+#vantaDashPage .vd-balance.bn-bal-card{
+  background:#1e2329 !important;
+  border:1px solid rgba(255,255,255,.06) !important;
+  border-radius:16px !important;
+  padding:16px 16px 14px !important;
+  box-shadow:0 8px 24px rgba(0,0,0,.22) !important;
+}
+[data-theme="light"] #vantaDashPage .vd-balance.bn-bal-card{
+  background:#ffffff !important;
+  border-color:rgba(15,23,42,.07) !important;
+  box-shadow:0 6px 20px rgba(15,23,42,.05) !important;
+}
+#vantaDashPage .vd-balance-value.bn-bal-num{
+  font-size:30px !important;font-weight:800 !important;
+  color:#eaecef !important;margin:6px 0 12px !important;
+}
+#vantaDashPage .vd-balance-value.bn-bal-num small{
+  font-size:13px !important;font-weight:700 !important;color:#848e9c !important;
+}
+[data-theme="light"] #vantaDashPage .vd-balance-value.bn-bal-num{color:#1e2329 !important}
+#vantaDashPage .vd-actions.bn-bal-acts{
+  display:grid !important;grid-template-columns:repeat(3,1fr) !important;
+  gap:8px !important;margin:0 0 12px !important;
+}
+#vantaDashPage .vd-actions .bn-act-btn{
+  height:36px !important;padding:0 10px !important;border-radius:8px !important;
+  border:0 !important;font-size:13px !important;font-weight:750 !important;
+  background:#2b3139 !important;color:#eaecef !important;box-shadow:none !important;
+}
+#vantaDashPage .vd-actions .bn-act-gold{
+  background:#f0b90b !important;color:#181a20 !important;font-weight:800 !important;
+}
+[data-theme="light"] #vantaDashPage .vd-actions .bn-act-btn:not(.bn-act-gold){
+  background:#f0f2f5 !important;color:#1e2329 !important;
+}
+#vwdGrid.bn-dash-grid{
+  display:flex !important;flex-direction:column !important;gap:0 !important;
+  grid-template-columns:none !important;margin-top:0 !important;
+}
+#vwdGrid .vwd-card.vwd-bn-row{
+  display:grid !important;
+  grid-template-columns:minmax(0,1.35fr) minmax(84px,1fr) 82px !important;
+  align-items:center !important;gap:10px !important;
+  width:100% !important;padding:12px 2px !important;
+  border-radius:10px !important;border:0 !important;
+  border-bottom:1px solid rgba(255,255,255,.045) !important;
+  background:transparent !important;box-shadow:none !important;
+  transform:none !important;text-align:left !important;
+  transition:background .14s ease !important;
+}
+#vwdGrid .vwd-card.vwd-bn-row:last-child{border-bottom:0 !important}
+#vwdGrid .vwd-card.vwd-bn-row:hover{background:rgba(255,255,255,.04) !important;transform:none !important}
+#vwdGrid .vwd-asset-logo .vwd-logo{
+  width:34px !important;height:34px !important;flex-basis:34px !important;
+  border-radius:50% !important;overflow:hidden !important;
+}
+#vwdGrid .vwd-asset-top{display:flex;align-items:center;gap:5px}
+#vwdGrid .vwd-asset-sym{font-size:15.5px !important;font-weight:800 !important;color:#eaecef !important}
+#vwdGrid .vwd-asset-name{font-size:12px !important;font-weight:500 !important;color:#848e9c !important;margin-top:2px !important;font-variant-numeric:tabular-nums}
+#vwdGrid .vwd-asset-name.has-bal{color:#b7bdc6 !important;font-weight:650 !important}
+#vwdGrid .vwd-asset-bal{margin-top:0 !important;font-size:15.5px !important;font-weight:750 !important;color:#eaecef !important;line-height:1.2 !important;font-variant-numeric:tabular-nums}
+#vwdGrid .vwd-asset-usd{margin-top:2px !important;font-size:12px !important;font-weight:550 !important;color:#848e9c !important;font-variant-numeric:tabular-nums}
+[data-theme="light"] #vwdGrid .vwd-card.vwd-bn-row{border-bottom-color:rgba(15,23,42,.06) !important}
+[data-theme="light"] #vwdGrid .vwd-card.vwd-bn-row:hover{background:#f5f7fb !important}
+[data-theme="light"] #vwdGrid .vwd-asset-sym,
+[data-theme="light"] #vwdGrid .vwd-asset-bal{color:#1e2329 !important}
+[data-theme="light"] #vwdGrid .vwd-asset-name,
+[data-theme="light"] #vwdGrid .vwd-asset-usd{color:#64748b !important}
+#vantaDashPage .bn-recent-card{
+  background:#1e2329 !important;border:1px solid rgba(255,255,255,.06) !important;
+  border-radius:16px !important;padding:15px 16px !important;box-shadow:none !important;
+}
+[data-theme="light"] #vantaDashPage .bn-recent-card{
+  background:#ffffff !important;border-color:rgba(15,23,42,.07) !important;
+}
+#vantaDashPage .bn-gold-link{color:#f0b90b !important;font-weight:750 !important}
+[data-theme="light"] #vantaDashPage .bn-gold-link{color:#c99400 !important}
 
 /* =========================================================================
    STRICT ADMIN VISIBILITY LOCK — NEVER VISIBLE TO NON-ADMIN USERS

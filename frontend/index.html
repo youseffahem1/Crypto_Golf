@@ -10186,10 +10186,23 @@ async function vantaHandleEntry() {
     if(typeof window.vantaGoPage==='function') window.vantaGoPage('messages');
     else { var b=document.querySelector('[data-page="messages"]'); if(b) b.click(); }
   });
+  function syncEyeIcons(){
+    var hidden=document.body.classList.contains('vanta-hide-balance');
+    var eyeOn='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    var eyeOff='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 18.5c-6.5 0-10-6.5-10-6.5a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4.5c6.5 0 10 6.5 10 6.5a18.5 18.5 0 0 1-2.16 3.19"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+    ['bnTopEye','vdTopEye'].forEach(function(id){
+      var b=$(id);
+      if(b){
+        b.innerHTML=hidden?eyeOff:eyeOn;
+        b.setAttribute('aria-pressed', hidden?'true':'false');
+      }
+    });
+  }
   if($('bnTopEye')) $('bnTopEye').addEventListener('click',function(){
     var cur=document.body.classList.contains('vanta-hide-balance');
     document.body.classList.toggle('vanta-hide-balance', !cur);
     try{ localStorage.setItem('vanta_hide_balance', !cur?'1':'0'); }catch(e){}
+    syncEyeIcons();
   });
   function wireDashBinance(){
     var go=function(p){ if(typeof window.vantaGoPage==='function') window.vantaGoPage(p); else { var b=document.querySelector('[data-page="'+p+'"]'); if(b) b.click(); } };
@@ -10202,7 +10215,9 @@ async function vantaHandleEntry() {
       var cur=document.body.classList.contains('vanta-hide-balance');
       document.body.classList.toggle('vanta-hide-balance', !cur);
       try{ localStorage.setItem('vanta_hide_balance', !cur?'1':'0'); }catch(e){}
+      syncEyeIcons();
     });
+    syncEyeIcons();
     bind('vdDashSendQuick', function(){
       if(typeof window.vantaOpenTransfer==='function') window.vantaOpenTransfer();
       else { var b=$('vdSendBtn'); if(b) b.click(); }
@@ -24469,6 +24484,76 @@ html[data-theme="light"] #vantaTradingPage .vtp-dw{background:#f0f2f5 !important
   #vantaTradingPage .vtp-coin-price{margin-left:auto !important;text-align:right !important}
   #vantaTradingPage .vtp-coin-actions{flex-direction:row !important;width:100% !important;order:4}
   #vantaTradingPage .vtp-inv,#vantaTradingPage .vtp-dw{flex:1 !important;text-align:center !important}
+}
+
+/* =========================================================================
+   HIDE BALANCE PRIVACY OVERRIDE (HIGHEST SPECIFICITY — SHOWS ********)
+   ========================================================================= */
+body.vanta-hide-balance #vantaDashPage .vd-balance-value,
+body.vanta-hide-balance #vantaDashPage .vd-balance-value.bn-bal-num,
+body.vanta-hide-balance #vantaWalletPage .bn-bal-num,
+body.vanta-hide-balance #vantaWalletPage .vwh-total,
+body.vanta-hide-balance #vantaWalletPage .bn-bal-strip .vwh-stat b,
+body.vanta-hide-balance #vantaDashPage .bn-bal-strip .vwh-stat b,
+body.vanta-hide-balance #vantaDashPage #vwdTotal,
+body.vanta-hide-balance #vantaTradingPage .vtp-balance-value,
+body.vanta-hide-balance #vantaTradingPage .vtp-card-value,
+body.vanta-hide-balance #vwdAssets .vwd-asset-usd,
+body.vanta-hide-balance #vwdAssets .vwd-asset-name.has-bal,
+body.vanta-hide-balance #vwdGrid .vwd-asset-usd,
+body.vanta-hide-balance #vwdGrid .vwd-asset-name.has-bal,
+body.vanta-hide-balance #vwdBnMarketList .vwd-asset-usd,
+body.vanta-hide-balance #vwdBnMarketList .vwd-asset-name.has-bal{
+  font-size:0 !important;
+  color:transparent !important;
+  user-select:none !important;
+  filter:none !important;
+}
+body.vanta-hide-balance #vantaDashPage .vd-balance-value *,
+body.vanta-hide-balance #vantaWalletPage .bn-bal-num *,
+body.vanta-hide-balance #vantaWalletPage .vwh-total *{
+  display:none !important;
+}
+body.vanta-hide-balance #vantaDashPage .vd-balance-value::before,
+body.vanta-hide-balance #vantaWalletPage .bn-bal-num::before,
+body.vanta-hide-balance #vantaWalletPage .vwh-total::before,
+body.vanta-hide-balance #vantaTradingPage .vtp-balance-value::before{
+  content:"********";
+  font-size:28px !important;
+  letter-spacing:.12em;
+  color:#eaecef !important;
+  font-weight:850 !important;
+  line-height:1.15;
+}
+body.vanta-hide-balance #vantaWalletPage .bn-bal-strip .vwh-stat b::before,
+body.vanta-hide-balance #vantaDashPage .bn-bal-strip .vwh-stat b::before,
+body.vanta-hide-balance #vantaDashPage #vwdTotal::before,
+body.vanta-hide-balance #vantaTradingPage .vtp-card-value::before,
+body.vanta-hide-balance #vwdAssets .vwd-asset-usd::before,
+body.vanta-hide-balance #vwdAssets .vwd-asset-name.has-bal::before,
+body.vanta-hide-balance #vwdGrid .vwd-asset-usd::before,
+body.vanta-hide-balance #vwdGrid .vwd-asset-name.has-bal::before,
+body.vanta-hide-balance #vwdBnMarketList .vwd-asset-usd::before,
+body.vanta-hide-balance #vwdBnMarketList .vwd-asset-name.has-bal::before{
+  content:"******";
+  font-size:13px !important;
+  letter-spacing:.1em;
+  color:#eaecef !important;
+  font-weight:800 !important;
+}
+html[data-theme="light"] body.vanta-hide-balance #vantaDashPage .vd-balance-value::before,
+html[data-theme="light"] body.vanta-hide-balance #vantaWalletPage .bn-bal-num::before,
+html[data-theme="light"] body.vanta-hide-balance #vantaWalletPage .vwh-total::before,
+html[data-theme="light"] body.vanta-hide-balance #vantaTradingPage .vtp-balance-value::before,
+html[data-theme="light"] body.vanta-hide-balance #vantaWalletPage .bn-bal-strip .vwh-stat b::before,
+html[data-theme="light"] body.vanta-hide-balance #vantaDashPage .bn-bal-strip .vwh-stat b::before,
+html[data-theme="light"] body.vanta-hide-balance #vantaDashPage #vwdTotal::before,
+html[data-theme="light"] body.vanta-hide-balance #vantaTradingPage .vtp-card-value::before,
+html[data-theme="light"] body.vanta-hide-balance #vwdAssets .vwd-asset-usd::before,
+html[data-theme="light"] body.vanta-hide-balance #vwdAssets .vwd-asset-name.has-bal::before,
+html[data-theme="light"] body.vanta-hide-balance #vwdGrid .vwd-asset-usd::before,
+html[data-theme="light"] body.vanta-hide-balance #vwdGrid .vwd-asset-name.has-bal::before{
+  color:#1e2329 !important;
 }
 /* --- TAP-TO-FULLSCREEN TRADING CHART --- */
 #chartCard{cursor:pointer}

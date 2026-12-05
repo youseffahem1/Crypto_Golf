@@ -33,13 +33,48 @@ class TransferError(Exception):
 _QUANT = Decimal("0.00000001")
 
 
-def find_user_by_email(db: Session, email: str):
+_WID_ALPHA = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+
+def coin_wallet_id(base_wallet_id: str, symbol: str) -> str:
+    """Deterministic, unique alphanumeric Wallet ID per (user, coin)."""
+    base = (base_wallet_id or "").strip()
+    sym = (symbol or "GOLF").strip().upper()
+    if not base:
+        return ""
+    s1 = f"{base}:{sym}:1"
+    s2 = f"{sym}:{base}:2"
+    h1 = 2166136261
+    for ch in s1:
+        h1 = ((h1 ^ ord(ch)) * 16777619) & 0xFFFFFFFF
+    h2 = 2166136261
+    for ch in s2:
+        h2 = ((h2 ^ ord(ch)) * 16777619) & 0xFFFFFFFF
+    chars = []
+    v = (h1 << 32) | h2
+    for _ in range(8):
+        chars.append(_WID_ALPHA[v % len(_WID_ALPHA)])
+        v //= len(_WID_ALPHA)
+    return f"{sym}-{''.join(chars)}"
+
+
+def find_user_by_email(db: Session, email: str, expected_symbol: str = None):
     raw = (email or "").strip()
     if not raw:
         return None
     wid = raw.lstrip("#").strip()
     if wid.upper().startswith("ID:"):
         wid = wid[3:].strip()
+    up = wid.upper()
+    if "-" in up:
+        prefix, _, _ = up.partition("-")
+        if expected_symbol and prefix in market_service.SUPPORTED_SYMBOLS and prefix != expected_symbol.upper():
+            raise TransferError(f"This Wallet ID belongs to {prefix}, not {expected_symbol.upper()}")
+        # Match against any user's per-coin Wallet ID
+        users = db.query(models.User).filter(models.User.wallet_id.isnot(None)).all()
+        for u in users:
+            if coin_wallet_id(u.wallet_id, prefix) == up:
+                return u
     if wid:
         by_wid = db.query(models.User).filter_by(wallet_id=wid).first()
         if by_wid:
@@ -97,7 +132,7 @@ def execute_transfer(
         raise TransferError("Amount must be greater than zero")
 
     sender = _account_full(db, sender_id)
-    recipient = find_user_by_email(db, recipient_email)
+    recipient = find_user_by_email(db, recipient_email, expected_symbol=symbol)
     if not recipient or recipient.id == sender.id:
         raise TransferError("Recipient account not found")
 

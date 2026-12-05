@@ -9032,6 +9032,7 @@ async function vantaHandleEntry() {
     </div>
 
     <div class="vwd-pane" id="vwdPaneDeposit">
+      <div class="bn-wid-banner">Your <b id="vwdDepIdSym">GOLF</b> Receive ID: <b id="vwdMyWalletId">--------</b> <button type="button" class="bn-wid-copy" data-copy-wid>Copy ID</button></div>
       <div class="vwd-deposit-hint">Send <b id="vwdDepSym">ABC</b> to this address to top up your wallet</div>
       <div class="vwd-addr-card">
         <canvas class="vwd-qr" id="vwdQr" width="108" height="108"></canvas>
@@ -9049,10 +9050,9 @@ async function vantaHandleEntry() {
     </div>
 
     <div class="vwd-pane" id="vwdPaneSend" hidden>
-      <div class="bn-wid-banner">Your Wallet ID: <b id="vwdMyWalletId">--------</b> <button type="button" class="bn-wid-copy" data-copy-wid>Copy ID</button></div>
       <div class="vwd-field">
         <label for="vwdSendTo">Recipient Wallet ID</label>
-        <input id="vwdSendTo" type="text" inputmode="numeric" placeholder="Enter 8-digit Wallet ID (e.g. 48291037)" autocomplete="off">
+        <input id="vwdSendTo" type="text" placeholder="Enter Wallet ID (e.g. GOLF-4K9M2X7P)" autocomplete="off">
       </div>
       <div class="vwd-field">
         <label for="vwdSendAmt">Amount (<span id="vwdSendSym">BTC</span>)</label>
@@ -9724,6 +9724,8 @@ async function vantaHandleEntry() {
     $('vwdMUsd').textContent=fmtMoney(bal*priceOf(sym));
     $('vwdMNet').textContent=meta.net;
     $('vwdDepSym').textContent=sym;
+    if($('vwdDepIdSym')) $('vwdDepIdSym').textContent=sym;
+    if(typeof window.vantaSyncCoinWalletId==='function') window.vantaSyncCoinWalletId(sym);
     $('vwdSendSym').textContent=sym; $('vwdSendSym2').textContent=sym;
     $('vwdConvFromSym').textContent=sym; $('vwdConvFromSym2').textContent=sym;
     $('vwdSendAvail').textContent=fmtCoin(tradingBalanceFor(sym),sym);
@@ -13774,11 +13776,10 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
 ========================================================== -->
 <div class="vfx-modal" id="vfxTransferModal">
   <section class="vfx-sheet">
-    <div class="vfx-sheet-head"><div><h2>Send Coins</h2><div class="vfx-help">Instant internal transfer using the recipient's Wallet ID. Share your own Wallet ID to receive coins.</div></div><button class="vfx-close" data-vfx-close="vfxTransferModal">✕</button></div>
-    <div class="bn-wid-banner" style="margin-bottom:10px">Your Wallet ID: <b id="vtrMyWalletId">--------</b> <button type="button" class="bn-wid-copy" data-copy-wid>Copy ID</button></div>
+    <div class="vfx-sheet-head"><div><h2>Send Coins</h2><div class="vfx-help">Instant internal transfer using the recipient's coin Wallet ID (e.g. GOLF-4K9M2X7P).</div></div><button class="vfx-close" data-vfx-close="vfxTransferModal">✕</button></div>
     <form class="vfx-form" id="vfxTransferForm">
       <div class="vfx-label">Recipient Wallet ID</div>
-      <input class="vfx-field" id="vtrRecipient" type="text" inputmode="numeric" placeholder="Enter recipient Wallet ID (e.g. 48291037)" autocomplete="off">
+      <input class="vfx-field" id="vtrRecipient" type="text" placeholder="Enter recipient Wallet ID (e.g. GOLF-4K9M2X7P)" autocomplete="off">
       <div class="vm-search-results show" id="vtrRecipResults" style="position:static;box-shadow:none;"></div>
       <div class="vfx-label">Coin</div>
       <select class="vfx-select" id="vtrCoin"></select>
@@ -14043,9 +14044,12 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     try{
       const rows=await vantaApi('/api/users/search?q='+encodeURIComponent(q));
       if(!rows.length){ box.innerHTML='<div class="vm-search-res" style="padding:12px 14px;color:var(--muted);cursor:default">No accounts match.</div>'; box.classList.add('show'); return; }
-      box.innerHTML=rows.slice(0,6).map(u=>
-        '<button type="button" class="vm-search-res" data-id="'+u.id+'" data-wid="'+(u.wallet_id||'')+'" data-email="'+u.email+'">'+
-        '<span>ID: '+(u.wallet_id||'—')+'</span><small>'+(u.label||u.email||'Platform account')+'</small></button>').join('');
+      box.innerHTML=rows.slice(0,6).map(u=>{
+        const sym=($('vtrCoin')?.value||'GOLF').toUpperCase();
+        const cid=(typeof window.vantaCoinWalletId==='function' && u.wallet_id)?window.vantaCoinWalletId(u.wallet_id,sym):(u.wallet_id||'—');
+        return '<button type="button" class="vm-search-res" data-id="'+u.id+'" data-wid="'+cid+'" data-email="'+u.email+'">'+
+        '<span>ID: '+cid+'</span><small>'+(u.label||u.email||'Platform account')+'</small></button>';
+      }).join('');
       box.classList.add('show');
       box.querySelectorAll('.vm-search-res').forEach(b=>b.addEventListener('click',()=>{
         const wid=(b.dataset.wid||'').trim();
@@ -24838,14 +24842,48 @@ body.vta-chart-fs-open{overflow:hidden !important}
     }
   });
 
-  /* Sync & Display Unique Wallet ID across Wallet & Send modals */
-  function paintWalletId(wid){
-    const val = wid || '--------';
-    ['bnMyWalletId','vwdMyWalletId','vtrMyWalletId'].forEach(id=>{
-      const el = document.getElementById(id);
-      if(el) el.textContent = val;
-    });
+  /* Sync & Display Unique Alphanumeric Per-Coin Wallet ID */
+  const WID_ALPHA = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  window.vantaCoinWalletId = function(baseWid, sym){
+    const base = String(baseWid || '').trim();
+    const s = String(sym || 'GOLF').trim().toUpperCase();
+    if(!base) return '--------';
+    const s1 = base + ':' + s + ':1';
+    const s2 = s + ':' + base + ':2';
+    let h1 = 2166136261 >>> 0;
+    for(let i=0;i<s1.length;i++){
+      h1 ^= s1.charCodeAt(i);
+      h1 = Math.imul(h1, 16777619) >>> 0;
+    }
+    let h2 = 2166136261 >>> 0;
+    for(let i=0;i<s2.length;i++){
+      h2 ^= s2.charCodeAt(i);
+      h2 = Math.imul(h2, 16777619) >>> 0;
+    }
+    let v = (BigInt(h1) << 32n) | BigInt(h2);
+    const len = BigInt(WID_ALPHA.length);
+    let out = '';
+    for(let i=0;i<8;i++){
+      out += WID_ALPHA[Number(v % len)];
+      v = v / len;
+    }
+    return s + '-' + out;
+  };
+  let cachedBaseWid = '';
+  function paintWalletId(wid, coinSym){
+    if(wid && wid !== '--------') cachedBaseWid = wid;
+    const base = cachedBaseWid || wid || '';
+    const bnEl = document.getElementById('bnMyWalletId');
+    if(bnEl) bnEl.textContent = base || '--------';
+    const vwdEl = document.getElementById('vwdMyWalletId');
+    if(vwdEl){
+      const activeSym = coinSym || (document.getElementById('vwdDepIdSym')?.textContent) || 'GOLF';
+      vwdEl.textContent = base ? window.vantaCoinWalletId(base, activeSym) : '--------';
+    }
   }
+  window.vantaSyncCoinWalletId = function(sym){
+    paintWalletId(cachedBaseWid, sym);
+  };
   async function syncMyWalletId(){
     try{
       const u = JSON.parse(localStorage.getItem('vanta_user') || 'null');
@@ -24862,8 +24900,8 @@ body.vta-chart-fs-open{overflow:hidden !important}
       }
     }catch(e){}
   }
-  function copyMyWalletId(btn){
-    const el = document.getElementById('bnMyWalletId') || document.getElementById('vtrMyWalletId');
+  function copyMyWalletId(btn, targetId){
+    const el = document.getElementById(targetId || 'vwdMyWalletId') || document.getElementById('bnMyWalletId');
     const wid = (el ? el.textContent : '').trim();
     if(!wid || wid === '--------') return;
     const done = ()=>{
@@ -24880,10 +24918,10 @@ body.vta-chart-fs-open{overflow:hidden !important}
   }
   document.getElementById('bnMyWalletIdBtn')?.addEventListener('click', e=>{
     e.stopPropagation();
-    copyMyWalletId(e.currentTarget.querySelector('span'));
+    copyMyWalletId(e.currentTarget.querySelector('span'), 'bnMyWalletId');
   });
   document.querySelectorAll('[data-copy-wid]').forEach(btn=>{
-    btn.addEventListener('click', e=>{ e.stopPropagation(); copyMyWalletId(btn); });
+    btn.addEventListener('click', e=>{ e.stopPropagation(); copyMyWalletId(btn, 'vwdMyWalletId'); });
   });
   setTimeout(syncMyWalletId, 700);
   setInterval(syncMyWalletId, 15000);

@@ -4053,24 +4053,54 @@ function vantaNativeNotify(title, body) {
 }
 
 let vantaAudioCtx = null;
+let vantaAudioUnlocked = false;
+function vantaUnlockAudio() {
+    try {
+        vantaAudioCtx = vantaAudioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (vantaAudioCtx.state === "suspended") vantaAudioCtx.resume();
+        vantaAudioUnlocked = true;
+    } catch (e) {}
+}
+["pointerdown", "touchstart", "keydown", "click"].forEach(ev => {
+    document.addEventListener(ev, vantaUnlockAudio, { passive: true, once: true });
+});
+
+/* Crisp two-tone metallic bell ding (🛎️) for message & trade notifications */
 function vantaNotifSound() {
     try {
         vantaAudioCtx = vantaAudioCtx || new (window.AudioContext || window.webkitAudioContext)();
         if (vantaAudioCtx.state === "suspended") vantaAudioCtx.resume();
-        const o = vantaAudioCtx.createOscillator();
-        const g = vantaAudioCtx.createGain();
-        o.type = "sine";
-        o.frequency.setValueAtTime(880, vantaAudioCtx.currentTime);
-        o.frequency.exponentialRampToValueAtTime(1760, vantaAudioCtx.currentTime + 0.12);
-        g.gain.setValueAtTime(0.0001, vantaAudioCtx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.14, vantaAudioCtx.currentTime + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, vantaAudioCtx.currentTime + 0.4);
-        o.connect(g);
-        g.connect(vantaAudioCtx.destination);
-        o.start();
-        o.stop(vantaAudioCtx.currentTime + 0.42);
-    } catch (e) { /* audio unlocked only after first user interaction */ }
+        const now = vantaAudioCtx.currentTime;
+        const playBellStrike = (startAt, freq1, freq2, peakGain, dur) => {
+            const g = vantaAudioCtx.createGain();
+            g.gain.setValueAtTime(0.0001, startAt);
+            g.gain.exponentialRampToValueAtTime(peakGain, startAt + 0.012);
+            g.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+            g.connect(vantaAudioCtx.destination);
+
+            const o1 = vantaAudioCtx.createOscillator();
+            o1.type = "sine";
+            o1.frequency.setValueAtTime(freq1, startAt);
+            o1.connect(g);
+            o1.start(startAt);
+            o1.stop(startAt + dur + 0.02);
+
+            const o2 = vantaAudioCtx.createOscillator();
+            o2.type = "triangle";
+            o2.frequency.setValueAtTime(freq2, startAt);
+            const g2 = vantaAudioCtx.createGain();
+            g2.gain.setValueAtTime(0.32, startAt);
+            o2.connect(g2);
+            g2.connect(g);
+            o2.start(startAt);
+            o2.stop(startAt + dur + 0.02);
+        };
+        /* Classic reception/message bell double-chime: D6 -> A6 */
+        playBellStrike(now, 1174.66, 2349.32, 0.22, 0.42);
+        playBellStrike(now + 0.14, 1567.98, 3135.96, 0.20, 0.55);
+    } catch (e) { /* audio unlocked on first user tap */ }
 }
+window.vantaBellSound = vantaNotifSound;
 
 
 /* =========================================================
@@ -8197,6 +8227,9 @@ async function vantaEnterApp() {
 
     if (typeof window.vantaOnboardMaybeShow === "function") {
         Promise.resolve().then(() => window.vantaOnboardMaybeShow()).catch(() => {});
+    }
+    if (typeof window.vantaPollMessagesBell === "function") {
+        setTimeout(() => { try { window.vantaPollMessagesBell(); } catch (e) {} }, 600);
     }
 }
 
@@ -14198,6 +14231,9 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
         if(body && forceScroll) body.dataset.init='0';
         renderBubbleStream(body,msgs,'client');
       }
+      if($('vantaMessagesPage')?.classList.contains('vw-active')){
+        markClientSeen(msgs);
+      }
       return msgs;
     }catch(e){
       const body=$('vmClientBody');
@@ -14217,6 +14253,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
         method:'POST',
         body:JSON.stringify({body:text,guest_id:getGuestId(),guest_name:gname||null})
       });
+      if(typeof window.vantaBellSound==='function') window.vantaBellSound();
       if(inputEl){ inputEl.value=''; inputEl.focus(); }
       clientMsgsSig=''; modalMsgsSig='';
       await loadClientSupport(true);
@@ -14246,6 +14283,9 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
         const body=$('vfxChatBody');
         if(body && forceScroll) body.dataset.init='0';
         renderBubbleStream(body,msgs,'client');
+      }
+      if($('vfxChatModal')?.classList.contains('open')){
+        markClientSeen(msgs);
       }
     }catch(e){}
   }
@@ -14364,6 +14404,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
         method:'POST',
         body:JSON.stringify({body:text})
       });
+      if(typeof window.vantaBellSound==='function') window.vantaBellSound();
       if(inp){ inp.value=''; inp.focus(); }
       adminMsgsSig='';
       await refreshActiveAdminThread(true);
@@ -14426,7 +14467,96 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
   }
   window.vantaRefreshMessages=vantaRefreshMessages;
 
-  /* Live polling every 4s while any chat view is visible */
+  /* Global real-time Message Bell Watcher for ALL users (logged-in, guest, and admin) */
+  function seenKey(){
+    try{
+      const u=JSON.parse(localStorage.getItem('vanta_user')||'null');
+      return 'vanta_seen_msg_'+(u&&u.id?u.id:getGuestId());
+    }catch(e){ return 'vanta_seen_msg_'+getGuestId(); }
+  }
+  function getSeenId(){
+    try{ return Number(localStorage.getItem(seenKey())||0)||0; }catch(e){ return 0; }
+  }
+  function setMsgBadges(count){
+    const n=Number(count)||0;
+    document.querySelectorAll('.nav-item[data-page="messages"], .side-item[data-page="messages"]').forEach(el=>{
+      let b=el.querySelector('.vanta-msg-dot');
+      if(n>0){
+        if(!b){ b=document.createElement('span'); b.className='vanta-msg-dot'; el.appendChild(b); }
+        b.textContent=n>9?'9+':String(n);
+      }else if(b){ b.remove(); }
+    });
+    const fab=$('vfxChatFab');
+    if(fab) fab.classList.toggle('has-unread', n>0);
+  }
+  function markClientSeen(msgs){
+    if(!Array.isArray(msgs)||!msgs.length) return;
+    const maxId=Math.max.apply(null, msgs.map(m=>Number(m.id)||0));
+    if(maxId>0){ try{ localStorage.setItem(seenKey(), String(maxId)); }catch(e){} }
+    setMsgBadges(0);
+  }
+  let lastNotifiedClientId=0;
+  let lastAdminUnread=-1;
+  let pendingLoginBell=false;
+
+  async function pollGlobalMessages(){
+    if(document.hidden) return;
+    if(isAdminUser()){
+      try{
+        const data=await supportApi('/api/messages/support/admin/threads');
+        const unread=Number(data&&data.total_unread)||0;
+        updateAdminUnreadBadges(unread);
+        setMsgBadges(unread);
+        if((lastAdminUnread===-1 && unread>0) || (lastAdminUnread>=0 && unread>lastAdminUnread)){
+          if(typeof window.vantaBellSound==='function') window.vantaBellSound();
+          if(typeof vantaNotify==='function'){
+            vantaNotify({title:'New Client Message',body:unread+(unread===1?' unread message':' unread messages')+' in Support Inbox',type:'info',icon:'🛎️'});
+          }
+        }
+        lastAdminUnread=unread;
+      }catch(e){}
+      return;
+    }
+    try{
+      const gid=getGuestId();
+      const data=await supportApi('/api/messages/support/thread?guest_id='+encodeURIComponent(gid));
+      const msgs=data&&Array.isArray(data.messages)?data.messages:[];
+      const seen=getSeenId();
+      const adminMsgs=msgs.filter(m=>String(m.sender_role||'').toUpperCase()==='ADMIN' && (Number(m.id)||0)>seen);
+      const chatOpen=$('vantaMessagesPage')?.classList.contains('vw-active') || $('vfxChatModal')?.classList.contains('open');
+      if(adminMsgs.length){
+        const newest=adminMsgs[adminMsgs.length-1];
+        const nid=Number(newest.id)||0;
+        setMsgBadges(chatOpen?0:adminMsgs.length);
+        if(nid>lastNotifiedClientId){
+          lastNotifiedClientId=nid;
+          if(typeof window.vantaBellSound==='function') window.vantaBellSound();
+          pendingLoginBell=true;
+          if(typeof vantaNotify==='function'){
+            vantaNotify({title:'New Message from Admin',body:String(newest.body||'').slice(0,90),type:'info',icon:'🛎️'});
+          }
+        }
+        if(chatOpen){
+          markClientSeen(msgs);
+          if($('vantaMessagesPage')?.classList.contains('vw-active')) loadClientSupport(false);
+          if($('vfxChatModal')?.classList.contains('open')) loadModalSupport(false);
+        }
+      }else{
+        setMsgBadges(0);
+      }
+    }catch(e){}
+  }
+  window.vantaPollMessagesBell=pollGlobalMessages;
+
+  /* If browser blocked audio before the user tapped, ring on the very next tap when unread messages exist */
+  document.addEventListener('pointerdown',()=>{
+    if(pendingLoginBell){
+      pendingLoginBell=false;
+      if(typeof window.vantaBellSound==='function') window.vantaBellSound();
+    }
+  },{passive:true});
+
+  /* Live polling every 4s while any chat view is visible + background bell check every 6s */
   setInterval(()=>{
     const msgOpen=$('vantaMessagesPage')?.classList.contains('vw-active');
     const modalOpen=$('vfxChatModal')?.classList.contains('open');
@@ -14438,12 +14568,8 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     if(modalOpen && !isAdminUser()) loadModalSupport(false);
   },4000);
 
-  /* Also refresh unread badge for admin periodically */
-  setInterval(()=>{
-    if(isAdminUser() && $('vantaAdminPage')?.classList.contains('vw-active')){
-      window.vantaPollAdminUnread();
-    }
-  },12000);
+  setTimeout(pollGlobalMessages, 1200);
+  setInterval(pollGlobalMessages, 6000);
 
   /* Wallet "Send" button (replaces Withdraw) — own selector so the generic
      [data-open] handler never intercepts it */
@@ -24069,6 +24195,20 @@ body.vanta-admin .desktop-sidebar .side-item[data-page="admin"]{
   max-height:230px;
   overflow-y:auto;
   -webkit-overflow-scrolling:touch;
+}
+/* Unread message bell badge on Messages nav & chat FAB */
+.vanta-msg-dot{
+  position:absolute;top:2px;right:12%;
+  min-width:16px;height:16px;padding:0 4px;border-radius:99px;
+  background:#f6465d;color:#fff;font-size:9.5px;font-weight:900;
+  display:inline-flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 8px rgba(246,70,93,.55);line-height:1;
+}
+.side-item .vanta-msg-dot{top:50%;right:12px;transform:translateY(-50%)}
+#vfxChatFab.has-unread::after{
+  content:"";position:absolute;top:-2px;right:-2px;width:12px;height:12px;
+  border-radius:50%;background:#f6465d;border:2px solid #12161c;
+  box-shadow:0 0 10px rgba(246,70,93,.8);
 }
 /* --- TAP-TO-FULLSCREEN TRADING CHART --- */
 #chartCard{cursor:pointer}

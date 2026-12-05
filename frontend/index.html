@@ -18076,6 +18076,13 @@ function vtNoteRealized(row){
           sellOpenPositionById(btn.getAttribute('data-exit'));
           return;
         }
+        const dealsToggle=ev.target.closest('[data-deals-toggle]');
+        if(dealsToggle){
+          ev.stopPropagation();
+          window.__vtaDealsExpanded = !window.__vtaDealsExpanded;
+          updatePosCard();
+          return;
+        }
         /* Tap anywhere on the Positions/Summary card (outside buttons/tabs)
            to open the MT5 Full-Screen Monitor; tap again inside it to return. */
         if(!ev.target.closest('button, a, input, select')){
@@ -18521,23 +18528,44 @@ function vtNoteRealized(row){
       }
     }
 
-    /* ---- DEALS: completed deals ---- */
+    /* ---- DEALS: completed deals (1-box tap-to-expand / tap-to-collapse) ---- */
     const dealBox=$('vtaPosDeals');
     if(dealBox){
       const list=vtDeals();
       if(!list.length){
         vtSetRows(dealBox,'<div class="vta-empty">No deals yet.</div>');
       } else {
-        vtSetRows(dealBox, list.map(d=>
-          '<div class="vta-tr">'
-          +'<div class="vta-tc vt-sym">'+esc(d.sym)+'<span class="vt-id">'+esc(String(d.id))+'</span></div>'
-          +'<div class="vta-tc vt-side '+vtSideCls(d.dir)+'">'+vtSide(d.dir)+'</div>'
-          +'<div class="vta-tc vt-vol" data-l="VOL">'+vtVol(d.vol)+'</div>'
-          +'<div class="vta-tc vt-price" data-l="PRICE">'+coinFmt(d.price)+'</div>'
-          +vtPlCell(d.pl)
-          +vtTimeCell(d.at,'TIME',(d.status?String(d.status)+' · ':'')+vtStamp(d.at))
+        const exp=!!window.__vtaDealsExpanded;
+        const first=list[0];
+        let totalPl=0;
+        list.forEach(d=>{ totalPl+=(Number(d.pl)||0); });
+        const plCls=totalPl>0?'up':(totalPl<0?'down':'zero');
+        const plTxt=(totalPl>0?'+':(totalPl<0?'−':''))+money(Math.abs(totalPl));
+        const summaryHtml=
+          '<div class="vta-deals-box'+(exp?' is-open':'')+'" data-deals-toggle role="button" tabindex="0">'
+          +'<div class="vta-deals-head">'
+            +'<div class="vta-deals-hl">'
+              +'<span class="vta-deals-sym">'+esc(first.sym)+'</span>'
+              +'<span class="vta-deals-cnt">'+list.length+(list.length===1?' deal':' deals')+'</span>'
+              +'<span class="vta-deals-sub">Latest '+vtStamp(first.at)+'</span>'
+            +'</div>'
+            +'<div class="vta-deals-hr">'
+              +'<span class="vta-deals-pl '+plCls+'">'+plTxt+'</span>'
+              +'<span class="vta-deals-chev">'+(exp?'▴ Hide':'▾ View all')+'</span>'
+            +'</div>'
           +'</div>'
-        ).join(''));
+          +(exp ? ('<div class="vta-deals-list">'+list.map(d=>
+            '<div class="vta-tr">'
+            +'<div class="vta-tc vt-sym">'+esc(d.sym)+'<span class="vt-id">'+esc(String(d.id))+'</span></div>'
+            +'<div class="vta-tc vt-side '+vtSideCls(d.dir)+'">'+vtSide(d.dir)+'</div>'
+            +'<div class="vta-tc vt-vol" data-l="VOL">'+vtVol(d.vol)+'</div>'
+            +'<div class="vta-tc vt-price" data-l="PRICE">'+coinFmt(d.price)+'</div>'
+            +vtPlCell(d.pl)
+            +vtTimeCell(d.at,'TIME',(d.status?String(d.status)+' · ':'')+vtStamp(d.at))
+            +'</div>'
+          ).join('')+'</div>') : '')
+          +'</div>';
+        vtSetRows(dealBox, summaryHtml);
       }
       if(vantaPosTab==='deals') vtLoadDeals(false);
     }
@@ -24003,6 +24031,43 @@ body:not(.vanta-admin) #vantaAdminPage{
 body.vanta-admin .bottom-nav .nav-item[data-page="admin"],
 body.vanta-admin .desktop-sidebar .side-item[data-page="admin"]{
   display:flex !important;
+}
+
+/* --- COLLAPSIBLE 1-BOX DEALS ACCORDION --- */
+.vta-deals-box{
+  border-radius:14px;
+  border:1px solid var(--line);
+  background:var(--panel-2);
+  overflow:hidden;
+  cursor:pointer;
+  transition:border-color .16s ease,background .16s ease;
+}
+.vta-deals-box:hover{border-color:var(--accent-border)}
+.vta-deals-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:13px 14px;
+}
+.vta-deals-hl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.vta-deals-sym{font-size:15px;font-weight:900;color:var(--text);letter-spacing:.01em}
+.vta-deals-cnt{
+  font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;
+  background:var(--accent-soft);color:var(--accent);
+}
+.vta-deals-sub{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.vta-deals-hr{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.vta-deals-pl{font-size:14.5px;font-weight:900;font-variant-numeric:tabular-nums}
+.vta-deals-pl.up{color:#0ecb81}
+.vta-deals-pl.down{color:#f6465d}
+.vta-deals-pl.zero{color:var(--muted)}
+.vta-deals-chev{
+  font-size:11px;font-weight:800;color:var(--muted);
+  padding:4px 9px;border-radius:8px;background:rgba(255,255,255,.05);
+  white-space:nowrap;
+}
+[data-theme="light"] .vta-deals-chev{background:rgba(15,23,42,.06)}
+.vta-deals-list{
+  border-top:1px solid var(--line);
+  background:var(--panel);
 }
 </style>
 

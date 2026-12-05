@@ -9004,49 +9004,123 @@ async function vantaHandleEntry() {
   </div>
 </section>
 
-<div class="vwd-modal" id="vwdModal" hidden>
-  <div class="vwd-sheet">
+<div class="vwd-modal bn-coin-modal" id="vwdModal" hidden>
+  <div class="vwd-sheet bn-coin-sheet">
 
-    <div class="vwd-sheet-head">
-      <div class="vwd-coin-id">
+    <div class="vwd-sheet-head bn-cs-head">
+      <button type="button" class="bn-cs-back" id="vwdBackBtn" aria-label="Back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="vwd-coin-id bn-cs-id">
         <div class="vwd-logo" id="vwdMLogo"></div>
         <div>
           <div class="vwd-m-sym" id="vwdMSym">BTC</div>
           <div class="vwd-m-name" id="vwdMName">Bitcoin</div>
         </div>
       </div>
-      <button class="vwd-close" id="vwdClose" type="button" aria-label="Close">✕</button>
+      <button class="vwd-close bn-cs-close" id="vwdClose" type="button" aria-label="Close">✕</button>
     </div>
 
-    <div class="vwd-m-quick">
+    <!-- SCREEN 1: BINANCE COIN OVERVIEW (shown first when tapping any coin) -->
+    <div class="bn-ov-wrap" id="vwdOverview">
+      <div class="bn-ov-val-lbl">Est. Total Value</div>
+      <div class="bn-ov-val-row">
+        <b id="vwdOvBal">0</b>
+        <span id="vwdOvUsd">≈ $0.00</span>
+      </div>
+
+      <div class="bn-ov-sec">
+        <div class="bn-ov-sec-title">Allocation</div>
+        <div class="bn-ov-alloc">
+          <div class="bn-ov-ring"><span>100%</span></div>
+          <div class="bn-ov-alloc-mid">Spot</div>
+          <div class="bn-ov-alloc-right">
+            <b id="vwdOvAllocBal">0</b>
+            <span id="vwdOvAllocUsd">≈ $0.00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bn-ov-sec">
+        <div class="bn-ov-sec-head">
+          <span class="bn-ov-sec-title">Spot</span>
+          <span class="bn-ov-chev">›</span>
+        </div>
+        <div class="bn-ov-spot-grid" id="vwdOvSpotGrid"></div>
+      </div>
+
+      <div class="bn-ov-sec">
+        <div class="bn-ov-sec-title">Recommend</div>
+        <div class="bn-ov-rec-grid">
+          <button type="button" class="bn-ov-rec-card" id="vwdOvRecTrade">
+            <div class="bn-ov-rec-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 17l6-6 4 4 6-7"/><path d="M16 8h4v4"/></svg>
+            </div>
+            <div class="bn-ov-rec-txt">Trade <b id="vwdOvRecSym">GOLF</b> live on chart</div>
+            <span class="bn-ov-rec-link">Trade Now</span>
+          </button>
+          <button type="button" class="bn-ov-rec-card" id="vwdOvRecSwap">
+            <div class="bn-ov-rec-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17 3l4 4-4 4"/><path d="M3 7h18"/><path d="M7 21l-4-4 4-4"/><path d="M21 17H3"/></svg>
+            </div>
+            <div class="bn-ov-rec-txt">Convert <b id="vwdOvRecSym2">GOLF</b> to Other Crypto</div>
+            <span class="bn-ov-rec-link">Convert Now</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="bn-ov-foot">
+        <button type="button" class="bn-ov-btn gold" id="vwdOvAddBtn">Add <span id="vwdOvAddSym">GOLF</span></button>
+        <button type="button" class="bn-ov-btn" id="vwdOvSendBtn">Send</button>
+        <button type="button" class="bn-ov-btn" id="vwdOvSwapBtn">Transfer</button>
+      </div>
+    </div>
+
+    <!-- Hidden/compact legacy quick-row + tabs kept for state & static compatibility -->
+    <div class="vwd-m-quick" id="vwdQuickLegacy" hidden>
       <div><label>Wallet Balance</label><b id="vwdMBal">0</b></div>
       <div><label>≈ USD</label><b id="vwdMUsd">$0.00</b></div>
       <div><label>Network</label><b id="vwdMNet">Bitcoin</b></div>
     </div>
 
-    <div class="vwd-tabs" id="vwdTabs">
+    <div class="vwd-tabs" id="vwdTabs" hidden>
       <button class="vwd-tab active" data-tab="deposit" type="button">Deposit</button>
       <button class="vwd-tab" data-tab="withdraw" type="button">Withdraw</button>
       <button class="vwd-tab" data-tab="send" type="button">Send</button>
       <button class="vwd-tab" data-tab="transfer" type="button">Swap</button>
     </div>
 
-    <div class="vwd-pane" id="vwdPaneDeposit">
-      <div class="bn-wid-banner">Your <b id="vwdDepIdSym">GOLF</b> Receive ID: <b id="vwdMyWalletId">--------</b> <button type="button" class="bn-wid-copy" data-copy-wid>Copy ID</button></div>
-      <div class="vwd-deposit-hint">Send <b id="vwdDepSym">ABC</b> to this address to top up your wallet</div>
-      <div class="vwd-addr-card">
-        <canvas class="vwd-qr" id="vwdQr" width="108" height="108"></canvas>
-        <div class="vwd-addr-wrap">
-          <div class="vwd-addr-label">Wallet address</div>
-          <div class="vwd-addr" id="vwdAddr"></div>
-          <button class="vwd-copy" id="vwdCopy" type="button">Copy</button>
+    <!-- SCREEN 3: BINANCE DEPOSIT SCREEN -->
+    <div class="vwd-pane bn-dep-pane" id="vwdPaneDeposit" hidden>
+      <div class="bn-dep-net-card">
+        <div class="bn-dep-net-lbl">Network</div>
+        <div class="bn-dep-net-val"><b id="vwdNetChip">VANTA Market</b></div>
+      </div>
+      <div class="bn-dep-qr-card">
+        <div class="bn-dep-qr-frame">
+          <canvas class="vwd-qr" id="vwdQr" width="148" height="148"></canvas>
+        </div>
+        <div class="bn-dep-addr-row">
+          <div class="bn-dep-addr-col">
+            <div class="vwd-addr-label">Wallet address</div>
+            <div class="bn-dep-wid-main" id="vwdMyWalletId">--------</div>
+            <div class="vwd-addr bn-dep-addr-sub" id="vwdAddr"></div>
+          </div>
+          <div class="bn-dep-copy-col">
+            <button type="button" class="bn-dep-copy-ico" data-copy-wid title="Copy Receive ID" aria-label="Copy Receive ID">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+            <button class="vwd-copy bn-dep-copy-addr" id="vwdCopy" type="button">Copy</button>
+          </div>
         </div>
       </div>
-      <div class="vwd-network-row">
-        <span class="vwd-net-chip" id="vwdNetChip">Network</span>
-        <span class="vwd-warn" id="vwdWarn">Only send <b>ABC</b> on the <b>VANTA Market</b> network.</span>
+      <div class="bn-dep-meta-list">
+        <div><span>Deposit to</span><b>Spot Wallet</b></div>
+        <div><span>Minimum deposit</span><b>&gt;0.01 <span id="vwdDepSym">ABC</span></b></div>
+        <div><span>Credited (Trading enabled)</span><b>1 Confirmation</b></div>
       </div>
-      <div class="vwd-addr-note" id="vwdAddrNote">Double-check the network and address before sending. Sending the wrong asset may result in permanent loss.</div>
+      <div class="vwd-warn bn-dep-warn" id="vwdWarn">Only send <b>ABC</b> on the <b>VANTA Market</b> network.</div>
+      <button type="button" class="bn-dep-share-btn" id="vwdSaveShareBtn">Save and Share Address</button>
     </div>
 
     <div class="vwd-pane" id="vwdPaneSend" hidden>
@@ -9086,6 +9160,32 @@ async function vantaHandleEntry() {
       <div class="vwd-demo-note" id="vwdConvNoteDemo" hidden>Practice mode — this is a simulated conversion and does not touch a backend.</div>
     </div>
 
+  </div>
+</div>
+
+<!-- SCREEN 2: SELECT DEPOSIT METHOD BOTTOM SHEET -->
+<div class="bn-method-backdrop" id="vwdMethodModal" hidden>
+  <div class="bn-method-sheet">
+    <div class="bn-method-handle"></div>
+    <div class="bn-method-title">Select Deposit Method</div>
+    <button type="button" class="bn-method-opt" id="vwdMethodAsset">
+      <span class="bn-method-ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg>
+      </span>
+      <span class="bn-method-txt">
+        <b>Deposit Asset</b>
+        <small>Deposit Crypto or receive via your <span id="vwdMethodSym">GOLF</span> Wallet ID</small>
+      </span>
+    </button>
+    <button type="button" class="bn-method-opt" id="vwdMethodWithdraw">
+      <span class="bn-method-ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m7 10 5-5 5 5"/><path d="M5 21h14"/></svg>
+      </span>
+      <span class="bn-method-txt">
+        <b>Withdraw Asset</b>
+        <small>Send <span id="vwdMethodSym2">GOLF</span> out to an external network address</small>
+      </span>
+    </button>
   </div>
 </div>
 
@@ -9712,6 +9812,15 @@ async function vantaHandleEntry() {
        swap forms. */
     for(var k in tabs){ if(tabs[k]) tabs[k].hidden = (k!==tab); }
     if(tabs[tab]) tabs[tab].hidden=false;
+    var ov=$('vwdOverview');
+    if(ov) ov.hidden=true;
+  }
+  function showCoinOverview(){
+    var ov=$('vwdOverview');
+    var tabs={deposit:$('vwdPaneDeposit'),send:$('vwdPaneSend'),transfer:$('vwdPaneTransfer')};
+    for(var k in tabs){ if(tabs[k]) tabs[k].hidden=true; }
+    if(ov) ov.hidden=false;
+    state.inOverview=true;
   }
   function syncModal(resetInputs){
     var sym=state.activeSym, meta=VWD_META[sym]||{name:sym,net:'Network',dec:4};
@@ -9720,11 +9829,36 @@ async function vantaHandleEntry() {
     $('vwdMName').textContent=meta.name+(isDemo()?' \u00B7 Practice':'');
     /* The quick row is the wallet's own holding for this coin. */
     var bal=walletBalanceFor(sym);
+    var usd=bal*priceOf(sym);
     $('vwdMBal').textContent=fmtCoin(bal,sym);
-    $('vwdMUsd').textContent=fmtMoney(bal*priceOf(sym));
+    $('vwdMUsd').textContent=fmtMoney(usd);
     $('vwdMNet').textContent=meta.net;
+    if($('vwdOvBal')) $('vwdOvBal').textContent=fmtCoin(bal,sym);
+    if($('vwdOvUsd')) $('vwdOvUsd').textContent='\u2248 '+fmtMoney(usd);
+    if($('vwdOvAllocBal')) $('vwdOvAllocBal').textContent=fmtCoin(bal,sym);
+    if($('vwdOvAllocUsd')) $('vwdOvAllocUsd').textContent='\u2248 '+fmtMoney(usd);
+    if($('vwdOvAddSym')) $('vwdOvAddSym').textContent=sym;
+    if($('vwdOvRecSym')) $('vwdOvRecSym').textContent=sym;
+    if($('vwdOvRecSym2')) $('vwdOvRecSym2').textContent=sym;
+    if($('vwdMethodSym')) $('vwdMethodSym').textContent=sym;
+    if($('vwdMethodSym2')) $('vwdMethodSym2').textContent=sym;
+    var spotGrid=$('vwdOvSpotGrid');
+    if(spotGrid){
+      var pairs=[sym,'BTC','ETH'];
+      if(sym==='BTC') pairs=['BTC','GOLF','ETH'];
+      spotGrid.innerHTML=pairs.map(function(ps, idx){
+        var p=priceOf(ps);
+        var pStr=p>=1000?p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):p.toFixed(4);
+        var ch=changeOf(ps); if(ch==null) ch=(idx===0?2.18:(idx===1?1.84:-0.95));
+        var cCls=ch<0?'down':'up';
+        return '<div class="bn-ov-spot-card">'
+          +'<div class="bn-ov-spot-pair"><b>'+ps+'</b>/USDT'+(idx===0?' <i>Hot</i>':'')+'</div>'
+          +'<div class="bn-ov-spot-px">'+pStr+'</div>'
+          +'<div class="bn-ov-spot-chg '+cCls+'">'+(ch>=0?'+':'')+Number(ch).toFixed(2)+'%</div>'
+          +'</div>';
+      }).join('');
+    }
     $('vwdDepSym').textContent=sym;
-    if($('vwdDepIdSym')) $('vwdDepIdSym').textContent=sym;
     if(typeof window.vantaSyncCoinWalletId==='function') window.vantaSyncCoinWalletId(sym);
     $('vwdSendSym').textContent=sym; $('vwdSendSym2').textContent=sym;
     $('vwdConvFromSym').textContent=sym; $('vwdConvFromSym2').textContent=sym;
@@ -9826,10 +9960,67 @@ async function vantaHandleEntry() {
   function openModal(sym, tab){
     state.activeSym=sym||state.activeSym||VWD_WALLET_COINS[0];
     modal.hidden=false;
-    setTab(tab||'deposit');
+    if(!tab || tab==='deposit'){
+      showCoinOverview();
+    }else{
+      state.inOverview=false;
+      setTab(tab);
+    }
     syncModal(true);
   }
-  function closeModal(){ modal.hidden=true; }
+  function closeModal(){
+    modal.hidden=true;
+    var mm=$('vwdMethodModal'); if(mm) mm.hidden=true;
+  }
+  if($('vwdBackBtn')) $('vwdBackBtn').addEventListener('click',function(){
+    if(state.inOverview) closeModal();
+    else showCoinOverview();
+  });
+  if($('vwdOvAddBtn')) $('vwdOvAddBtn').addEventListener('click',function(){
+    var mm=$('vwdMethodModal'); if(mm) mm.hidden=false;
+  });
+  if($('vwdMethodModal')) $('vwdMethodModal').addEventListener('click',function(e){
+    if(e.target===this) this.hidden=true;
+  });
+  if($('vwdMethodAsset')) $('vwdMethodAsset').addEventListener('click',function(){
+    var mm=$('vwdMethodModal'); if(mm) mm.hidden=true;
+    state.inOverview=false;
+    setTab('deposit');
+    syncModal(false);
+  });
+  if($('vwdMethodWithdraw')) $('vwdMethodWithdraw').addEventListener('click',function(){
+    var mm=$('vwdMethodModal'); if(mm) mm.hidden=true;
+    var sym=state.activeSym;
+    closeModal();
+    if(typeof window.vantaShowCoinAddress==='function') window.vantaShowCoinAddress(sym,'withdraw');
+  });
+  if($('vwdOvSendBtn')) $('vwdOvSendBtn').addEventListener('click',function(){
+    state.inOverview=false; setTab('send');
+  });
+  if($('vwdOvSwapBtn')) $('vwdOvSwapBtn').addEventListener('click',function(){
+    state.inOverview=false; setTab('transfer');
+  });
+  if($('vwdOvRecSwap')) $('vwdOvRecSwap').addEventListener('click',function(){
+    state.inOverview=false; setTab('transfer');
+  });
+  if($('vwdOvRecTrade')) $('vwdOvRecTrade').addEventListener('click',function(){
+    closeModal();
+    if(typeof window.vantaGoPage==='function') window.vantaGoPage('trading');
+    else { var b=document.querySelector('[data-page="trading"]'); if(b) b.click(); }
+  });
+  if($('vwdSaveShareBtn')) $('vwdSaveShareBtn').addEventListener('click',function(){
+    var wid=($('vwdMyWalletId')?$('vwdMyWalletId').textContent:'').trim();
+    var addr=($('vwdAddr')?$('vwdAddr').textContent:'').trim();
+    var txt=wid && wid!=='--------' ? wid : addr;
+    if(!txt || txt==='Not Provided Yet') return;
+    if(navigator.share){
+      navigator.share({title:state.activeSym+' Receive ID',text:txt}).catch(function(){});
+    }else if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){
+        var b=$('vwdSaveShareBtn'); b.textContent='Address Copied!'; setTimeout(function(){ b.textContent='Save and Share Address'; },1600);
+      });
+    }
+  });
 
   /* The dashboard's coin cards and its "Move to Wallet" button (.ic-btn) open
      the wallet's own Convert (transfer) tab, because that flow — unlike the
@@ -24585,6 +24776,173 @@ html[data-theme="light"] body.vanta-hide-balance #vwdGrid .vwd-asset-name.has-ba
 }
 html[data-theme="light"] .bn-wid-pill b{color:#1e2329}
 html[data-theme="light"] .bn-wid-banner b{color:#b38300}
+
+/* =========================================================================
+   BINANCE 3-SCREEN COIN DETAIL + SELECT METHOD + DEPOSIT FLOW
+   ========================================================================= */
+.bn-coin-modal{
+  background:rgba(0,0,0,.78) !important;padding:0 !important;
+  align-items:flex-end !important;
+}
+@media(min-width:680px){.bn-coin-modal{align-items:center !important;padding:18px !important}}
+.bn-coin-sheet{
+  background:#12161c !important;color:#eaecef !important;
+  border:1px solid rgba(255,255,255,.07) !important;
+  width:min(520px,100%) !important;max-height:94dvh !important;
+  border-radius:20px 20px 0 0 !important;padding:14px 16px 20px !important;
+  overflow-y:auto !important;display:flex;flex-direction:column;gap:14px;
+}
+@media(min-width:680px){.bn-coin-sheet{border-radius:20px !important}}
+.bn-cs-head{
+  display:flex !important;align-items:center !important;justify-content:space-between !important;
+  gap:10px;padding-bottom:6px;margin-bottom:0 !important;border-bottom:0 !important;
+}
+.bn-cs-back,.bn-cs-close{
+  width:34px;height:34px;border-radius:50%;border:0;
+  background:transparent;color:#eaecef;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.bn-cs-back:hover,.bn-cs-close:hover{background:rgba(255,255,255,.08)}
+.bn-cs-back svg{width:20px;height:20px}
+.bn-cs-id{display:flex;align-items:center;gap:9px;margin-right:auto}
+.bn-cs-id .vwd-logo{width:28px !important;height:28px !important;flex-basis:28px !important;border-radius:50% !important}
+.bn-cs-id .vwd-m-sym{font-size:16px !important;font-weight:800 !important;color:#eaecef !important;line-height:1.1}
+.bn-cs-id .vwd-m-name{font-size:11px !important;color:#848e9c !important}
+
+.bn-ov-wrap{display:flex;flex-direction:column;gap:16px}
+.bn-ov-val-lbl{font-size:12.5px;color:#848e9c;font-weight:600}
+.bn-ov-val-row{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:-10px}
+.bn-ov-val-row b{font-size:30px;font-weight:850;color:#eaecef;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.bn-ov-val-row span{font-size:13.5px;color:#848e9c;font-weight:600;font-variant-numeric:tabular-nums}
+.bn-ov-sec{display:flex;flex-direction:column;gap:10px}
+.bn-ov-sec-head{display:flex;align-items:center;justify-content:space-between}
+.bn-ov-sec-title{font-size:16px;font-weight:800;color:#eaecef}
+.bn-ov-chev{font-size:18px;color:#848e9c}
+.bn-ov-alloc{display:flex;align-items:center;gap:12px;padding:6px 0}
+.bn-ov-ring{
+  width:38px;height:38px;border-radius:50%;border:3px solid #2b6ef6;
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:800;color:#eaecef;flex-shrink:0;
+}
+.bn-ov-alloc-mid{font-size:14.5px;font-weight:700;color:#eaecef;flex:1}
+.bn-ov-alloc-right{text-align:right;display:flex;flex-direction:column;gap:2px}
+.bn-ov-alloc-right b{font-size:14.5px;font-weight:800;color:#eaecef;font-variant-numeric:tabular-nums}
+.bn-ov-alloc-right span{font-size:12px;color:#848e9c;font-variant-numeric:tabular-nums}
+.bn-ov-spot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bn-ov-spot-card{
+  background:#1e2329;border:1px solid rgba(255,255,255,.05);
+  border-radius:12px;padding:11px 10px;min-width:0;
+}
+.bn-ov-spot-pair{font-size:11px;color:#848e9c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bn-ov-spot-pair b{color:#eaecef;font-weight:800}
+.bn-ov-spot-pair i{font-style:normal;font-size:9px;padding:1px 4px;border-radius:4px;background:rgba(240,185,11,.16);color:#f0b90b;font-weight:800}
+.bn-ov-spot-px{font-size:14px;font-weight:800;color:#eaecef;margin-top:6px;font-variant-numeric:tabular-nums}
+.bn-ov-spot-chg{font-size:11.5px;font-weight:750;margin-top:2px;font-variant-numeric:tabular-nums}
+.bn-ov-spot-chg.up{color:#0ecb81}
+.bn-ov-spot-chg.down{color:#f6465d}
+.bn-ov-rec-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bn-ov-rec-card{
+  background:#1e2329;border:1px solid rgba(255,255,255,.05);border-radius:12px;
+  padding:13px 12px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:8px;font-family:inherit;
+}
+.bn-ov-rec-card:hover{background:#232931}
+.bn-ov-rec-ico{
+  width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.06);color:#eaecef;
+  display:flex;align-items:center;justify-content:center;
+}
+.bn-ov-rec-ico svg{width:16px;height:16px}
+.bn-ov-rec-txt{font-size:12.5px;color:#eaecef;line-height:1.38;font-weight:600}
+.bn-ov-rec-link{font-size:12px;color:#f0b90b;font-weight:750;margin-top:auto}
+.bn-ov-foot{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-top:8px;
+  position:sticky;bottom:0;background:#12161c;
+}
+.bn-ov-btn{
+  height:42px;border-radius:10px;border:0;background:#2b3139;color:#eaecef;
+  font-size:13.5px;font-weight:800;cursor:pointer;font-family:inherit;
+}
+.bn-ov-btn.gold{background:#f0b90b;color:#181a20}
+
+/* Select Deposit Method Bottom Sheet */
+.bn-method-backdrop{
+  position:fixed;inset:0;z-index:100900;background:rgba(0,0,0,.62);
+  display:flex;align-items:flex-end;justify-content:center;
+}
+.bn-method-backdrop[hidden]{display:none !important}
+.bn-method-sheet{
+  width:min(520px,100%);background:#1e2329;color:#eaecef;
+  border-radius:20px 20px 0 0;padding:10px 16px calc(22px + env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:12px;border-top:1px solid rgba(255,255,255,.08);
+}
+.bn-method-handle{width:40px;height:4px;border-radius:99px;background:#474d57;margin:0 auto 4px}
+.bn-method-title{font-size:18px;font-weight:850;color:#eaecef}
+.bn-method-opt{
+  display:flex;align-items:center;gap:14px;width:100%;text-align:left;
+  padding:15px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.1);
+  background:#232931;color:#eaecef;cursor:pointer;font-family:inherit;
+}
+.bn-method-opt:hover{border-color:#f0b90b}
+.bn-method-ico{width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.bn-method-ico svg{width:20px;height:20px}
+.bn-method-txt b{display:block;font-size:15.5px;font-weight:800;color:#eaecef}
+.bn-method-txt small{display:block;font-size:12.5px;color:#848e9c;margin-top:3px;line-height:1.4}
+
+/* Deposit Screen */
+.bn-dep-pane{display:flex;flex-direction:column;gap:12px}
+.bn-dep-net-card{
+  background:#1e2329;border:1px solid rgba(255,255,255,.06);
+  border-radius:14px;padding:13px 14px;
+}
+.bn-dep-net-lbl{font-size:12px;color:#848e9c;margin-bottom:4px}
+.bn-dep-net-val b{font-size:15.5px;font-weight:800;color:#eaecef}
+.bn-dep-qr-card{
+  background:#1e2329;border:1px solid rgba(255,255,255,.06);
+  border-radius:16px;padding:18px 14px 14px;display:flex;flex-direction:column;align-items:center;gap:14px;
+}
+.bn-dep-qr-frame{background:#ffffff;padding:10px;border-radius:14px}
+.bn-dep-addr-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px;border-top:1px solid rgba(255,255,255,.06)}
+.bn-dep-addr-col{min-width:0;flex:1}
+.bn-dep-wid-main{font-size:16px;font-weight:850;color:#f0b90b;letter-spacing:.04em;font-variant-numeric:tabular-nums;margin-top:2px}
+.bn-dep-addr-sub{font-size:11.5px !important;color:#848e9c !important;word-break:break-all;margin-top:4px}
+.bn-dep-copy-col{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0}
+.bn-dep-copy-ico{
+  width:38px;height:38px;border-radius:50%;border:0;background:#2b3139;color:#eaecef;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.bn-dep-copy-ico svg{width:18px;height:18px}
+.bn-dep-copy-addr{padding:4px 9px !important;font-size:10.5px !important;border-radius:7px !important}
+.bn-dep-meta-list{display:flex;flex-direction:column;gap:9px;padding:4px 2px;font-size:12.5px}
+.bn-dep-meta-list div{display:flex;justify-content:space-between;gap:10px}
+.bn-dep-meta-list span{color:#848e9c}
+.bn-dep-meta-list b{color:#eaecef;font-weight:750}
+.bn-dep-warn{font-size:11.5px;color:#848e9c}
+.bn-dep-share-btn{
+  width:100%;height:46px;border-radius:11px;border:0;background:#f0b90b;color:#181a20;
+  font-size:15px;font-weight:850;cursor:pointer;font-family:inherit;
+}
+html[data-theme="light"] .bn-coin-sheet,
+html[data-theme="light"] .bn-ov-foot{background:#f5f7fa !important;color:#1e2329 !important}
+html[data-theme="light"] .bn-ov-spot-card,
+html[data-theme="light"] .bn-ov-rec-card,
+html[data-theme="light"] .bn-dep-net-card,
+html[data-theme="light"] .bn-dep-qr-card,
+html[data-theme="light"] .bn-method-sheet,
+html[data-theme="light"] .bn-method-opt{background:#ffffff !important;color:#1e2329 !important;border-color:rgba(15,23,42,.08) !important}
+html[data-theme="light"] .bn-ov-val-row b,
+html[data-theme="light"] .bn-ov-sec-title,
+html[data-theme="light"] .bn-ov-alloc-mid,
+html[data-theme="light"] .bn-ov-alloc-right b,
+html[data-theme="light"] .bn-ov-spot-px,
+html[data-theme="light"] .bn-ov-rec-txt,
+html[data-theme="light"] .bn-cs-id .vwd-m-sym,
+html[data-theme="light"] .bn-cs-back,
+html[data-theme="light"] .bn-cs-close,
+html[data-theme="light"] .bn-dep-meta-list b,
+html[data-theme="light"] .bn-dep-net-val b,
+html[data-theme="light"] .bn-method-title,
+html[data-theme="light"] .bn-method-txt b{color:#1e2329 !important}
+html[data-theme="light"] .bn-ov-btn:not(.gold),
+html[data-theme="light"] .bn-dep-copy-ico{background:#e6e8ec !important;color:#1e2329 !important}
 /* --- TAP-TO-FULLSCREEN TRADING CHART --- */
 #chartCard{cursor:pointer}
 #chartCard.vta-chart-fullscreen{
@@ -24877,7 +25235,7 @@ body.vta-chart-fs-open{overflow:hidden !important}
     if(bnEl) bnEl.textContent = base || '--------';
     const vwdEl = document.getElementById('vwdMyWalletId');
     if(vwdEl){
-      const activeSym = coinSym || (document.getElementById('vwdDepIdSym')?.textContent) || 'GOLF';
+      const activeSym = coinSym || (document.getElementById('vwdMSym')?.textContent) || 'GOLF';
       vwdEl.textContent = base ? window.vantaCoinWalletId(base, activeSym) : '--------';
     }
   }

@@ -2889,6 +2889,7 @@ html[data-theme="light"] #vxLanding .vx-guest{background:#f5f7fa;color:#1e2329}
                 <div class="account-label">My Account <span id="vantaModeTag" class="vanta-mode-tag">LIVE</span></div>
                 <div class="balance" id="balance">$9,992.00</div>
             </button>
+            <div class="vanta-hdr-hello" id="vantaHeaderHello">Hi @Trader 👋</div>
 
             <div class="vanta-account-panel" id="vantaAccountPanel">
                 <div class="vap-head">
@@ -4183,6 +4184,25 @@ function updateSidebarUserEmail() {
     if (sideName) {
         sideName.textContent = nameText;
         sideName.title = nameText;
+    }
+    const helloEl = document.getElementById("vantaHeaderHello");
+    if (helloEl) {
+        let uname = "Guest";
+        try {
+            const u = JSON.parse(localStorage.getItem("vanta_user") || "null");
+            if (u) {
+                const raw = u.username || u.name || u.label || "";
+                if (raw && !String(raw).includes("@")) {
+                    uname = String(raw).trim();
+                } else if (u.email) {
+                    uname = String(u.email).split("@")[0].trim();
+                } else if (raw) {
+                    uname = String(raw).split("@")[0].trim();
+                }
+            }
+        } catch (e) {}
+        if (!uname) uname = "Trader";
+        helloEl.textContent = "Hi @ " + uname + " 👋";
     }
     const badge = document.getElementById("sidebarModeBadge");
     if (badge) {
@@ -10344,9 +10364,9 @@ async function vantaHandleEntry() {
 </style>
 
 <!-- Modern P2P group chat floating control -->
-<button class="vfx-fab" id="vfxChatFab" aria-label="Open P2P community chat" title="P2P Community Chat">
-  <span class="vfx-fab-badge">💬</span>
-  <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M7 18.5 4 21v-4.5A8 8 0 0 1 12 4h1a8 8 0 0 1 7 8v1a8 8 0 0 1-8 8H9"/><path d="M8 11h8M8 15h5"/></svg>
+<button class="vfx-fab" id="vfxChatFab" aria-label="Open support chat" title="Support Chat">
+  <span class="vfx-fab-count" id="vfxFabCount" hidden></span>
+  <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M7 18.5 4 21v-4.5A8 8 0 0 1 12 4h1a8 8 0 0 1 7 8v1a8 8 0 0 1-8 8H9"/><path d="M8 11h8M8 15h5"/></svg>
 </button>
 
 <div class="vfx-modal" id="vfxChatModal">
@@ -14511,15 +14531,21 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
   }
   function setMsgBadges(count){
     const n=Number(count)||0;
+    const label=n>9?'9+':String(n);
     document.querySelectorAll('.nav-item[data-page="messages"], .side-item[data-page="messages"]').forEach(el=>{
       let b=el.querySelector('.vanta-msg-dot');
       if(n>0){
         if(!b){ b=document.createElement('span'); b.className='vanta-msg-dot'; el.appendChild(b); }
-        b.textContent=n>9?'9+':String(n);
+        b.textContent=label;
       }else if(b){ b.remove(); }
     });
     const fab=$('vfxChatFab');
+    const fc=$('vfxFabCount');
     if(fab) fab.classList.toggle('has-unread', n>0);
+    if(fc){
+      if(n>0){ fc.textContent=label; fc.hidden=false; }
+      else{ fc.textContent=''; fc.hidden=true; }
+    }
   }
   function markClientSeen(msgs){
     if(!Array.isArray(msgs)||!msgs.length) return;
@@ -24232,20 +24258,57 @@ body.vanta-admin .desktop-sidebar .side-item[data-page="admin"]{
   overflow-y:auto;
   -webkit-overflow-scrolling:touch;
 }
-/* Unread message bell badge on Messages nav & chat FAB */
+/* Unread message bell badge on Messages nav & chat FAB (Facebook-style red pill) */
 .vanta-msg-dot{
-  position:absolute;top:2px;right:12%;
-  min-width:16px;height:16px;padding:0 4px;border-radius:99px;
-  background:#f6465d;color:#fff;font-size:9.5px;font-weight:900;
+  position:absolute;top:0px;right:10%;
+  min-width:19px;height:17px;padding:0 5px;border-radius:999px;
+  background:#fa383e;color:#ffffff;font-size:10.5px;font-weight:900;
   display:inline-flex;align-items:center;justify-content:center;
-  box-shadow:0 2px 8px rgba(246,70,93,.55);line-height:1;
+  border:2px solid #181a20;
+  box-shadow:0 2px 8px rgba(250,56,62,.5);line-height:1;
 }
-.side-item .vanta-msg-dot{top:50%;right:12px;transform:translateY(-50%)}
-#vfxChatFab.has-unread::after{
-  content:"";position:absolute;top:-2px;right:-2px;width:12px;height:12px;
-  border-radius:50%;background:#f6465d;border:2px solid #12161c;
-  box-shadow:0 0 10px rgba(246,70,93,.8);
+[data-theme="light"] .vanta-msg-dot{border-color:#ffffff}
+.side-item .vanta-msg-dot{top:50%;right:12px;transform:translateY(-50%);border:0}
+#vfxChatFab{
+  background:linear-gradient(145deg,#2b3139,#1e2329) !important;
+  color:#eaecef !important;
+  border:1px solid rgba(255,255,255,.12) !important;
+  border-radius:50% !important;
+  box-shadow:0 10px 28px rgba(0,0,0,.45) !important;
+  overflow:visible !important;
 }
+[data-theme="light"] #vfxChatFab{
+  background:linear-gradient(145deg,#ffffff,#f0f2f5) !important;
+  color:#1e2329 !important;
+  border-color:rgba(15,23,42,.12) !important;
+  box-shadow:0 8px 24px rgba(15,23,42,.14) !important;
+}
+#vfxChatFab .vfx-fab-badge,
+#vfxChatFab.has-unread::after{display:none !important;content:none !important}
+.vfx-fab-count{
+  position:absolute;top:-5px;right:-6px;z-index:2;
+  min-width:25px;height:21px;padding:0 6px;border-radius:999px;
+  background:#fa383e;color:#ffffff;
+  font-size:12px;font-weight:900;line-height:1;letter-spacing:-.02em;
+  display:inline-flex;align-items:center;justify-content:center;
+  border:2.5px solid #12161c;
+  box-shadow:0 4px 12px rgba(250,56,62,.55);
+  pointer-events:none;
+}
+.vfx-fab-count[hidden]{display:none !important}
+[data-theme="light"] .vfx-fab-count{border-color:#f5f7fa}
+
+/* Header Username Greeting (shown on Home/Wallet/etc., hidden during active coin trade) */
+.vanta-hdr-hello{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:14.5px;font-weight:800;color:#eaecef;
+  letter-spacing:-.01em;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-width:190px;
+  padding:4px 6px;
+}
+[data-theme="light"] .vanta-hdr-hello{color:#1e2329}
+body.vanta-in-coin-trade .vanta-hdr-hello{display:none !important}
+
 /* Hide header MY ACCOUNT balance pill outside active coin trading */
 body:not(.vanta-in-coin-trade) #vantaAccountBtn2{
   display:none !important;

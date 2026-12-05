@@ -3957,19 +3957,20 @@ function formatTime(seconds) {
 }
 
 
+let __vantaMiniToastTimer = 0;
 function showToast(message) {
-
-    /* Every notification across the whole site (errors, demo/account
-       switches, timeframe changes, resets, coin buys, invests, ...) uses
-       the exact same clear Apple-style banner as trade results — nothing
-       is silently stuck in a tiny fading pill anymore. */
-    vantaNotify({
-        title: "VANTA TRADE",
-        body: String(message),
-        type: "info",
-        icon: "V"
-    });
-
+    /* Quiet, non-intrusive micro-pill for routine UI actions (themes, copy,
+       filters, timeframe, etc.) — no giant banner, no sound, auto-fades. */
+    try {
+        const t = document.getElementById("toast");
+        if (t) {
+            t.textContent = String(message || "");
+            t.classList.add("show");
+            clearTimeout(__vantaMiniToastTimer);
+            __vantaMiniToastTimer = setTimeout(() => { t.classList.remove("show"); }, 2100);
+            return;
+        }
+    } catch (e) {}
 }
 
 function showResultToast(won, amount, direction) {

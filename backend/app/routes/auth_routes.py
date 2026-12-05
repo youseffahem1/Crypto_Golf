@@ -12,6 +12,18 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 _EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 
+def _ensure_wallet_id(db: Session, user: models.User) -> models.User:
+    if user and not user.wallet_id:
+        for _ in range(10):
+            cand = models.gen_wallet_id()
+            if not db.query(models.User).filter_by(wallet_id=cand).first():
+                user.wallet_id = cand
+                db.commit()
+                db.refresh(user)
+                break
+    return user
+
+
 @router.post("/signup", response_model=schemas.TokenOut)
 def signup(payload: schemas.SignupRequest, db: Session = Depends(get_db)):
     email = payload.email.strip().lower()
@@ -22,7 +34,11 @@ def signup(payload: schemas.SignupRequest, db: Session = Depends(get_db)):
     if existing:
         raise HTTPException(status_code=400, detail="An account with this email already exists")
 
-    user = models.User(email=email, password_hash=hash_password(payload.password), label=payload.label)
+    wid = models.gen_wallet_id()
+    while db.query(models.User).filter_by(wallet_id=wid).first():
+        wid = models.gen_wallet_id()
+
+    user = models.User(email=email, wallet_id=wid, password_hash=hash_password(payload.password), label=payload.label)
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -42,6 +58,7 @@ def login(payload: schemas.LoginRequest, db: Session = Depends(get_db)):
     user = db.query(models.User).filter_by(email=email).first()
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Incorrect email or password")
+    _ensure_wallet_id(db, user)
 
     token = create_access_token(user.id)
     return schemas.TokenOut(access_token=token, user=user)
@@ -49,7 +66,8 @@ def login(payload: schemas.LoginRequest, db: Session = Depends(get_db)):
 
 @router.get("/me", response_model=schemas.UserOut)
 def me(db: Session = Depends(get_db), user_id: str = Depends(get_current_user_id)):
-    return db.query(models.User).filter_by(id=user_id).first()
+    user = db.query(models.User).filter_by(id=user_id).first()
+    return _ensure_wallet_id(db, user)
 
 
 @router.post("/change-password")

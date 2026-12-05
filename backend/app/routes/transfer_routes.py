@@ -14,9 +14,12 @@ def create_transfer(
     db: Session = Depends(get_db),
     user_id: str = Depends(get_current_user_id),
 ):
+    recipient = (payload.recipient_id or payload.recipient_email or "").strip()
+    if not recipient:
+        raise HTTPException(status_code=400, detail="Enter the recipient Wallet ID")
     try:
         tx = transfer_service.execute_transfer(
-            db, user_id, payload.recipient_email, payload.symbol, payload.amount, payload.note
+            db, user_id, recipient, payload.symbol, payload.amount, payload.note
         )
     except transfer_service.TransferError as e:
         raise HTTPException(status_code=400, detail=str(e))

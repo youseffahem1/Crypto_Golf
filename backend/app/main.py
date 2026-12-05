@@ -198,6 +198,31 @@ def _migrate():
     # row is simply "no PIN set yet" and no data is read, rewritten or removed.
     _add_column("users", "pin_hash", "VARCHAR(255)")
     _add_column("users", "pin_code", "VARCHAR(16)")
+    _add_column("users", "wallet_id", "VARCHAR(24)")
+    try:
+        db_tmp = database.SessionLocal()
+        try:
+            existing_ids = {
+                r[0] for r in db_tmp.query(models.User.wallet_id).filter(models.User.wallet_id.isnot(None)).all()
+                if r[0]
+            }
+            missing = db_tmp.query(models.User).filter(
+                (models.User.wallet_id.is_(None)) | (models.User.wallet_id == "")
+            ).all()
+            for u in missing:
+                wid = models.gen_wallet_id()
+                while wid in existing_ids:
+                    wid = models.gen_wallet_id()
+                existing_ids.add(wid)
+                u.wallet_id = wid
+            if missing:
+                db_tmp.commit()
+        finally:
+            db_tmp.close()
+        with database.engine.begin() as conn:
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_wallet_id ON users (wallet_id)"))
+    except Exception as e:
+        logging.warning(f"[migrate] wallet_id backfill skipped: {e}")
 
     # --- Realized profit classification --------------------------------------
     # trades.profit_moved marks a winning trade whose profit has already been

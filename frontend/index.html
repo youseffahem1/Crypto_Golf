@@ -8919,7 +8919,7 @@ async function vantaHandleEntry() {
       <div class="vwh-balance bn-bal-card">
         <div class="bn-bal-head">
           <span class="vwh-label bn-bal-lbl">Est. Total Value (USD)</span>
-          <span class="bn-live-tag"><i></i> LIVE</span>
+          <button type="button" class="bn-wid-pill" id="bnMyWalletIdBtn" title="Copy your Wallet ID">ID: <b id="bnMyWalletId">--------</b> <span>Copy</span></button>
         </div>
         <div class="vwh-total bn-bal-num" id="vwhBalance">$0.00</div>
         <div class="bn-bal-acts">
@@ -9049,9 +9049,10 @@ async function vantaHandleEntry() {
     </div>
 
     <div class="vwd-pane" id="vwdPaneSend" hidden>
+      <div class="bn-wid-banner">Your Wallet ID: <b id="vwdMyWalletId">--------</b> <button type="button" class="bn-wid-copy" data-copy-wid>Copy ID</button></div>
       <div class="vwd-field">
-        <label for="vwdSendTo">Recipient email (Vanta account)</label>
-        <input id="vwdSendTo" type="email" placeholder="friend@vanta.example" autocomplete="off">
+        <label for="vwdSendTo">Recipient Wallet ID</label>
+        <input id="vwdSendTo" type="text" inputmode="numeric" placeholder="Enter 8-digit Wallet ID (e.g. 48291037)" autocomplete="off">
       </div>
       <div class="vwd-field">
         <label for="vwdSendAmt">Amount (<span id="vwdSendSym">BTC</span>)</label>
@@ -9857,7 +9858,7 @@ async function vantaHandleEntry() {
     var email=($('vwdSendTo').value||'').trim();
     var amt=parseFloat($('vwdSendAmt').value);
     var note=($('vwdSendNote').value||'').trim();
-    if(!email){ toast('Enter the recipient email (a Vanta account).'); return; }
+    if(!email){ toast('Enter the recipient Wallet ID.'); return; }
     if(!(amt>0)){ toast('Enter a valid amount.'); return; }
     var avail=tradingBalanceFor(sym);
     if(amt>avail+1e-9){
@@ -13773,10 +13774,11 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
 ========================================================== -->
 <div class="vfx-modal" id="vfxTransferModal">
   <section class="vfx-sheet">
-    <div class="vfx-sheet-head"><div><h2>Send Coins</h2><div class="vfx-help">Internal transfer from your trading balance to another platform account's trading balance. Recipients are found by account email — external wallet addresses are not supported on this platform.</div></div><button class="vfx-close" data-vfx-close="vfxTransferModal">✕</button></div>
+    <div class="vfx-sheet-head"><div><h2>Send Coins</h2><div class="vfx-help">Instant internal transfer using the recipient's Wallet ID. Share your own Wallet ID to receive coins.</div></div><button class="vfx-close" data-vfx-close="vfxTransferModal">✕</button></div>
+    <div class="bn-wid-banner" style="margin-bottom:10px">Your Wallet ID: <b id="vtrMyWalletId">--------</b> <button type="button" class="bn-wid-copy" data-copy-wid>Copy ID</button></div>
     <form class="vfx-form" id="vfxTransferForm">
-      <div class="vfx-label">Recipient</div>
-      <input class="vfx-field" id="vtrRecipient" type="text" placeholder="Recipient account email" autocomplete="off">
+      <div class="vfx-label">Recipient Wallet ID</div>
+      <input class="vfx-field" id="vtrRecipient" type="text" inputmode="numeric" placeholder="Enter recipient Wallet ID (e.g. 48291037)" autocomplete="off">
       <div class="vm-search-results show" id="vtrRecipResults" style="position:static;box-shadow:none;"></div>
       <div class="vfx-label">Coin</div>
       <select class="vfx-select" id="vtrCoin"></select>
@@ -14042,12 +14044,13 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
       const rows=await vantaApi('/api/users/search?q='+encodeURIComponent(q));
       if(!rows.length){ box.innerHTML='<div class="vm-search-res" style="padding:12px 14px;color:var(--muted);cursor:default">No accounts match.</div>'; box.classList.add('show'); return; }
       box.innerHTML=rows.slice(0,6).map(u=>
-        '<button type="button" class="vm-search-res" data-id="'+u.id+'" data-email="'+u.email+'">'+
-        '<span>'+u.email+'</span><small>'+(u.label||'Platform account')+'</small></button>').join('');
+        '<button type="button" class="vm-search-res" data-id="'+u.id+'" data-wid="'+(u.wallet_id||'')+'" data-email="'+u.email+'">'+
+        '<span>ID: '+(u.wallet_id||'—')+'</span><small>'+(u.label||u.email||'Platform account')+'</small></button>').join('');
       box.classList.add('show');
       box.querySelectorAll('.vm-search-res').forEach(b=>b.addEventListener('click',()=>{
-        vtrRecipient={id:b.dataset.id,email:b.dataset.email};
-        const input=$('vtrRecipient'); if(input)input.value=b.dataset.email;
+        const wid=(b.dataset.wid||'').trim();
+        vtrRecipient={id:b.dataset.id,email:wid||b.dataset.email};
+        const input=$('vtrRecipient'); if(input)input.value=wid||b.dataset.email;
         box.innerHTML=''; box.classList.remove('show');
       }));
     }catch(e){ box.classList.remove('show'); }
@@ -14063,7 +14066,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     e.preventDefault();
     const email=vtrRecipient? vtrRecipient.email : ($('vtrRecipient')?.value||'').trim();
     const sym=$('vtrCoin')?.value||'USDT', amount=Number($('vtrAmount')?.value), note=($('vtrNote')?.value||'').trim();
-    if(!email){ toast('Enter the recipient account email.'); return; }
+    if(!email){ toast('Enter the recipient Wallet ID.'); return; }
     if(!amount||amount<=0){ $('vtrAmount')?.focus(); return; }
     if(!window.__vantaTransferUnlocked){
       if(typeof window.vantaRequirePin==='function'){
@@ -24555,6 +24558,29 @@ html[data-theme="light"] body.vanta-hide-balance #vwdGrid .vwd-asset-usd::before
 html[data-theme="light"] body.vanta-hide-balance #vwdGrid .vwd-asset-name.has-bal::before{
   color:#1e2329 !important;
 }
+
+/* Wallet ID Pill & Copy Banner */
+.bn-wid-pill{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 10px;border-radius:999px;
+  background:rgba(240,185,11,.12);border:1px solid rgba(240,185,11,.3);
+  color:#f0b90b;font-size:11.5px;font-weight:750;cursor:pointer;font-family:inherit;
+}
+.bn-wid-pill b{font-variant-numeric:tabular-nums;letter-spacing:.04em;color:#eaecef}
+.bn-wid-pill span{font-size:10px;opacity:.85;text-transform:uppercase}
+.bn-wid-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:9px 12px;border-radius:11px;margin-bottom:10px;
+  background:rgba(240,185,11,.08);border:1px solid rgba(240,185,11,.25);
+  font-size:12.5px;color:#848e9c;font-weight:650;
+}
+.bn-wid-banner b{color:#f0b90b;font-size:14px;font-weight:850;letter-spacing:.05em;font-variant-numeric:tabular-nums}
+.bn-wid-copy{
+  border:0;background:#f0b90b;color:#181a20;border-radius:7px;
+  padding:4px 10px;font-size:11px;font-weight:850;cursor:pointer;
+}
+html[data-theme="light"] .bn-wid-pill b{color:#1e2329}
+html[data-theme="light"] .bn-wid-banner b{color:#b38300}
 /* --- TAP-TO-FULLSCREEN TRADING CHART --- */
 #chartCard{cursor:pointer}
 #chartCard.vta-chart-fullscreen{
@@ -24811,6 +24837,56 @@ body.vta-chart-fs-open{overflow:hidden !important}
       if(typeof resizeCanvas === 'function') setTimeout(resizeCanvas, 30);
     }
   });
+
+  /* Sync & Display Unique Wallet ID across Wallet & Send modals */
+  function paintWalletId(wid){
+    const val = wid || '--------';
+    ['bnMyWalletId','vwdMyWalletId','vtrMyWalletId'].forEach(id=>{
+      const el = document.getElementById(id);
+      if(el) el.textContent = val;
+    });
+  }
+  async function syncMyWalletId(){
+    try{
+      const u = JSON.parse(localStorage.getItem('vanta_user') || 'null');
+      if(u && u.wallet_id){
+        paintWalletId(u.wallet_id);
+        return;
+      }
+      if(typeof vantaToken === 'function' && vantaToken() && typeof vantaApi === 'function'){
+        const me = await vantaApi('/api/auth/me');
+        if(me && me.wallet_id){
+          paintWalletId(me.wallet_id);
+          if(u){ u.wallet_id = me.wallet_id; localStorage.setItem('vanta_user', JSON.stringify(u)); }
+        }
+      }
+    }catch(e){}
+  }
+  function copyMyWalletId(btn){
+    const el = document.getElementById('bnMyWalletId') || document.getElementById('vtrMyWalletId');
+    const wid = (el ? el.textContent : '').trim();
+    if(!wid || wid === '--------') return;
+    const done = ()=>{
+      if(!btn) return;
+      const prev = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(()=>{ btn.textContent = prev; }, 1400);
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(wid).then(done, done);
+    }else{
+      done();
+    }
+  }
+  document.getElementById('bnMyWalletIdBtn')?.addEventListener('click', e=>{
+    e.stopPropagation();
+    copyMyWalletId(e.currentTarget.querySelector('span'));
+  });
+  document.querySelectorAll('[data-copy-wid]').forEach(btn=>{
+    btn.addEventListener('click', e=>{ e.stopPropagation(); copyMyWalletId(btn); });
+  });
+  setTimeout(syncMyWalletId, 700);
+  setInterval(syncMyWalletId, 15000);
 
   /* Tap-to-Fullscreen on Trading Chart (#chartCard): tap to expand, tap again to return */
   const chartCard = document.getElementById('chartCard');

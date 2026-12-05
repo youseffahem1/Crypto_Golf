@@ -34,28 +34,37 @@ _QUANT = Decimal("0.00000001")
 
 
 def find_user_by_email(db: Session, email: str):
-    normalized = (email or "").strip().lower()
-    if not normalized:
+    raw = (email or "").strip()
+    if not raw:
         return None
+    wid = raw.lstrip("#").strip()
+    if wid.upper().startswith("ID:"):
+        wid = wid[3:].strip()
+    if wid:
+        by_wid = db.query(models.User).filter_by(wallet_id=wid).first()
+        if by_wid:
+            return by_wid
+    normalized = raw.lower()
     return db.query(models.User).filter_by(email=normalized).first()
 
 
 def search_users(db: Session, query: str, limit: int = 8) -> list:
-    """Public lookup for sending coins / starting a chat. Only ever returns
-    identity fields (id, email, label) — never balances. Matches email
-    prefixes (before the @ is typed too) and label fragments."""
+    """Public lookup for sending coins / starting a chat. Matches Wallet ID,
+    email prefixes, and label fragments."""
     if not query:
         return []
-    term = query.strip().lower()
+    raw = query.strip()
+    term = raw.lower()
     q = db.query(models.User).filter(
         or_(
+            models.User.wallet_id.like(f"%{raw}%"),
             models.User.email.like(f"%{term}%"),
             models.User.label.ilike(f"%{term}%"),
         )
     )
     rows = q.limit(limit).all()
     return [
-        {"id": u.id, "email": u.email, "label": u.label}
+        {"id": u.id, "wallet_id": u.wallet_id, "email": u.email, "label": u.label}
         for u in rows
     ]
 

@@ -22,6 +22,7 @@ class ChangePasswordRequest(BaseModel):
 
 class UserOut(BaseModel):
     id: str
+    wallet_id: Optional[str] = None
     email: str
     label: Optional[str] = None
     is_admin: bool
@@ -365,12 +366,14 @@ class WalletPinResetRequest(BaseModel):
 
 class UserSearchOut(BaseModel):
     id: str
+    wallet_id: Optional[str] = None
     email: str
     label: Optional[str] = None
 
 
 class TransferRequest(BaseModel):
-    recipient_email: str
+    recipient_email: Optional[str] = None
+    recipient_id: Optional[str] = None
     symbol: str
     amount: float = Field(gt=0)
     note: Optional[str] = Field(default=None, max_length=200)

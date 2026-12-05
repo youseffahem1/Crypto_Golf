@@ -1,5 +1,6 @@
 import uuid
 import enum
+import random
 from datetime import datetime
 
 from sqlalchemy import Column, String, Float, Boolean, DateTime, ForeignKey, Enum, Integer, Text, Numeric, UniqueConstraint, false
@@ -12,10 +13,15 @@ def gen_id():
     return str(uuid.uuid4())
 
 
+def gen_wallet_id():
+    return str(random.SystemRandom().randint(10000000, 99999999))
+
+
 class User(Base):
     __tablename__ = "users"
 
     id = Column(String, primary_key=True, default=gen_id)
+    wallet_id = Column(String(24), nullable=True, unique=True, index=True, default=gen_wallet_id)
     email = Column(String, nullable=False, unique=True, index=True)
     password_hash = Column(String, nullable=False)
     # The account's 4–5 digit Wallet PIN, stored ONLY as a bcrypt hash — the

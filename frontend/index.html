@@ -8893,15 +8893,12 @@ async function vantaHandleEntry() {
     <section class="vwd-ops-card bn-mkt-card">
       <div class="bn-cat-tabs" id="bnCatTabs">
         <button type="button" class="bn-cat-tab on" data-bn-tab="assets">My Assets</button>
-        <button type="button" class="bn-cat-tab" data-bn-tab="hot">Hot</button>
-        <button type="button" class="bn-cat-tab" data-bn-tab="markets">Markets</button>
-        <button type="button" class="bn-cat-tab" data-bn-tab="gainers">Gainers</button>
-        <button type="button" class="bn-cat-tab" data-bn-tab="new">New</button>
+        <button type="button" class="bn-cat-tab" data-bn-tab="invested">Invested</button>
+        <button type="button" class="bn-cat-tab" data-bn-tab="gainers">Top Gainers</button>
       </div>
       <div class="bn-sub-tabs">
-        <span class="bn-sub-tab on">Crypto</span>
-        <span class="bn-sub-tab">Spot</span>
-        <span class="bn-sub-tab">Platform</span>
+        <span class="bn-sub-tab on">Platform Coins</span>
+        <span class="bn-sub-tab">Invested</span>
       </div>
       <div class="vwd-bn-cols" aria-hidden="true">
         <span>Name</span>
@@ -8910,7 +8907,7 @@ async function vantaHandleEntry() {
       </div>
       <div class="vwd-assets" id="vwdAssets"></div>
       <div class="bn-mkt-list" id="vwdBnMarketList" hidden></div>
-      <button type="button" class="bn-view-more" id="bnViewMoreBtn">View more</button>
+      <button type="button" class="bn-view-more" id="bnViewMoreBtn" hidden>View all invested</button>
       <div class="vwd-demo-note" id="vwdOpsNote" hidden>Practice mode — operations are simulated until you log in.</div>
     </section>
 
@@ -9467,6 +9464,7 @@ async function vantaHandleEntry() {
   function render(){
     var items=[], total=0, holdings=0;
     VWD_ORDER.forEach(function(sym, idx){
+      if(sym==='GOLF'||sym==='ABC'||sym==='NOVA') return;
       var meta=VWD_META[sym]||{name:sym,net:'Network',dec:4};
       var walletBal=walletBalanceFor(sym);
       var tradingBal=tradingBalanceFor(sym);
@@ -9577,7 +9575,7 @@ async function vantaHandleEntry() {
     for(var k in tabs){ if(tabs[k]) tabs[k].hidden = (k!==tab); }
     if(tabs[tab]) tabs[tab].hidden=false;
   }
-  function syncModal(){
+  function syncModal(resetInputs){
     var sym=state.activeSym, meta=VWD_META[sym]||{name:sym,net:'Network',dec:4};
     $('vwdMLogo').outerHTML=logoHtml(sym).replace('class="vwd-logo','id="vwdMLogo" class="vwd-logo');
     $('vwdMSym').textContent=sym;
@@ -9593,10 +9591,15 @@ async function vantaHandleEntry() {
     $('vwdSendAvail').textContent=fmtCoin(tradingBalanceFor(sym),sym);
     $('vwdConvAvail').textContent=fmtCoin(walletBalanceFor(sym),sym);
     $('vwdConvFrom').value=sym+' \u2014 '+meta.name;
-    $('vwdSendTo').value=''; $('vwdSendAmt').value=''; $('vwdSendNote').value='';
-    $('vwdConvAmt').value='';
+    /* Only reset user-typed form fields when opening/switching coins, NEVER on background price/balance syncs! */
+    if(resetInputs===true){
+      $('vwdSendTo').value=''; $('vwdSendAmt').value=''; $('vwdSendNote').value='';
+      $('vwdConvAmt').value='';
+    }
+    var prevTo=$('vwdConvTo')?$('vwdConvTo').value:'';
     var opts=''; VWD_ORDER.forEach(function(o){ if(o!==sym) opts+='<option value="'+o+'">'+o+' \u2014 '+esc((VWD_META[o]||{}).name||'')+'</option>'; });
     $('vwdConvTo').innerHTML=opts;
+    if(!resetInputs && prevTo && prevTo!==sym){ $('vwdConvTo').value=prevTo; }
     fillDeposit();
     updateRate();
     $('vwdSendNoteDemo').hidden=!isDemo();
@@ -9684,7 +9687,7 @@ async function vantaHandleEntry() {
     state.activeSym=sym||state.activeSym||VWD_WALLET_COINS[0];
     modal.hidden=false;
     setTab(tab||'deposit');
-    syncModal();
+    syncModal(true);
   }
   function closeModal(){ modal.hidden=true; }
 
@@ -9955,14 +9958,21 @@ async function vantaHandleEntry() {
     if(!mktEl||!aEl) return;
     if(bnActiveTab==='assets'){
       aEl.hidden=false; mktEl.hidden=true;
-      if(vmBtn) vmBtn.textContent='View more markets';
+      if(vmBtn) vmBtn.hidden=true;
       return;
     }
     aEl.hidden=true; mktEl.hidden=false;
-    if(vmBtn) vmBtn.textContent='Back to My Assets';
-    var pool=['GOLF','BNB','BTC','ETH','SOL','XRP','ABC','NOVA','DOGE','ADA','TRX','LTC','LINK'];
-    if(bnActiveTab==='hot') pool=['GOLF','BNB','BTC','ETH','SOL','XRP','ABC','NOVA'];
-    else if(bnActiveTab==='new') pool=['GOLF','NOVA','ABC','SOL','LINK','ADA'];
+    if(vmBtn){ vmBtn.hidden=false; vmBtn.textContent='Back to My Assets'; }
+    /* Wallet ONLY shows our platform coins (GOLF, ABC, NOVA) plus any extra invested coin with balance > 0.
+       Normal coins (USDT, BTC, ETH, BNB, LTC, TRX...) live exclusively on the Dashboard. */
+    var pool=['GOLF','ABC','NOVA'];
+    try{
+      var wb=window.vantaWalletBalances||{};
+      Object.keys(wb).forEach(function(k){
+        var s=String(k||'').toUpperCase();
+        if(s && pool.indexOf(s)<0 && Number(wb[k])>0) pool.push(s);
+      });
+    }catch(e){}
     var rows=pool.map(function(sym){
       var meta=VWD_META[sym]||{name:sym};
       var px=priceOf(sym);
@@ -9971,13 +9981,19 @@ async function vantaHandleEntry() {
       var usd=bal*px;
       return {sym:sym, meta:meta, px:px, ch:ch, bal:bal, usd:usd};
     });
+    if(bnActiveTab==='invested') rows=rows.filter(function(r){ return r.bal>0; });
     if(bnActiveTab==='gainers') rows.sort(function(a,b){ return b.ch-a.ch; });
+    else rows.sort(function(a,b){ return (b.usd-a.usd)||(b.bal-a.bal); });
+    if(!rows.length){
+      mktEl.innerHTML='<div style="padding:26px 12px;text-align:center;color:#848e9c;font-size:13px">No invested platform coins yet. Move profit to your wallet or swap into GOLF, ABC, or NOVA.</div>';
+      return;
+    }
     mktEl.innerHTML=rows.map(function(r){
       var chCls=r.ch<0?'down':'up';
       var chTxt=(r.ch>=0?'+':'')+r.ch.toFixed(2)+'%';
-      var isHot=(r.sym==='GOLF'||r.sym==='BNB'||r.sym==='BTC'||r.sym==='ETH');
+      var isHot=(r.sym==='GOLF'||r.bal>0);
       var subLine=r.bal>0?(fmtCoin(r.bal,r.sym)+' '+r.sym):esc(r.meta.name);
-      var midSub=r.bal>0?fmtMoney(r.usd):('$'+bnFmtPx(r.px));
+      var midSub=fmtMoney(r.usd);
       return '<button type="button" class="vwd-asset bn-mkt-row" data-mkt-sym="'+r.sym+'">'+
         '<span class="vwd-bn-left">'+
           '<span class="vwd-asset-logo">'+logoHtml(r.sym)+'</span>'+
@@ -13820,7 +13836,6 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     }catch(err){ toast(err.message||'Transfer failed'); }
     finally{ if(btn)btn.disabled=false; }
   });
-  $('vtrRecipResults')?.addEventListener('click',e=>{ const b=e.target.closest('[data-email]'); if(b)b.click&&b.click(); });
 
   /* ---------------- WALLET SPLIT ----------------
      This renders the WALLET page's two coin groups, so every figure comes
@@ -23738,6 +23753,23 @@ body.vta-mt5-open{overflow:hidden !important}
   .bottom-nav .nav-item[data-action="send"] .nav-label{
     color:#848e9c !important;font-weight:600 !important;
   }
+}
+
+/* =========================================================================
+   STRICT ADMIN VISIBILITY LOCK — NEVER VISIBLE TO NON-ADMIN USERS
+   ========================================================================= */
+body:not(.vanta-admin) [data-page="admin"],
+body:not(.vanta-admin) [data-admin],
+body:not(.vanta-admin) .bottom-nav .nav-item[data-page="admin"],
+body:not(.vanta-admin) .desktop-sidebar .side-item[data-page="admin"],
+body:not(.vanta-admin) #vantaAdminPage{
+  display:none !important;
+  visibility:hidden !important;
+  pointer-events:none !important;
+}
+body.vanta-admin .bottom-nav .nav-item[data-page="admin"],
+body.vanta-admin .desktop-sidebar .side-item[data-page="admin"]{
+  display:flex !important;
 }
 </style>
 

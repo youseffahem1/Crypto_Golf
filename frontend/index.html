@@ -3538,15 +3538,6 @@ html[data-theme="light"] #vxLanding .vx-msg{color:#1e40af}
         <div class="nav-label">Home</div>
     </button>
 
-    <button class="nav-item" data-page="trading">
-        <div class="nav-icon">
-            <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                <path d="M4 18V6M10 18V10M16 18V4M22 18V8"/>
-            </svg>
-        </div>
-        <div class="nav-label">Trading</div>
-    </button>
-
     <button class="nav-item" data-page="wallet">
         <div class="nav-icon">
             <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -8813,7 +8804,7 @@ async function vantaHandleEntry() {
         </button>
       </div>
       <div class="bn-seg-pill" role="tablist" aria-label="Mode switch">
-        <button type="button" class="bn-seg-btn" id="bnSegExchange">Exchange</button>
+        <button type="button" class="bn-seg-btn" id="bnSegExchange">Trade</button>
         <button type="button" class="bn-seg-btn active" id="bnSegWallet">Wallet</button>
       </div>
       <div class="bn-top-right">
@@ -13461,7 +13452,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
         </button>
       </div>
       <div class="bn-seg-pill" role="tablist" aria-label="Mode switch">
-        <button type="button" class="bn-seg-btn active" id="vdSegExchange">Exchange</button>
+        <button type="button" class="bn-seg-btn active" id="vdSegExchange">Trade</button>
         <button type="button" class="bn-seg-btn" id="vdSegWallet">Wallet</button>
       </div>
       <div class="bn-top-right">
@@ -24069,6 +24060,26 @@ body.vanta-admin .desktop-sidebar .side-item[data-page="admin"]{
   border-top:1px solid var(--line);
   background:var(--panel);
 }
+.vta-pane .vta-scroll{
+  max-height:230px;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+}
+/* --- TAP-TO-FULLSCREEN TRADING CHART --- */
+#chartCard{cursor:pointer}
+#chartCard.vta-chart-fullscreen{
+  position:fixed !important;inset:0 !important;z-index:100700 !important;
+  width:100vw !important;height:100dvh !important;max-width:100vw !important;max-height:100dvh !important;
+  margin:0 !important;border-radius:0 !important;border:0 !important;
+  padding:max(12px,env(safe-area-inset-top)) 10px max(12px,env(safe-area-inset-bottom)) !important;
+  background:var(--bg,#0b0e14) !important;
+  display:flex !important;flex-direction:column !important;
+}
+#chartCard.vta-chart-fullscreen .chart-wrap,
+#chartCard.vta-chart-fullscreen canvas{
+  flex:1 1 auto !important;height:100% !important;min-height:0 !important;
+}
+body.vta-chart-fs-open{overflow:hidden !important}
 </style>
 
 <!-- iOS MT5-Style Full-Screen Live Trade Monitor -->
@@ -24303,7 +24314,28 @@ body.vanta-admin .desktop-sidebar .side-item[data-page="admin"]{
     if(e.key === 'Escape' && overlay.classList.contains('open')){
       window.vantaToggleMt5Fullscreen(false);
     }
+    const cc = document.getElementById('chartCard');
+    if(e.key === 'Escape' && cc && cc.classList.contains('vta-chart-fullscreen')){
+      cc.classList.remove('vta-chart-fullscreen');
+      document.body.classList.remove('vta-chart-fs-open');
+      if(typeof resizeCanvas === 'function') setTimeout(resizeCanvas, 30);
+    }
   });
+
+  /* Tap-to-Fullscreen on Trading Chart (#chartCard): tap to expand, tap again to return */
+  const chartCard = document.getElementById('chartCard');
+  if(chartCard){
+    chartCard.addEventListener('click', e=>{
+      if(e.target.closest('button, a, input, select')) return;
+      const on = chartCard.classList.toggle('vta-chart-fullscreen');
+      document.body.classList.toggle('vta-chart-fs-open', on);
+      if(typeof resizeCanvas === 'function'){
+        setTimeout(resizeCanvas, 20);
+        setTimeout(resizeCanvas, 120);
+      }
+      if(typeof paintChartFast === 'function') setTimeout(paintChartFast, 40);
+    });
+  }
 })();
 </script>
 </body>

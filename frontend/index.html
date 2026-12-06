@@ -14050,9 +14050,9 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     <!-- Binance Normal Coins Card (USDT, BTC, ETH, BNB, LTC, TRX, SOL, XRP...) -->
     <section class="vwd-dash bn-mkt-card vwd-ops-card">
       <div class="bn-cat-tabs">
-        <span class="bn-cat-tab on">My Wallets</span>
-        <span class="bn-cat-tab">Crypto</span>
-        <span class="bn-cat-tab">Spot</span>
+        <span class="bn-cat-tab on" id="bnTabWallets" role="button" tabindex="0" style="cursor:pointer">My Wallets</span>
+        <span class="bn-cat-tab" id="bnTabCrypto" role="button" tabindex="0" style="cursor:pointer">Crypto</span>
+        <span class="bn-cat-tab" id="bnTabSpot" role="button" tabindex="0" style="cursor:pointer">Spot</span>
         <span class="vwd-live bn-dash-live-pill" id="vwLastUpdate" hidden style="margin-left:auto">Live</span>
       </div>
       <div class="bn-sub-tabs">
@@ -14402,6 +14402,8 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
 
   /* Coin actions (Deposit / Transfer / Swap) live in each wallet card's
      modal — tap any coin (e.g. USDT) in "My Wallets" to open it. */
+  $('bnTabCrypto')?.addEventListener('click',()=>{ if(window.vantaSetPage) window.vantaSetPage('wallet'); });
+  $('bnTabSpot')?.addEventListener('click',()=>{ if(window.vantaSetPage) window.vantaSetPage('trading'); });
   $('vdChartLink')?.addEventListener('click',()=>setPage('trading'));
   $('vdSendBtn')?.addEventListener('click',()=>{
     if(typeof window.vantaOpenTransfer==='function') window.vantaOpenTransfer();

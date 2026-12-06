@@ -2796,15 +2796,14 @@ html[data-theme="light"] #vxLanding .vx-guest{background:#f5f7fa;color:#1e2329}
                     <span class="side-item-indicator" aria-hidden="true"></span>
                 </button>
 
-                <button class="side-item" data-action="send" type="button">
+                <button class="side-item" data-page="notifications" type="button">
                     <span class="side-item-icon">
                         <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path d="M12 19V5"/>
-                            <path d="M5.5 11.5 12 5l6.5 6.5"/>
-                            <path d="M5 19h14"/>
+                            <path d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
+                            <path d="M10 21h4"/>
                         </svg>
                     </span>
-                    <span class="side-item-label">Send</span>
+                    <span class="side-item-label">Notification</span>
                     <span class="side-item-indicator" aria-hidden="true"></span>
                 </button>
 
@@ -3398,6 +3397,20 @@ html[data-theme="light"] #vxLanding .vx-guest{background:#f5f7fa;color:#1e2329}
     <!-- =====================================================
          HISTORY PAGE — Trading / Wallet / Chat
     ====================================================== -->
+    <section class="vanta-history-page" id="vantaNotificationsPage" aria-label="Notifications">
+      <div class="vhp-inner">
+        <div class="vhp-tabs" id="vnpTabs">
+          <button class="vhp-tab active" data-ntab="all" type="button">All</button>
+          <button class="vhp-tab" data-ntab="debit" type="button">Sent (Debit)</button>
+          <button class="vhp-tab" data-ntab="credit" type="button">Received (Credit)</button>
+        </div>
+        <div class="vhp-head">
+          <div class="vhp-title">Notifications</div>
+        </div>
+        <div class="vhp-panel" id="vnpPanel"><div class="vd-empty">Loading…</div></div>
+      </div>
+    </section>
+
     <section class="vanta-history-page" id="vantaHistoryPage" aria-label="History">
       <div class="vhp-inner">
         <div class="vhp-tabs">
@@ -3566,15 +3579,14 @@ html[data-theme="light"] #vxLanding .vx-guest{background:#f5f7fa;color:#1e2329}
         <div class="nav-label">Messages</div>
     </button>
 
-    <button class="nav-item" data-action="send">
+    <button class="nav-item" data-page="notifications" type="button">
         <div class="nav-icon">
             <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                <path d="M12 19V5"/>
-                <path d="M5.5 11.5 12 5l6.5 6.5"/>
-                <path d="M5 19h14"/>
+                <path d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
+                <path d="M10 21h4"/>
             </svg>
         </div>
-        <div class="nav-label">Send</div>
+        <div class="nav-label">Notification</div>
     </button>
 
     <button class="nav-item" data-page="settings" type="button">
@@ -14117,14 +14129,15 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
   };
 
   /* ---------------- PAGE ROUTER ---------------- */
-  const PAGES=['dashboard','trading','wallet','messages','history','settings','admin'];
+  const PAGES=['dashboard','trading','wallet','messages','notifications','history','settings','admin'];
   const dashPage=$('vantaDashPage'), walletPage=$('vantaWalletPage'), msgPage=$('vantaMessagesPage'), adminPage=$('vantaAdminPage');
-  const tradingPage=$('vantaTradingPage'), historyPage=$('vantaHistoryPage');
+  const tradingPage=$('vantaTradingPage'), historyPage=$('vantaHistoryPage'), notifPage=$('vantaNotificationsPage');
   const mainEl=document.querySelector('.main');
   function setPage(page){
     dashPage?.classList.toggle('vw-active',page==='dashboard');
     walletPage?.classList.toggle('vw-active',page==='wallet');
     msgPage?.classList.toggle('vw-active',page==='messages');
+    notifPage?.classList.toggle('vw-active',page==='notifications');
     historyPage?.classList.toggle('vw-active',page==='history');
     document.getElementById('vantaSettingsPage')?.classList.toggle('vw-active',page==='settings');
     document.getElementById('vantaAdminPage')?.classList.toggle('vw-active',page==='admin');
@@ -14145,6 +14158,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     if(page==='wallet'){ if(window.vantaRefreshWalletSplit) window.vantaRefreshWalletSplit(); refreshCoinPricesInWallet(); }
     if(page==='dashboard'){ if(typeof refreshBalance==='function') refreshBalance(); renderDashboardTransfers(); refreshGolfCard(); }
     if(page==='messages'){ if(window.vantaRefreshMessages) window.vantaRefreshMessages(false); }
+    if(page==='notifications'){ if(window.vantaRefreshNotifications) window.vantaRefreshNotifications(); }
     if(page==='settings'){ if(window.vantaRefreshSettings) window.vantaRefreshSettings(); }
     if(page==='admin'){ if(window.vantaAdminRefresh) window.vantaAdminRefresh(); }
     if(page==='trading'||page==='history'){ if(window.vantaRenderTradingPage) window.vantaRenderTradingPage(page); }
@@ -14959,10 +14973,19 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     function setBellBadge(count){
       const dot=$('vantaNotifBellDot');
       const n=Number(count)||0;
+      const label=n>9?'9+':String(n);
       try{ localStorage.setItem(unreadKey(), String(n)); }catch(e){}
-      if(!dot) return;
-      if(n>0){ dot.textContent=n>9?'9+':String(n); dot.hidden=false; }
-      else{ dot.textContent=''; dot.hidden=true; }
+      if(dot){
+        if(n>0){ dot.textContent=label; dot.hidden=false; }
+        else{ dot.textContent=''; dot.hidden=true; }
+      }
+      document.querySelectorAll('.nav-item[data-page="notifications"], .side-item[data-page="notifications"]').forEach(el=>{
+        let b=el.querySelector('.vanta-msg-dot');
+        if(n>0){
+          if(!b){ b=document.createElement('span'); b.className='vanta-msg-dot'; el.appendChild(b); }
+          b.textContent=label;
+        }else if(b){ b.remove(); }
+      });
     }
     function fmtAmt(v){
       const n=Number(v)||0;
@@ -15011,9 +15034,54 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
       }
       return true;
     }
+    let activeNTab='all';
+    async function renderNotificationsPage(){
+      const panel=$('vnpPanel'); if(!panel) return;
+      setBellBadge(0);
+      if(!vantaToken()){
+        panel.innerHTML='<div class="vd-empty">Log in to view your transfer &amp; receive notifications.</div>';
+        return;
+      }
+      panel.innerHTML='<div class="vd-empty">Loading…</div>';
+      try{
+        const h=await vantaApi('/api/transfer/history');
+        const rows=[];
+        if(h){
+          (h.sent||[]).forEach(t=>rows.push({kind:'debit',id:t.id,symbol:t.symbol,amount:t.amount,party:t.other_email||'Vanta user',note:t.note,at:t.created_at}));
+          (h.received||[]).forEach(t=>rows.push({kind:'credit',id:t.id,symbol:t.symbol,amount:t.amount,party:t.other_email||'Vanta user',note:t.note,at:t.created_at}));
+        }
+        rows.sort((a,b)=>Date.parse(String(b.at).endsWith('Z')?b.at:b.at+'Z')-Date.parse(String(a.at).endsWith('Z')?a.at:a.at+'Z'));
+        const filtered=activeNTab==='all'?rows:rows.filter(r=>r.kind===activeNTab);
+        if(!filtered.length){
+          panel.innerHTML='<div class="vd-empty">No transfer or receive transactions yet.</div>';
+          return;
+        }
+        panel.innerHTML=filtered.map(r=>{
+          const isCredit=r.kind==='credit';
+          const sign=isCredit?'+':'−';
+          const title=(isCredit?'Credit • Received from ':'Debit • Sent to ')+esc(r.party);
+          const meta=esc(r.symbol||'')+(r.note?' • '+esc(r.note):'');
+          return '<div class="vh-item">'
+            +'<div class="vh-badge '+(isCredit?'up':'down')+'">'+(isCredit?'↘':'↗')+'</div>'
+            +'<div class="vh-main"><div class="vh-title2">'+title+'</div><div class="vh-meta">'+meta+'</div></div>'
+            +'<div class="vh-right"><div class="vh-val '+(isCredit?'up':'down')+'">'+sign+fmtAmt(r.amount)+' '+esc(r.symbol||'')+'</div><div class="vh-time">'+timeAgo(r.at)+'</div></div>'
+            +'</div>';
+        }).join('');
+      }catch(e){
+        panel.innerHTML='<div class="vd-empty">Could not load notifications.</div>';
+      }
+    }
+    window.vantaRefreshNotifications=renderNotificationsPage;
+    document.querySelectorAll('#vnpTabs .vhp-tab').forEach(tab=>tab.addEventListener('click',()=>{
+      document.querySelectorAll('#vnpTabs .vhp-tab').forEach(t=>t.classList.toggle('active',t===tab));
+      activeNTab=tab.dataset.ntab||'all';
+      renderNotificationsPage();
+    }));
+
     window.vantaRecordTransferNotif=function(entry){
       if(!entry) return;
       pushNotif(entry, false);
+      if(notifPage?.classList.contains('vw-active')) renderNotificationsPage();
     };
     window.vantaToggleNotifPanel=function(){
       const p=$('vantaNotifPanel'); if(!p) return;

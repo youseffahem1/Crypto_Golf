@@ -168,17 +168,18 @@ def _send_via_smtp(
 def _send_via_gmail_script(
     recipient: str,
     subject: str,
-    html_body: str,
+    html_body: Optional[str],
     text_body: Optional[str],
 ) -> bool:
     global _last_email_error
     payload = {
         "to": recipient,
         "subject": subject,
-        "htmlBody": html_body,
         "textBody": text_body or "",
         "senderName": config.EMAIL_FROM_NAME,
     }
+    if html_body:
+        payload["htmlBody"] = html_body
     if config.GMAIL_SCRIPT_SECRET:
         payload["secret"] = config.GMAIL_SCRIPT_SECRET
     try:
@@ -228,7 +229,9 @@ def send_email(
         return False
 
     if _is_script_configured():
-        return _send_via_gmail_script(recipient, subject, html_body, text_body)
+        # Send clean plain-text via Gmail Apps Script so personal @gmail.com
+        # senders avoid automated-HTML spam filtering and land in Inbox.
+        return _send_via_gmail_script(recipient, subject, None, text_body)
 
     if _is_smtp_configured():
         return _send_via_smtp(recipient, subject, html_body, text_body, to_name)
@@ -406,9 +409,10 @@ def send_verification_code_email(to_email: str, code: str, expires_minutes: int 
     )
 
     text_body = (
+        f"Hello,\n\n"
         f"Your {config.EMAIL_FROM_NAME} verification code is: {code}\n\n"
-        f"This code expires in {expires_minutes} minutes.\n"
-        f"If you did not request this code, you can safely ignore this email.\n"
+        f"This code is valid for {expires_minutes} minutes.\n"
+        f"If you did not request this, you can ignore this message.\n"
     )
 
     return send_email(

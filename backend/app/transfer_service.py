@@ -122,10 +122,15 @@ def execute_transfer(
     symbol: str,
     amount: float,
     note: str = None,
+    source: str = "trading",
 ) -> models.Transfer:
     symbol = (symbol or "").upper()
     if symbol not in market_service.SUPPORTED_SYMBOLS:
         raise TransferError("Unsupported coin for transfer")
+
+    src = (source or "trading").strip().lower()
+    if src not in ("trading", "wallet"):
+        raise TransferError("Invalid transfer source")
 
     amount_dec = Decimal(str(float(amount))).quantize(_QUANT, rounding=ROUND_DOWN)
     if amount_dec <= 0:
@@ -155,18 +160,31 @@ def execute_transfer(
     except Exception:
         db.rollback()  # SQLite fallback
 
-    balance = swap_service.get_balance(db, sender, symbol)
-    if _dec(balance) < amount_dec:
-        raise TransferError(
-            f"Insufficient {symbol} in your trading balance — you can send at most "
-            f"{_dec(balance).normalize():f} {symbol}."
+    if src == "wallet":
+        balance = swap_service.get_wallet_balance(db, sender, symbol)
+        if _dec(balance) < amount_dec:
+            raise TransferError(
+                f"Insufficient {symbol} in your wallet balance — you can send at most "
+                f"{_dec(balance).normalize():f} {symbol}."
+            )
+        swap_service.set_wallet_balance(db, sender, symbol, float(_dec(balance) - amount_dec))
+        swap_service.set_wallet_balance(
+            db, recipient, symbol,
+            float(_dec(swap_service.get_wallet_balance(db, recipient, symbol)) + amount_dec),
         )
+    else:
+        balance = swap_service.get_balance(db, sender, symbol)
+        if _dec(balance) < amount_dec:
+            raise TransferError(
+                f"Insufficient {symbol} in your trading balance — you can send at most "
+                f"{_dec(balance).normalize():f} {symbol}."
+            )
 
-    swap_service.set_balance(db, sender, symbol, float(_dec(balance) - amount_dec))
-    swap_service.set_balance(
-        db, recipient, symbol,
-        float(_dec(swap_service.get_balance(db, recipient, symbol)) + amount_dec),
-    )
+        swap_service.set_balance(db, sender, symbol, float(_dec(balance) - amount_dec))
+        swap_service.set_balance(
+            db, recipient, symbol,
+            float(_dec(swap_service.get_balance(db, recipient, symbol)) + amount_dec),
+        )
 
     tx = models.Transfer(
         sender_id=sender.id,

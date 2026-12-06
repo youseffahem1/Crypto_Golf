@@ -19,7 +19,8 @@ def create_transfer(
         raise HTTPException(status_code=400, detail="Enter the recipient Wallet ID")
     try:
         tx = transfer_service.execute_transfer(
-            db, user_id, recipient, payload.symbol, payload.amount, payload.note
+            db, user_id, recipient, payload.symbol, payload.amount, payload.note,
+            source=payload.source,
         )
     except transfer_service.TransferError as e:
         raise HTTPException(status_code=400, detail=str(e))

@@ -9131,7 +9131,7 @@ async function vantaHandleEntry() {
       <div class="vwd-field">
         <label for="vwdSendAmt">Amount (<span id="vwdSendSym">BTC</span>)</label>
         <input id="vwdSendAmt" type="number" min="0" step="any" placeholder="0.00000000" inputmode="decimal" autocomplete="off">
-        <div class="vwd-field-foot">Available in trading: <b id="vwdSendAvail">0</b> <span id="vwdSendSym2">BTC</span></div>
+        <div class="vwd-field-foot">Available in wallet: <b id="vwdSendAvail">0</b> <span id="vwdSendSym2">BTC</span></div>
       </div>
       <div class="vwd-field">
         <label for="vwdSendNote">Note (optional)</label>
@@ -9870,7 +9870,7 @@ async function vantaHandleEntry() {
     if(typeof window.vantaSyncCoinWalletId==='function') window.vantaSyncCoinWalletId(sym);
     $('vwdSendSym').textContent=sym; $('vwdSendSym2').textContent=sym;
     $('vwdConvFromSym').textContent=sym; $('vwdConvFromSym2').textContent=sym;
-    $('vwdSendAvail').textContent=fmtCoin(tradingBalanceFor(sym),sym);
+    $('vwdSendAvail').textContent=fmtCoin(walletBalanceFor(sym),sym);
     $('vwdConvAvail').textContent=fmtCoin(walletBalanceFor(sym),sym);
     $('vwdConvFrom').value=sym+' \u2014 '+meta.name;
     /* Only reset user-typed form fields when opening/switching coins, NEVER on background price/balance syncs! */
@@ -10077,27 +10077,23 @@ async function vantaHandleEntry() {
     var note=($('vwdSendNote').value||'').trim();
     if(!email){ toast('Enter the recipient Wallet ID.'); return; }
     if(!(amt>0)){ toast('Enter a valid amount.'); return; }
-    var avail=tradingBalanceFor(sym);
+    var avail=walletBalanceFor(sym);
     if(amt>avail+1e-9){
-      toast('Insufficient '+sym+' in your trading balance (you have '+fmtCoin(avail,sym)+').');
+      toast('Insufficient '+sym+' in your wallet balance (you have '+fmtCoin(avail,sym)+').');
       return;
     }
     if(isDemo()){
       var m=practice();
-      if(sym==='USDT'){
-        demoBalance=Math.max(0,(Number(demoBalance)||0)-amt);
-        if(typeof vantaSaveDemoBalance==='function') vantaSaveDemoBalance();
-      } else {
-        m[sym]=Math.max(0,(Number(m[sym])||0)-amt);
-      }
+      var wallet=practiceWallet();
+      wallet[sym]=Math.max(0,(Number(wallet[sym])||0)-amt);
       practiceSave(m);
       afterChange(); closeModal();
       window.vantaShowTransferReceipt({amount:amt,symbol:sym,recipient:email,note:note,practice:true});
       return;
     }
-    if(!hasToken()){ toast('Log in to send from your trading balance \u2014 or use Practice mode.'); return; }
+    if(!hasToken()){ toast('Log in to send from your wallet \u2014 or use Practice mode.'); return; }
     btn.disabled=true; var old=btn.textContent; btn.textContent='Sending\u2026';
-    vantaApi('/api/transfer',{method:'POST',body:JSON.stringify({recipient_email:email,symbol:sym,amount:amt,note:note||null})})
+    vantaApi('/api/transfer',{method:'POST',body:JSON.stringify({recipient_email:email,symbol:sym,amount:amt,note:note||null,source:'wallet'})})
       .then(function(r){ try{ refreshBalance(); }catch(e){} afterChange(); closeModal(); window.vantaShowTransferReceipt({id:r.id,amount:r.amount||amt,symbol:r.symbol||sym,recipient:email,note:r.note||note,status:r.status,created_at:r.created_at}); })
       .catch(function(e){ toast(e.message||'Transfer failed.'); })
       .finally(function(){ btn.disabled=false; btn.textContent=old; state.busy=false; });

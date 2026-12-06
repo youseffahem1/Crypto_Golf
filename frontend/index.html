@@ -13998,7 +13998,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
         <button class="bn-act-btn vd-btn-swap" id="vdSwapBtn" type="button">Swap</button>
         <button class="bn-act-btn" id="vdDashSendQuick" type="button">Send</button>
       </div>
-      <div class="bn-bal-strip bn-dash-stats">
+      <div class="bn-bal-strip bn-dash-stats" hidden>
         <div class="vwh-stat"><span>Portfolio</span><b id="vwdTotal">$0.00</b></div>
         <div class="vwh-stat"><span>Holdings</span><b id="vwdHoldings">0</b></div>
         <div class="vwh-stat"><span>Active</span><b id="vwdHoldingsCount">0 assets</b></div>
@@ -18469,24 +18469,6 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr) !important}
     try{
       const balCard=q('.vd-balance');
       if(!balCard) return;
-      if(!$('vdaStats')){
-        const s=document.createElement('div'); s.id='vdaStats'; s.className='vda-stats';
-        s.innerHTML='<div class="vda-stat"><span>Total (USDT value)</span><b id="vdaTotal">$0.00</b></div>'
-          +'<div class="vda-stat"><span>Trading balance (USDT)</span><b id="vdaAvail">$0.00</b></div>'
-          +'<div class="vda-stat"><span>P/L Today</span><b id="vdaToday">$0.00</b></div>';
-        balCard.appendChild(s);
-        const ctrl=document.createElement('div'); ctrl.className='vda-balctrl';
-        ctrl.innerHTML='<button class="vda-eye" id="vdaEye" type="button" title="Hide / show balance">'
-          +'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>'
-          +'<select class="vda-cur" id="vdaCur" title="Display currency"><option value="USDT">USDT</option><option value="GOLF">GOLF</option><option value="NOVA">NOVA</option><option value="ABC">ABC</option><option value="BTC">BTC</option><option value="ETH">ETH</option><option value="SOL">SOL</option></select>';
-        balCard.appendChild(ctrl);
-        $('vdaEye').addEventListener('click',()=>{
-          const on=document.body.classList.toggle('vanta-hide-balance');
-          const eyeOff='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
-          const eyeOn='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
-          $('vdaEye').innerHTML=on?eyeOff:eyeOn;
-        });
-      }
       const prices=window.vantaServerPrices||{};
       let usdt=0, plat=0;
       try{ usdt=Number(typeof balance!=='undefined'?balance:0)||0; }catch(e){}

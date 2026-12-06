@@ -211,9 +211,14 @@ ADMIN_BOOTSTRAP_PASSWORD = (
     or ""
 )
 
-# --- Email notifications (Brevo HTTP API) -----------------------------------
-# Free tier: 300 emails/day via HTTPS (never blocked on Render).
-# Leave BREVO_API_KEY or EMAIL_FROM empty to disable external emails safely.
+# --- Email notifications (Gmail SMTP or Brevo HTTP API) ----------------------
+# Priority: if SMTP_USER and SMTP_PASSWORD are set, send via SMTP (e.g. Gmail
+# App Password). Otherwise fall back to Brevo HTTP API if BREVO_API_KEY is set.
+SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com"
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "465"))
+SMTP_USER = os.environ.get("SMTP_USER", "").strip()
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "").strip()
+
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "").strip()
-EMAIL_FROM = os.environ.get("EMAIL_FROM", "").strip()
+EMAIL_FROM = (os.environ.get("EMAIL_FROM", "") or SMTP_USER).strip()
 EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Vanta Trade").strip() or "Vanta Trade"

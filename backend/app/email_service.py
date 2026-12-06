@@ -7,6 +7,9 @@ unset, calls become safe no-ops so local dev and tests never fail.
 """
 import html
 import logging
+import smtplib
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 from typing import Optional
 
 import httpx
@@ -23,8 +26,16 @@ def get_last_email_error() -> str:
     return _last_email_error
 
 
-def is_email_configured() -> bool:
+def _is_smtp_configured() -> bool:
+    return bool(config.SMTP_HOST and config.SMTP_USER and config.SMTP_PASSWORD)
+
+
+def _is_brevo_configured() -> bool:
     return bool(config.BREVO_API_KEY and config.EMAIL_FROM)
+
+
+def is_email_configured() -> bool:
+    return _is_smtp_configured() or _is_brevo_configured()
 
 
 def _format_amount(amount: float) -> str:
@@ -115,6 +126,44 @@ def _wrap_email_template(
 </html>"""
 
 
+def _send_via_smtp(
+    recipient: str,
+    subject: str,
+    html_body: str,
+    text_body: Optional[str],
+    to_name: Optional[str],
+) -> bool:
+    global _last_email_error
+    from_addr = config.EMAIL_FROM or config.SMTP_USER
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = subject
+    msg["From"] = f"{config.EMAIL_FROM_NAME} <{from_addr}>"
+    msg["To"] = f"{to_name.strip()} <{recipient}>" if to_name and to_name.strip() else recipient
+
+    if text_body:
+        msg.attach(MIMEText(text_body, "plain", "utf-8"))
+    msg.attach(MIMEText(html_body, "html", "utf-8"))
+
+    try:
+        if config.SMTP_PORT == 465:
+            with smtplib.SMTP_SSL(config.SMTP_HOST, config.SMTP_PORT, timeout=12) as server:
+                server.login(config.SMTP_USER, config.SMTP_PASSWORD)
+                server.sendmail(from_addr, [recipient], msg.as_string())
+        else:
+            with smtplib.SMTP(config.SMTP_HOST, config.SMTP_PORT, timeout=12) as server:
+                server.ehlo()
+                server.starttls()
+                server.ehlo()
+                server.login(config.SMTP_USER, config.SMTP_PASSWORD)
+                server.sendmail(from_addr, [recipient], msg.as_string())
+        _last_email_error = ""
+        return True
+    except Exception as exc:
+        _last_email_error = f"SMTP error: {exc}"
+        logger.warning("SMTP email error for %s: %s", recipient, exc)
+        return False
+
+
 def send_email(
     to_email: str,
     subject: str,
@@ -122,13 +171,16 @@ def send_email(
     text_body: Optional[str] = None,
     to_name: Optional[str] = None,
 ) -> bool:
-    """Send a single email through Brevo. Returns True on 2xx, False otherwise.
-    Never raises so a mail outage can never break a coin transfer."""
+    """Send a single email via SMTP (if configured) or Brevo HTTP API.
+    Returns True on success, False otherwise. Never raises."""
     global _last_email_error
     recipient = (to_email or "").strip()
     if not recipient or not is_email_configured():
-        _last_email_error = "Email service is not configured (missing BREVO_API_KEY or EMAIL_FROM)"
+        _last_email_error = "Email service is not configured (set SMTP_USER/SMTP_PASSWORD or BREVO_API_KEY)"
         return False
+
+    if _is_smtp_configured():
+        return _send_via_smtp(recipient, subject, html_body, text_body, to_name)
 
     to_entry = {"email": recipient}
     if to_name and to_name.strip():

@@ -16,6 +16,11 @@ from . import config
 logger = logging.getLogger(__name__)
 
 BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email"
+_last_email_error: str = ""
+
+
+def get_last_email_error() -> str:
+    return _last_email_error
 
 
 def is_email_configured() -> bool:
@@ -119,8 +124,10 @@ def send_email(
 ) -> bool:
     """Send a single email through Brevo. Returns True on 2xx, False otherwise.
     Never raises so a mail outage can never break a coin transfer."""
+    global _last_email_error
     recipient = (to_email or "").strip()
     if not recipient or not is_email_configured():
+        _last_email_error = "Email service is not configured (missing BREVO_API_KEY or EMAIL_FROM)"
         return False
 
     to_entry = {"email": recipient}
@@ -148,7 +155,9 @@ def send_email(
     try:
         resp = httpx.post(BREVO_SEND_URL, json=payload, headers=headers, timeout=10.0)
         if 200 <= resp.status_code < 300:
+            _last_email_error = ""
             return True
+        _last_email_error = f"Brevo {resp.status_code}: {resp.text[:220]}"
         logger.warning(
             "Brevo email failed (%s) for %s: %s",
             resp.status_code,
@@ -157,6 +166,7 @@ def send_email(
         )
         return False
     except Exception as exc:
+        _last_email_error = f"Brevo request error: {exc}"
         logger.warning("Brevo email error for %s: %s", recipient, exc)
         return False
 

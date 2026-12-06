@@ -79,10 +79,13 @@ def send_signup_code(payload: schemas.SendSignupCodeRequest, db: Session = Depen
     if not sent:
         record.used = True
         db.commit()
-        raise HTTPException(
-            status_code=502,
-            detail="Could not send verification email right now. Please check your email and try again.",
+        reason = email_service.get_last_email_error()
+        detail = (
+            f"Could not send verification email ({reason})"
+            if reason
+            else "Could not send verification email right now. Please check your email and try again."
         )
+        raise HTTPException(status_code=502, detail=detail)
 
     return {"ok": True, "message": "Verification code sent", "expires_in_seconds": _OTP_TTL_MINUTES * 60}
 

@@ -14026,6 +14026,21 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
       </div>
     </div>
 
+    <!-- Sleek App Install & Phone Alerts Banner -->
+    <div class="vd-app-banner" id="vdAppBanner">
+      <div class="vd-app-left">
+        <img src="/icon-192.png" alt="Vanta Golf" class="vd-app-ico">
+        <div class="vd-app-txt">
+          <b>Vanta Golf App</b>
+          <small>Install on phone &amp; get live alerts</small>
+        </div>
+      </div>
+      <div class="vd-app-acts">
+        <button type="button" class="vd-app-btn" id="vdEnablePushBtn">🔔 Alerts</button>
+        <button type="button" class="vd-app-btn gold" id="vdInstallAppBtn">📲 Install</button>
+      </div>
+    </div>
+
     <!-- Binance Total Balance Hero Card (matches Wallet) -->
     <section class="vd-balance bn-bal-card" id="vdBalanceCard">
       <div class="bn-bal-head">
@@ -25534,6 +25549,29 @@ html[data-theme="light"] .vnp-stat{background:#f1f5f9 !important;border-color:rg
 .vnp-phone-btn.gold{background:#f0b90b;color:#181a20;border:0}
 .vnp-phone-btn[hidden]{display:none !important}
 html[data-theme="light"] .vnp-phone-btn:not(.gold){background:#ffffff;color:#1e2329;border-color:rgba(15,23,42,.1)}
+.vd-app-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  background:linear-gradient(135deg,#1e2329 0%,#171b22 100%);
+  border:1px solid rgba(240,185,11,.24);border-radius:14px;padding:10px 12px;
+  box-shadow:0 8px 22px rgba(0,0,0,.22);
+}
+.vd-app-banner[hidden]{display:none !important}
+.vd-app-left{display:flex;align-items:center;gap:10px;min-width:0}
+.vd-app-ico{width:36px;height:36px;border-radius:10px;flex-shrink:0;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.vd-app-txt{min-width:0}
+.vd-app-txt b{display:block;font-size:13.5px;font-weight:850;color:#eaecef;line-height:1.2}
+.vd-app-txt small{display:block;font-size:11px;color:#848e9c;margin-top:2px}
+.vd-app-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.vd-app-btn{
+  height:32px;padding:0 11px;border-radius:9px;border:1px solid rgba(255,255,255,.1);
+  background:#2b3139;color:#eaecef;font-size:11.5px;font-weight:800;cursor:pointer;
+  display:inline-flex;align-items:center;gap:4px;
+}
+.vd-app-btn.gold{background:#f0b90b;color:#181a20;border:0}
+.vd-app-btn[hidden]{display:none !important}
+html[data-theme="light"] .vd-app-banner{background:#ffffff;border-color:rgba(240,185,11,.35)}
+html[data-theme="light"] .vd-app-txt b{color:#1e2329}
+html[data-theme="light"] .vd-app-btn:not(.gold){background:#f1f5f9;color:#1e2329;border-color:rgba(15,23,42,.1)}
 
 /* Full-Screen Transfer Receipt Modal */
 #vfxTransferReceipt.vfx-receipt-modal{
@@ -25980,22 +26018,18 @@ body.vta-chart-fs-open{overflow:hidden !important}
     return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   }
   function syncPhoneButtons(){
-    const pushBtn = document.getElementById('vnpEnablePushBtn');
-    const instBtn = document.getElementById('vnpInstallAppBtn');
+    const granted = ('Notification' in window) && Notification.permission === 'granted';
+    const unsupported = !('Notification' in window);
+    const hidePush = granted || unsupported;
+    const hideInst = isStandaloneMode();
+    ['vnpEnablePushBtn','vdEnablePushBtn'].forEach(id=>{ const b=document.getElementById(id); if(b) b.hidden=hidePush; });
+    ['vnpInstallAppBtn','vdInstallAppBtn'].forEach(id=>{ const b=document.getElementById(id); if(b) b.hidden=hideInst; });
     const bar = document.getElementById('vnpPhoneBar');
-    if(pushBtn){
-      const granted = ('Notification' in window) && Notification.permission === 'granted';
-      const unsupported = !('Notification' in window);
-      pushBtn.hidden = granted || unsupported;
-    }
-    if(instBtn){
-      instBtn.hidden = isStandaloneMode();
-    }
-    if(bar){
-      bar.hidden = (!pushBtn || pushBtn.hidden) && (!instBtn || instBtn.hidden);
-    }
+    if(bar) bar.hidden = hidePush && hideInst;
+    const dashBar = document.getElementById('vdAppBanner');
+    if(dashBar) dashBar.hidden = hidePush && hideInst;
   }
-  document.getElementById('vnpEnablePushBtn')?.addEventListener('click', async () => {
+  async function handleEnablePush(){
     if(!('Notification' in window)){
       if(typeof showToast==='function') showToast('Install the app to Home Screen first to enable phone notifications.');
       return;
@@ -26012,8 +26046,8 @@ body.vta-chart-fs-open{overflow:hidden !important}
         if(typeof showToast==='function') showToast('Please allow notifications in your browser/phone settings.');
       }
     }catch(e){}
-  });
-  document.getElementById('vnpInstallAppBtn')?.addEventListener('click', async () => {
+  }
+  async function handleInstallApp(){
     if(deferredInstallPrompt){
       deferredInstallPrompt.prompt();
       try{ await deferredInstallPrompt.userChoice; }catch(e){}
@@ -26027,7 +26061,11 @@ body.vta-chart-fs-open{overflow:hidden !important}
     }else{
       alert('To install Vanta Golf:\nOpen your browser menu (⋮ or ⋯) and tap "Install App" or "Add to Home screen".');
     }
-  });
+  }
+  document.getElementById('vnpEnablePushBtn')?.addEventListener('click', handleEnablePush);
+  document.getElementById('vdEnablePushBtn')?.addEventListener('click', handleEnablePush);
+  document.getElementById('vnpInstallAppBtn')?.addEventListener('click', handleInstallApp);
+  document.getElementById('vdInstallAppBtn')?.addEventListener('click', handleInstallApp);
   setTimeout(syncPhoneButtons, 500);
 
   /* Tap-to-Fullscreen on Trading Chart (#chartCard): tap to expand, tap again to return */

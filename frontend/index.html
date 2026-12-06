@@ -2930,11 +2930,12 @@ html[data-theme="light"] #vxLanding .vx-guest{background:#f5f7fa;color:#1e2329}
 
             <button class="wallet">Wallet</button>
 
-            <button class="icon-btn">
+            <button class="icon-btn" id="vantaNotifBellBtn" type="button" aria-label="Notifications">
                 <svg fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
                     <path d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
                     <path d="M10 21h4"/>
                 </svg>
+                <span class="vanta-bell-dot" id="vantaNotifBellDot" hidden></span>
             </button>
 
             <button class="icon-btn" id="vantaThemeToggle" title="Switch theme" type="button">
@@ -7953,6 +7954,10 @@ document.querySelectorAll('.wallet, .icon-btn').forEach((button, index) => {
             if (navWallet) navWallet.click();
             return;
         }
+        if (button.id === 'vantaNotifBellBtn') {
+            if (typeof window.vantaToggleNotifPanel === 'function') window.vantaToggleNotifPanel();
+            return;
+        }
         const label = index === 0 ? 'Notifications' : 'Activity';
         showToast(label + ' opened');
     });
@@ -10092,9 +10097,27 @@ async function vantaHandleEntry() {
       return;
     }
     if(!hasToken()){ toast('Log in to send from your wallet \u2014 or use Practice mode.'); return; }
+    if(!window.__vantaWalletSendUnlocked && typeof window.vantaRequirePin==='function'){
+      window.vantaRequirePin(function(pin){
+        window.__vantaWalletSendUnlocked=true;
+        window.__vantaLastTransferPin=pin||null;
+        doSend();
+        setTimeout(function(){ window.__vantaWalletSendUnlocked=false; },100);
+      });
+      return;
+    }
+    var sendPin=window.__vantaLastTransferPin||null;
+    window.__vantaLastTransferPin=null;
     btn.disabled=true; var old=btn.textContent; btn.textContent='Sending\u2026';
-    vantaApi('/api/transfer',{method:'POST',body:JSON.stringify({recipient_email:email,symbol:sym,amount:amt,note:note||null,source:'wallet'})})
-      .then(function(r){ try{ refreshBalance(); }catch(e){} afterChange(); closeModal(); window.vantaShowTransferReceipt({id:r.id,amount:r.amount||amt,symbol:r.symbol||sym,recipient:email,note:r.note||note,status:r.status,created_at:r.created_at}); })
+    vantaApi('/api/transfer',{method:'POST',body:JSON.stringify({recipient_email:email,symbol:sym,amount:amt,note:note||null,source:'wallet',pin:sendPin})})
+      .then(function(r){
+        try{ refreshBalance(); }catch(e){}
+        afterChange(); closeModal();
+        if(typeof window.vantaRecordTransferNotif==='function'){
+          window.vantaRecordTransferNotif({kind:'debit',id:r&&r.id,symbol:(r&&r.symbol)||sym,amount:(r&&r.amount)||amt,party:email,created_at:(r&&r.created_at)||new Date().toISOString()});
+        }
+        window.vantaShowTransferReceipt({id:r.id,amount:r.amount||amt,symbol:r.symbol||sym,recipient:email,note:r.note||note,status:r.status,created_at:r.created_at});
+      })
       .catch(function(e){ toast(e.message||'Transfer failed.'); })
       .finally(function(){ btn.disabled=false; btn.textContent=old; state.busy=false; });
   }
@@ -14033,6 +14056,19 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
   </section>
 </div>
 
+<div class="vanta-notif-drawer" id="vantaNotifPanel" hidden aria-modal="true" role="dialog" aria-label="Notifications">
+  <div class="vnd-head">
+    <strong>Notifications</strong>
+    <div class="vnd-actions">
+      <button type="button" class="vnd-clear" id="vantaNotifClearBtn">Clear</button>
+      <button type="button" class="vnd-close" id="vantaNotifCloseBtn" aria-label="Close">✕</button>
+    </div>
+  </div>
+  <div class="vnd-list" id="vantaNotifList">
+    <div class="vnd-empty">No notifications yet.</div>
+  </div>
+</div>
+
 <!-- =========================================================
      REPORT USER MODAL
 ========================================================== -->
@@ -14313,15 +14349,20 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     if(!window.__vantaTransferUnlocked){
       if(typeof window.vantaRequirePin==='function'){
         e.preventDefault();
-        window.vantaRequirePin(()=>{ window.__vantaTransferUnlocked=true; $('vfxTransferForm').requestSubmit(); setTimeout(()=>window.__vantaTransferUnlocked=false,100); });
+        window.vantaRequirePin((pin)=>{ window.__vantaTransferUnlocked=true; window.__vantaLastTransferPin=pin||null; $('vfxTransferForm').requestSubmit(); setTimeout(()=>window.__vantaTransferUnlocked=false,100); });
         return;
       }
     }
+    const sendPin=window.__vantaLastTransferPin||null;
+    window.__vantaLastTransferPin=null;
     const btn=$('vtrSubmit'); if(btn)btn.disabled=true;
     try{
-      const tx=await vantaApi('/api/transfer',{method:'POST',body:JSON.stringify({recipient_email:email,symbol:sym,amount:amount,note:note})});
+      const tx=await vantaApi('/api/transfer',{method:'POST',body:JSON.stringify({recipient_email:email,symbol:sym,amount:amount,note:note,pin:sendPin})});
       close('vfxTransferModal');
       e.target.reset(); vtrRecipient=null; updateBalanceLine();
+      if(typeof window.vantaRecordTransferNotif==='function'){
+        window.vantaRecordTransferNotif({kind:'debit',id:tx&&tx.id,symbol:(tx&&tx.symbol)||sym,amount:(tx&&tx.amount)||amount,party:email,created_at:(tx&&tx.created_at)||new Date().toISOString()});
+      }
       if(typeof window.vantaShowTransferReceipt==='function'){
         window.vantaShowTransferReceipt({id:tx.id,amount:tx.amount||amount,symbol:tx.symbol||sym,recipient:email,note:tx.note||note,status:tx.status,created_at:tx.created_at});
       }else toast('Sent '+coinFmt(amount)+' '+sym+' to '+email);
@@ -14899,6 +14940,125 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
 
   setTimeout(pollGlobalMessages, 1200);
   setInterval(pollGlobalMessages, 6000);
+
+  /* Debit & Credit Transfer Notifications (real-time bell + banner + drawer) */
+  (function(){
+    function txUserKey(){
+      try{ const u=JSON.parse(localStorage.getItem('vanta_user')||'null'); return u&&u.id?String(u.id):'guest'; }catch(e){ return 'guest'; }
+    }
+    function notifStoreKey(){ return 'vanta_tx_notifs_'+txUserKey(); }
+    function seenRxKey(){ return 'vanta_seen_rx_'+txUserKey(); }
+    function seededRxKey(){ return 'vanta_seeded_rx_'+txUserKey(); }
+    function unreadKey(){ return 'vanta_tx_unread_'+txUserKey(); }
+    function loadNotifs(){
+      try{ const raw=localStorage.getItem(notifStoreKey()); const a=raw?JSON.parse(raw):[]; return Array.isArray(a)?a:[]; }catch(e){ return []; }
+    }
+    function saveNotifs(arr){
+      try{ localStorage.setItem(notifStoreKey(), JSON.stringify(arr.slice(0,40))); }catch(e){}
+    }
+    function setBellBadge(count){
+      const dot=$('vantaNotifBellDot');
+      const n=Number(count)||0;
+      try{ localStorage.setItem(unreadKey(), String(n)); }catch(e){}
+      if(!dot) return;
+      if(n>0){ dot.textContent=n>9?'9+':String(n); dot.hidden=false; }
+      else{ dot.textContent=''; dot.hidden=true; }
+    }
+    function fmtAmt(v){
+      const n=Number(v)||0;
+      return n>=1000?n.toLocaleString('en-US',{maximumFractionDigits:4}):n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6});
+    }
+    function renderNotifPanel(){
+      const list=$('vantaNotifList'); if(!list) return;
+      const items=loadNotifs();
+      if(!items.length){ list.innerHTML='<div class="vnd-empty">No debit or credit notifications yet.</div>'; return; }
+      list.innerHTML=items.map(it=>{
+        const isCredit=it.kind==='credit';
+        const sign=isCredit?'+':'−';
+        const label=isCredit?'Credit':'Debit';
+        const prep=isCredit?'From':'To';
+        const dt=it.created_at?new Date(String(it.created_at).endsWith('Z')?it.created_at:it.created_at+'Z'):new Date();
+        const tStr=Number.isNaN(dt.getTime())?'':dt.toLocaleString();
+        return '<div class="vnd-item '+(isCredit?'credit':'debit')+'">'
+          +'<div class="vnd-icon">'+(isCredit?'↘':'↗')+'</div>'
+          +'<div class="vnd-body">'
+            +'<div class="vnd-top"><b>'+label+' • '+sign+fmtAmt(it.amount)+' '+esc(it.symbol||'')+'</b></div>'
+            +'<div class="vnd-sub">'+prep+': '+esc(it.party||'Vanta user')+'</div>'
+            +(tStr?'<div class="vnd-time">'+esc(tStr)+'</div>':'')
+          +'</div>'
+        +'</div>';
+      }).join('');
+    }
+    function pushNotif(entry, silent){
+      const items=loadNotifs();
+      if(entry.id && items.some(x=>x.id===entry.id && x.kind===entry.kind)) return false;
+      items.unshift(entry);
+      saveNotifs(items);
+      renderNotifPanel();
+      if(!silent){
+        const cur=Number(localStorage.getItem(unreadKey())||0)||0;
+        setBellBadge(cur+1);
+        const isCredit=entry.kind==='credit';
+        if(typeof window.vantaBellSound==='function') window.vantaBellSound();
+        if(typeof vantaNotify==='function'){
+          vantaNotify({
+            title:(isCredit?'Credit: +':'Debit: -')+fmtAmt(entry.amount)+' '+(entry.symbol||''),
+            body:(isCredit?'Received from ':'Sent to ')+(entry.party||'Vanta user'),
+            type:isCredit?'win':'loss',
+            icon:isCredit?'↘':'↗'
+          });
+        }
+      }
+      return true;
+    }
+    window.vantaRecordTransferNotif=function(entry){
+      if(!entry) return;
+      pushNotif(entry, false);
+    };
+    window.vantaToggleNotifPanel=function(){
+      const p=$('vantaNotifPanel'); if(!p) return;
+      const open=p.hidden;
+      p.hidden=!open;
+      if(open){ renderNotifPanel(); setBellBadge(0); }
+    };
+    $('vantaNotifCloseBtn')?.addEventListener('click',()=>{ const p=$('vantaNotifPanel'); if(p) p.hidden=true; });
+    $('vantaNotifClearBtn')?.addEventListener('click',()=>{ saveNotifs([]); setBellBadge(0); renderNotifPanel(); });
+    document.addEventListener('click',(e)=>{
+      const p=$('vantaNotifPanel');
+      if(!p || p.hidden) return;
+      if(!p.contains(e.target) && !e.target.closest('#vantaNotifBellBtn')) p.hidden=true;
+    });
+    setBellBadge(Number(localStorage.getItem(unreadKey())||0)||0);
+
+    async function pollTransferNotifs(){
+      if(document.hidden || !vantaToken()) return;
+      try{
+        const h=await vantaApi('/api/transfer/history');
+        const received=(h&&Array.isArray(h.received))?h.received:[];
+        let seen=[];
+        try{ seen=JSON.parse(localStorage.getItem(seenRxKey())||'[]'); if(!Array.isArray(seen)) seen=[]; }catch(e){ seen=[]; }
+        const seeded=localStorage.getItem(seededRxKey())==='1';
+        if(!seeded){
+          const ids=received.map(t=>t.id).filter(Boolean);
+          try{ localStorage.setItem(seenRxKey(), JSON.stringify(ids)); localStorage.setItem(seededRxKey(),'1'); }catch(e){}
+          return;
+        }
+        let gotNew=false;
+        received.slice().reverse().forEach(tx=>{
+          if(!tx||!tx.id||seen.includes(tx.id)) return;
+          seen.push(tx.id);
+          gotNew=true;
+          pushNotif({kind:'credit',id:tx.id,symbol:tx.symbol,amount:tx.amount,party:tx.other_email||'Vanta user',created_at:tx.created_at}, false);
+        });
+        if(gotNew){
+          try{ localStorage.setItem(seenRxKey(), JSON.stringify(seen.slice(-100))); }catch(e){}
+          try{ if(typeof refreshBalance==='function') refreshBalance(); }catch(e){}
+        }
+      }catch(e){}
+    }
+    setTimeout(pollTransferNotifs, 1500);
+    setInterval(pollTransferNotifs, 6000);
+  })();
 
   /* Wallet "Send" button (replaces Withdraw) — own selector so the generic
      [data-open] handler never intercepts it */
@@ -25007,42 +25167,94 @@ html[data-theme="light"] .bn-dep-copy-ico{background:#e6e8ec !important;color:#1
 }
 #vwdQr.vwd-qr{width:148px !important;height:148px !important;display:block !important}
 
-/* Binance-Style Transfer Receipt Modal */
-#vfxTransferReceipt.vfx-receipt-modal{z-index:100950 !important}
+/* Full-Screen Transfer Receipt Modal */
+#vfxTransferReceipt.vfx-receipt-modal{
+  z-index:100950 !important;
+  inset:0 !important;
+  width:100vw !important;
+  height:100dvh !important;
+  padding:0 !important;
+  background:#181a20 !important;
+  align-items:stretch !important;
+  justify-content:stretch !important;
+}
 #vfxTransferReceipt .vfx-receipt-sheet{
-  background:#1e2329 !important;color:#eaecef !important;
-  border:1px solid rgba(255,255,255,.08) !important;
-  border-radius:22px !important;padding:26px 20px 22px !important;
-  text-align:center !important;box-shadow:0 24px 64px rgba(0,0,0,.6) !important;
+  background:#181a20 !important;color:#eaecef !important;
+  border:0 !important;
+  border-radius:0 !important;
+  width:100% !important;max-width:none !important;
+  height:100dvh !important;max-height:none !important;
+  display:flex !important;flex-direction:column !important;justify-content:center !important;
+  padding:max(28px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom)) !important;
+  text-align:center !important;box-shadow:none !important;
+  overflow-y:auto !important;
+}
+#vfxTransferReceipt .vfx-receipt-sheet > *{
+  width:100%;max-width:440px;margin-left:auto;margin-right:auto;
 }
 #vfxTransferReceipt .vfx-receipt-mark{
-  width:56px;height:56px;border-radius:50%;margin:0 auto 12px;
+  width:64px;height:64px;border-radius:50%;margin:0 auto 14px;
   background:rgba(14,203,129,.14);border:2px solid #0ecb81;color:#0ecb81;
-  font-size:26px;font-weight:900;display:flex;align-items:center;justify-content:center;
+  font-size:28px;font-weight:900;display:flex;align-items:center;justify-content:center;
 }
-#vfxTransferReceipt #vtrReceiptTitle{font-size:18px;font-weight:850;color:#eaecef;margin:0 0 6px}
+#vfxTransferReceipt #vtrReceiptTitle{font-size:20px;font-weight:850;color:#eaecef;margin:0 0 6px}
 #vfxTransferReceipt .vfx-receipt-amount{
-  font-size:28px;font-weight:900;color:#0ecb81;margin:4px 0 4px;
+  font-size:32px;font-weight:900;color:#0ecb81;margin:4px 0 4px;
   font-variant-numeric:tabular-nums;letter-spacing:-.02em;
 }
 #vfxTransferReceipt .vfx-receipt-details{
-  background:#141820;border:1px solid rgba(255,255,255,.06);border-radius:14px;
-  padding:12px 14px;margin:14px 0 18px;display:flex;flex-direction:column;gap:10px;text-align:left;
+  background:#1e2329;border:1px solid rgba(255,255,255,.08);border-radius:16px;
+  padding:14px 16px;margin:18px auto 22px;display:flex;flex-direction:column;gap:12px;text-align:left;
 }
 #vfxTransferReceipt .vfx-receipt-details div{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;
 }
 #vfxTransferReceipt .vfx-receipt-details dt{color:#848e9c;font-weight:600;margin:0}
 #vfxTransferReceipt .vfx-receipt-details dd{color:#eaecef;font-weight:750;margin:0;text-align:right;word-break:break-all}
 #vfxTransferReceipt #vtrReceiptStatus{color:#0ecb81 !important;font-weight:850 !important}
 #vfxTransferReceipt .vfx-submit{
-  width:100%;height:46px;border-radius:11px;border:0;background:#f0b90b !important;
+  width:100%;height:48px;border-radius:12px;border:0;background:#f0b90b !important;
   color:#181a20 !important;font-size:15px;font-weight:850;
 }
+html[data-theme="light"] #vfxTransferReceipt.vfx-receipt-modal,
 html[data-theme="light"] #vfxTransferReceipt .vfx-receipt-sheet{background:#ffffff !important;color:#1e2329 !important}
 html[data-theme="light"] #vfxTransferReceipt #vtrReceiptTitle,
 html[data-theme="light"] #vfxTransferReceipt .vfx-receipt-details dd{color:#1e2329 !important}
 html[data-theme="light"] #vfxTransferReceipt .vfx-receipt-details{background:#f5f7fa !important;border-color:rgba(15,23,42,.08) !important}
+
+/* Header Bell Badge & Notifications Drawer */
+#vantaNotifBellBtn{position:relative}
+.vanta-bell-dot{
+  position:absolute;top:4px;right:4px;min-width:16px;height:16px;padding:0 4px;
+  border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:800;
+  display:inline-flex;align-items:center;justify-content:center;line-height:1;
+  box-shadow:0 0 0 2px var(--bg,#0b0e14);
+}
+.vanta-bell-dot[hidden]{display:none !important}
+.vanta-notif-drawer{
+  position:fixed;top:64px;right:14px;width:min(360px, calc(100vw - 28px));max-height:70dvh;
+  background:#1e2329;color:#eaecef;border:1px solid rgba(255,255,255,.1);border-radius:16px;
+  box-shadow:0 20px 50px rgba(0,0,0,.55);z-index:100850;display:flex;flex-direction:column;overflow:hidden;
+}
+.vanta-notif-drawer[hidden]{display:none !important}
+.vnd-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
+.vnd-head strong{font-size:14px;font-weight:800}
+.vnd-actions{display:flex;align-items:center;gap:8px}
+.vnd-clear,.vnd-close{border:0;background:transparent;color:#848e9c;font-size:12px;font-weight:700;cursor:pointer;padding:4px 8px;border-radius:8px}
+.vnd-clear:hover,.vnd-close:hover{background:rgba(255,255,255,.08);color:#eaecef}
+.vnd-list{overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
+.vnd-empty{padding:24px 12px;text-align:center;color:#848e9c;font-size:13px}
+.vnd-item{display:flex;align-items:flex-start;gap:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05)}
+.vnd-icon{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;flex-shrink:0}
+.vnd-item.credit .vnd-icon{background:rgba(14,203,129,.15);color:#0ecb81}
+.vnd-item.debit .vnd-icon{background:rgba(246,70,93,.15);color:#f6465d}
+.vnd-body{min-width:0;flex:1}
+.vnd-top{font-size:13px;line-height:1.3}
+.vnd-sub{font-size:12px;color:#848e9c;margin-top:2px;word-break:break-word}
+.vnd-time{font-size:11px;color:#64748b;margin-top:3px}
+html[data-theme="light"] .vanta-notif-drawer{background:#ffffff;color:#1e2329;border-color:rgba(15,23,42,.1)}
+html[data-theme="light"] .vnd-head{border-bottom-color:rgba(15,23,42,.08)}
+html[data-theme="light"] .vnd-item{background:#f8fafc;border-color:rgba(15,23,42,.06)}
 /* --- TAP-TO-FULLSCREEN TRADING CHART --- */
 #chartCard{cursor:pointer}
 #chartCard.vta-chart-fullscreen{

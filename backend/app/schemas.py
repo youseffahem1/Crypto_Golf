@@ -378,6 +378,7 @@ class TransferRequest(BaseModel):
     amount: float = Field(gt=0)
     note: Optional[str] = Field(default=None, max_length=200)
     source: str = Field(default="trading", pattern="^(trading|wallet)$")
+    pin: Optional[str] = Field(default=None, max_length=10)
 
 
 class TransferOut(BaseModel):

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from .. import schemas, transfer_service
+from .. import schemas, transfer_service, models, auth
 from ..database import get_db
 from ..auth import get_current_user_id
 
@@ -17,6 +17,12 @@ def create_transfer(
     recipient = (payload.recipient_id or payload.recipient_email or "").strip()
     if not recipient:
         raise HTTPException(status_code=400, detail="Enter the recipient Wallet ID")
+    if payload.pin is not None:
+        user = db.query(models.User).filter_by(id=user_id).first()
+        if user and user.pin_hash:
+            err = auth.check_wallet_pin(user_id, payload.pin, user.pin_hash)
+            if err:
+                raise HTTPException(status_code=400, detail=err)
     try:
         tx = transfer_service.execute_transfer(
             db, user_id, recipient, payload.symbol, payload.amount, payload.note,

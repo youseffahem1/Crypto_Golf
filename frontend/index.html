@@ -9940,7 +9940,7 @@ async function vantaHandleEntry() {
   function rnd(seed){ var x=Math.sin(seed)*43758.5453; return x-Math.floor(x); }
   function drawQr(text){
     var c=$('vwdQr'); if(!c)return; var ctx=c.getContext('2d');
-    var n=21,size=108,cell=size/n;
+    var n=21,size=c.width||148,cell=size/n;
     ctx.fillStyle='#fff'; ctx.fillRect(0,0,size,size);
     var seed=hashString(text);
     ctx.fillStyle='#0b1220';
@@ -10590,6 +10590,16 @@ async function vantaHandleEntry() {
 .vfx-modal{position:fixed;inset:0;z-index:100000;display:none;align-items:flex-end;justify-content:center;background:rgba(15,18,32,.55);backdrop-filter:blur(10px);padding:12px}
 .vfx-modal.open{display:flex}
 .vfx-sheet{width:min(650px,100%);max-height:min(92dvh,780px);overflow:auto;border:1px solid var(--line);border-radius:28px;background:#fff;box-shadow:0 35px 90px rgba(15,23,42,.22);padding:26px}
+.vfx-receipt-modal{align-items:center;z-index:100200}
+.vfx-receipt-sheet{text-align:center;width:min(460px,100%);padding:26px}
+.vfx-receipt-sheet h2{color:var(--text);margin:10px 0 6px}
+.vfx-receipt-mark{width:54px;height:54px;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:rgba(21,163,73,.12);color:var(--up);font-size:28px;font-weight:900}
+.vfx-receipt-amount{margin:14px 0 4px;color:var(--text);font-size:26px;font-weight:900;overflow-wrap:anywhere}
+.vfx-receipt-details{margin:18px 0;padding:4px 14px;border:1px solid var(--line);border-radius:16px;background:var(--panel-2);text-align:left}
+.vfx-receipt-details>div{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line)}
+.vfx-receipt-details>div:last-child{border-bottom:0}
+.vfx-receipt-details dt{flex:none;color:var(--muted);font-size:11px}
+.vfx-receipt-details dd{margin:0;color:var(--text);font-size:11px;font-weight:800;text-align:right;overflow-wrap:anywhere}
 .vfx-sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:20px}.vfx-sheet-head h2{font-size:19px;letter-spacing:-.02em;color:var(--text);margin-bottom:6px}.vfx-close{width:36px;height:36px;flex:none;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);color:var(--text);font-size:20px;cursor:pointer}
 .vfx-form{display:grid;gap:12px}.vfx-help{font-size:11px;color:var(--muted);line-height:1.6}.vfx-file{padding:14px;border:1px dashed var(--line);border-radius:13px;background:var(--panel-2);color:var(--muted);font-size:11px}.vfx-submit{height:48px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--gold),#1d4ed8);color:#fff;font-weight:900;cursor:pointer;font-size:13px}
 .vfx-fab{position:fixed;right:20px;bottom:calc(var(--nav-height) + env(safe-area-inset-bottom) + 20px);z-index:5000;width:58px;height:58px;border-radius:20px;border:1px solid rgba(255,255,255,.2);background:linear-gradient(145deg,var(--gold),#1d4ed8);color:#fff;display:grid;place-items:center;box-shadow:0 16px 36px rgba(37,99,235,.32);cursor:pointer;transition:.2s}
@@ -14010,6 +14020,23 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
   </section>
 </div>
 
+<div class="vfx-modal vfx-receipt-modal" id="vfxTransferReceipt" aria-modal="true" role="dialog" aria-labelledby="vtrReceiptTitle">
+  <section class="vfx-sheet vfx-receipt-sheet">
+    <div class="vfx-receipt-mark" aria-hidden="true">✓</div>
+    <h2 id="vtrReceiptTitle">Transfer complete</h2>
+    <div class="vfx-receipt-amount" id="vtrReceiptAmount">—</div>
+    <p class="vfx-help">Your transfer receipt</p>
+    <dl class="vfx-receipt-details">
+      <div><dt>Recipient</dt><dd id="vtrReceiptRecipient">—</dd></div>
+      <div><dt>Status</dt><dd id="vtrReceiptStatus">COMPLETED</dd></div>
+      <div><dt>Date</dt><dd id="vtrReceiptDate">—</dd></div>
+      <div><dt>Reference</dt><dd id="vtrReceiptRef">—</dd></div>
+      <div id="vtrReceiptNoteRow" hidden><dt>Note</dt><dd id="vtrReceiptNote"></dd></div>
+    </dl>
+    <button type="button" class="vfx-submit" data-vfx-close="vfxTransferReceipt">Done</button>
+  </section>
+</div>
+
 <!-- =========================================================
      REPORT USER MODAL
 ========================================================== -->
@@ -14296,10 +14323,12 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     }
     const btn=$('vtrSubmit'); if(btn)btn.disabled=true;
     try{
-      await vantaApi('/api/transfer',{method:'POST',body:JSON.stringify({recipient_email:email,symbol:sym,amount:amount,note:note})});
+      const tx=await vantaApi('/api/transfer',{method:'POST',body:JSON.stringify({recipient_email:email,symbol:sym,amount:amount,note:note})});
       close('vfxTransferModal');
       e.target.reset(); vtrRecipient=null; updateBalanceLine();
-      toast('Sent '+coinFmt(amount)+' '+sym+' to '+email);
+      if(typeof window.vantaShowTransferReceipt==='function'){
+        window.vantaShowTransferReceipt({id:tx.id,amount:tx.amount||amount,symbol:tx.symbol||sym,recipient:email,note:tx.note||note,status:tx.status,created_at:tx.created_at});
+      }else toast('Sent '+coinFmt(amount)+' '+sym+' to '+email);
       if(typeof refreshBalance==='function') refreshBalance();
       renderDashboardTransfers();
     }catch(err){ toast(err.message||'Transfer failed'); }
@@ -24967,6 +24996,57 @@ html[data-theme="light"] .bn-method-title,
 html[data-theme="light"] .bn-method-txt b{color:#1e2329 !important}
 html[data-theme="light"] .bn-ov-btn:not(.gold),
 html[data-theme="light"] .bn-dep-copy-ico{background:#e6e8ec !important;color:#1e2329 !important}
+
+/* Fix hidden legacy sections, stray top bar, full-top sheet, & crisp QR size */
+#vwdModal [hidden]{display:none !important}
+.bn-coin-sheet::before,.bn-coin-sheet::after{display:none !important;content:none !important}
+@media(max-width:679px){
+  .bn-coin-modal{align-items:stretch !important;padding:0 !important}
+  .bn-coin-sheet{
+    min-height:100dvh !important;height:100dvh !important;max-height:100dvh !important;
+    border-radius:0 !important;border:0 !important;
+    padding-top:max(14px,env(safe-area-inset-top)) !important;
+    padding-bottom:max(20px,env(safe-area-inset-bottom)) !important;
+  }
+}
+#vwdQr.vwd-qr{width:148px !important;height:148px !important;display:block !important}
+
+/* Binance-Style Transfer Receipt Modal */
+#vfxTransferReceipt.vfx-receipt-modal{z-index:100950 !important}
+#vfxTransferReceipt .vfx-receipt-sheet{
+  background:#1e2329 !important;color:#eaecef !important;
+  border:1px solid rgba(255,255,255,.08) !important;
+  border-radius:22px !important;padding:26px 20px 22px !important;
+  text-align:center !important;box-shadow:0 24px 64px rgba(0,0,0,.6) !important;
+}
+#vfxTransferReceipt .vfx-receipt-mark{
+  width:56px;height:56px;border-radius:50%;margin:0 auto 12px;
+  background:rgba(14,203,129,.14);border:2px solid #0ecb81;color:#0ecb81;
+  font-size:26px;font-weight:900;display:flex;align-items:center;justify-content:center;
+}
+#vfxTransferReceipt #vtrReceiptTitle{font-size:18px;font-weight:850;color:#eaecef;margin:0 0 6px}
+#vfxTransferReceipt .vfx-receipt-amount{
+  font-size:28px;font-weight:900;color:#0ecb81;margin:4px 0 4px;
+  font-variant-numeric:tabular-nums;letter-spacing:-.02em;
+}
+#vfxTransferReceipt .vfx-receipt-details{
+  background:#141820;border:1px solid rgba(255,255,255,.06);border-radius:14px;
+  padding:12px 14px;margin:14px 0 18px;display:flex;flex-direction:column;gap:10px;text-align:left;
+}
+#vfxTransferReceipt .vfx-receipt-details div{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;
+}
+#vfxTransferReceipt .vfx-receipt-details dt{color:#848e9c;font-weight:600;margin:0}
+#vfxTransferReceipt .vfx-receipt-details dd{color:#eaecef;font-weight:750;margin:0;text-align:right;word-break:break-all}
+#vfxTransferReceipt #vtrReceiptStatus{color:#0ecb81 !important;font-weight:850 !important}
+#vfxTransferReceipt .vfx-submit{
+  width:100%;height:46px;border-radius:11px;border:0;background:#f0b90b !important;
+  color:#181a20 !important;font-size:15px;font-weight:850;
+}
+html[data-theme="light"] #vfxTransferReceipt .vfx-receipt-sheet{background:#ffffff !important;color:#1e2329 !important}
+html[data-theme="light"] #vfxTransferReceipt #vtrReceiptTitle,
+html[data-theme="light"] #vfxTransferReceipt .vfx-receipt-details dd{color:#1e2329 !important}
+html[data-theme="light"] #vfxTransferReceipt .vfx-receipt-details{background:#f5f7fa !important;border-color:rgba(15,23,42,.08) !important}
 /* --- TAP-TO-FULLSCREEN TRADING CHART --- */
 #chartCard{cursor:pointer}
 #chartCard.vta-chart-fullscreen{

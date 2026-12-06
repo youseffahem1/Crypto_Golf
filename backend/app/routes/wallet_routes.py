@@ -187,6 +187,9 @@ def wallet_layout(db: Session = Depends(get_db), user_id: str = Depends(get_curr
 
 @router.get("/deposit-address", response_model=schemas.DepositAddressOut)
 def get_deposit_address(db: Session = Depends(get_db), user_id: str = Depends(get_current_user_id)):
+    configured = DEPOSIT_ADDRESSES.get("USDT")
+    if configured:
+        return schemas.DepositAddressOut(address=configured, network="USDT")
     row = db.query(models.DepositAddress).filter_by(user_id=user_id).first()
     if not row:
         raise HTTPException(status_code=404, detail="No deposit address found for this account")

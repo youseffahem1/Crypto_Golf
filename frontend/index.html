@@ -9133,13 +9133,21 @@ async function vantaHandleEntry() {
         </div>
         <div class="bn-dep-addr-row">
           <div class="bn-dep-addr-col">
-            <div class="vwd-addr-label">Wallet address</div>
+            <div class="vwd-addr-label">Platform Receive ID (In-App Only)</div>
             <div class="bn-dep-wid-main" id="vwdMyWalletId">--------</div>
             <div class="vwd-addr bn-dep-addr-sub" id="vwdAddr" hidden></div>
           </div>
           <div class="bn-dep-copy-col">
             <button class="vwd-copy bn-dep-copy-addr" id="vwdCopy" type="button">Copy</button>
           </div>
+        </div>
+        <div class="bn-dep-ext-box" id="vwdExtBox" hidden>
+          <div class="bn-dep-ext-head">
+            <span>External Deposit Address (Boost Account)</span>
+            <button type="button" class="bn-dep-ext-copy" id="vwdExtCopy">Copy</button>
+          </div>
+          <div class="bn-dep-ext-addr" id="vwdExtAddr"></div>
+          <div class="bn-dep-ext-note" id="vwdExtNote">Send real <b id="vwdExtSym">USDT</b> here to boost your account. Not the same as your Platform Receive ID above — external withdrawals are disabled (in-app transfers only).</div>
         </div>
       </div>
       <div class="bn-dep-meta-list">
@@ -9953,6 +9961,18 @@ async function vantaHandleEntry() {
       copyBtn.disabled=true;
       $('vwdNetChip').classList.add('vwd-net-unset');
     }
+    var extBox=$('vwdExtBox'), extAddr=$('vwdExtAddr'), extSym=$('vwdExtSym');
+    var extVal=(VWD_WALLET_COINS.indexOf(sym)<0 && d.addr) ? d.addr : '';
+    if(extBox && extAddr){
+      if(extVal){
+        extAddr.textContent=extVal;
+        if(extSym) extSym.textContent=sym;
+        extBox.hidden=false;
+      } else {
+        extAddr.textContent='';
+        extBox.hidden=true;
+      }
+    }
   }
   window.vantaRefreshQr=fillDeposit;
   function updateRate(){
@@ -10356,6 +10376,13 @@ async function vantaHandleEntry() {
     var val=(wid && wid!=='--------') ? wid : addr;
     if(!val || val==='Not Provided Yet') return;
     function ok(){ var btn=$('vwdCopy'); btn.classList.add('copied'); btn.textContent='Copied!'; setTimeout(function(){ btn.classList.remove('copied'); btn.textContent='Copy'; },1800); }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(val).then(ok,function(){ legacyCopy(val); ok(); }); }
+    else { legacyCopy(val); ok(); }
+  });
+  if($('vwdExtCopy')) $('vwdExtCopy').addEventListener('click',function(){
+    var val=($('vwdExtAddr')?$('vwdExtAddr').textContent:'').trim();
+    if(!val) return;
+    function ok(){ var btn=$('vwdExtCopy'); btn.classList.add('copied'); btn.textContent='Copied!'; setTimeout(function(){ btn.classList.remove('copied'); btn.textContent='Copy'; },1800); }
     if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(val).then(ok,function(){ legacyCopy(val); ok(); }); }
     else { legacyCopy(val); ok(); }
   });
@@ -10801,11 +10828,11 @@ async function vantaHandleEntry() {
 
 <div class="vfx-modal" id="vfxDepositModal">
   <section class="vfx-sheet">
-    <div class="vfx-sheet-head"><div><h2>Deposit USDT</h2><div class="vfx-help">Send testnet USDT-TRC20 (TRON Nile) to your personal deposit address below. Your balance is credited automatically once the transfer is confirmed on-chain — no proof upload needed.</div></div><button class="vfx-close" data-vfx-close="vfxDepositModal">✕</button></div>
+    <div class="vfx-sheet-head"><div><h2>Deposit USDT</h2><div class="vfx-help">Send real USDT to the platform deposit wallet below to fund and boost your account. Note: This external deposit address is NOT the same as your Platform Receive ID (which is only for in-app transfers between users).</div></div><button class="vfx-close" data-vfx-close="vfxDepositModal">✕</button></div>
     <div class="vfx-form">
-      <div class="vfx-p2p-card"><b>YOUR DEPOSIT ADDRESS</b><p>Network: <b>TRON Nile Testnet</b> • Token: <b>USDT-TRC20</b></p></div>
+      <div class="vfx-p2p-card"><b>PLATFORM USDT DEPOSIT WALLET</b><p>External deposits only • Withdrawals out are disabled (in-app transfers use your Platform Receive ID)</p></div>
       <div class="vfx-address-row">
-        <input class="vfx-field" id="vfxDepositAddress" type="text" readonly value="Loading…">
+        <input class="vfx-field" id="vfxDepositAddress" type="text" readonly value="0xF1C02e122fe0bB6F23aeD8035D1c596Af93A41F3">
         <button class="vfx-copy" id="vfxCopyAddress" type="button">Copy</button>
       </div>
       <button class="vfx-submit" id="vfxCheckDeposit" type="button">I've Sent It — Check Now</button>
@@ -25345,6 +25372,22 @@ html[data-theme="light"] .bn-wid-banner b{color:#b38300}
 .bn-dep-copy-addr:hover{filter:brightness(1.06)}
 .bn-dep-copy-addr:active{transform:scale(.96)}
 .bn-dep-copy-addr.copied{background:#0ecb81 !important;color:#062317 !important;box-shadow:0 4px 12px rgba(14,203,129,.25)}
+.bn-dep-ext-box{
+  width:100%;padding:12px 14px;border-radius:14px;
+  background:rgba(14,203,129,.06);border:1px solid rgba(14,203,129,.22);
+  display:flex;flex-direction:column;gap:6px;
+}
+.bn-dep-ext-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bn-dep-ext-head span{font-size:11px;font-weight:800;color:#0ecb81;text-transform:uppercase;letter-spacing:.05em}
+.bn-dep-ext-copy{
+  padding:5px 11px;border-radius:8px;border:0;background:#2b3139;color:#eaecef;
+  font-size:11.5px;font-weight:800;cursor:pointer;
+}
+.bn-dep-ext-copy.copied{background:#0ecb81;color:#062317}
+.bn-dep-ext-addr{font-size:12.5px;font-weight:750;color:#eaecef;word-break:break-all;font-variant-numeric:tabular-nums}
+.bn-dep-ext-note{font-size:11px;color:#848e9c;line-height:1.45}
+html[data-theme="light"] .bn-dep-ext-addr{color:#1e2329}
+html[data-theme="light"] .bn-dep-ext-copy{background:#e6e8ec;color:#1e2329}
 .bn-dep-meta-list{display:flex;flex-direction:column;gap:9px;padding:4px 2px;font-size:12.5px}
 .bn-dep-meta-list div{display:flex;justify-content:space-between;gap:10px}
 .bn-dep-meta-list span{color:#848e9c}

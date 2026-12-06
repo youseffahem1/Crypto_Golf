@@ -211,9 +211,15 @@ ADMIN_BOOTSTRAP_PASSWORD = (
     or ""
 )
 
-# --- Email notifications (Gmail SMTP or Brevo HTTP API) ----------------------
-# Priority: if SMTP_USER and SMTP_PASSWORD are set, send via SMTP (e.g. Gmail
-# App Password). Otherwise fall back to Brevo HTTP API if BREVO_API_KEY is set.
+# --- Email notifications (HTTPS bridges or SMTP) ----------------------------
+# Priority:
+#   1. Google Apps Script HTTPS Web App (GMAIL_SCRIPT_URL) — 100% free, sends
+#      from your Gmail over HTTPS (port 443), never blocked on Render Free Tier.
+#   2. SMTP (SMTP_USER + SMTP_PASSWORD) — works on hosts allowing outbound SMTP.
+#   3. Brevo HTTP API (BREVO_API_KEY + EMAIL_FROM).
+GMAIL_SCRIPT_URL = os.environ.get("GMAIL_SCRIPT_URL", "").strip()
+GMAIL_SCRIPT_SECRET = os.environ.get("GMAIL_SCRIPT_SECRET", "").strip()
+
 SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com"
 SMTP_PORT = int(os.environ.get("SMTP_PORT", "465"))
 SMTP_USER = os.environ.get("SMTP_USER", "").strip()

@@ -26,6 +26,10 @@ def get_last_email_error() -> str:
     return _last_email_error
 
 
+def _is_script_configured() -> bool:
+    return bool(config.GMAIL_SCRIPT_URL)
+
+
 def _is_smtp_configured() -> bool:
     return bool(config.SMTP_HOST and config.SMTP_USER and config.SMTP_PASSWORD)
 
@@ -35,7 +39,7 @@ def _is_brevo_configured() -> bool:
 
 
 def is_email_configured() -> bool:
-    return _is_smtp_configured() or _is_brevo_configured()
+    return _is_script_configured() or _is_smtp_configured() or _is_brevo_configured()
 
 
 def _format_amount(amount: float) -> str:
@@ -164,6 +168,53 @@ def _send_via_smtp(
         return False
 
 
+def _send_via_gmail_script(
+    recipient: str,
+    subject: str,
+    html_body: str,
+    text_body: Optional[str],
+) -> bool:
+    global _last_email_error
+    payload = {
+        "to": recipient,
+        "subject": subject,
+        "htmlBody": html_body,
+        "textBody": text_body or "",
+        "senderName": config.EMAIL_FROM_NAME,
+    }
+    if config.GMAIL_SCRIPT_SECRET:
+        payload["secret"] = config.GMAIL_SCRIPT_SECRET
+    try:
+        resp = httpx.post(
+            config.GMAIL_SCRIPT_URL,
+            json=payload,
+            follow_redirects=True,
+            timeout=15.0,
+        )
+        if 200 <= resp.status_code < 300:
+            # Google Apps Script returns JSON {"ok": true} on success; if an HTML
+            # login/error page is returned, catch it clearly.
+            ctype = (resp.headers.get("content-type") or "").lower()
+            if "application/json" in ctype:
+                data = resp.json()
+                if data.get("ok"):
+                    _last_email_error = ""
+                    return True
+                _last_email_error = f"Gmail Script error: {data.get('error', 'unknown error')}"
+                return False
+            if "accounts.google.com" in str(resp.url):
+                _last_email_error = "Gmail Script is not public (deploy with Who has access: Anyone)"
+                return False
+            _last_email_error = ""
+            return True
+        _last_email_error = f"Gmail Script {resp.status_code}: {resp.text[:200]}"
+        return False
+    except Exception as exc:
+        _last_email_error = f"Gmail Script error: {exc}"
+        logger.warning("Gmail Script error for %s: %s", recipient, exc)
+        return False
+
+
 def send_email(
     to_email: str,
     subject: str,
@@ -171,13 +222,16 @@ def send_email(
     text_body: Optional[str] = None,
     to_name: Optional[str] = None,
 ) -> bool:
-    """Send a single email via SMTP (if configured) or Brevo HTTP API.
-    Returns True on success, False otherwise. Never raises."""
+    """Send a single email via Google Apps Script HTTPS (preferred on Render),
+    SMTP, or Brevo HTTP API. Returns True on success, False otherwise."""
     global _last_email_error
     recipient = (to_email or "").strip()
     if not recipient or not is_email_configured():
-        _last_email_error = "Email service is not configured (set SMTP_USER/SMTP_PASSWORD or BREVO_API_KEY)"
+        _last_email_error = "Email service is not configured"
         return False
+
+    if _is_script_configured():
+        return _send_via_gmail_script(recipient, subject, html_body, text_body)
 
     if _is_smtp_configured():
         return _send_via_smtp(recipient, subject, html_body, text_body, to_name)

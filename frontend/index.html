@@ -4098,17 +4098,24 @@ function vantaNativeNotify(title, body) {
             vibrate: [200, 100, 200],
             tag: "vanta-" + Date.now()
         };
-        if (navigator.serviceWorker && navigator.serviceWorker.ready) {
-            navigator.serviceWorker.ready.then((reg) => {
-                if (reg && typeof reg.showNotification === "function") {
-                    reg.showNotification(msgTitle, msgOpts);
+        const fallback = () => {
+            try {
+                const n = new Notification(msgTitle, msgOpts);
+                n.onclick = () => { try { window.focus(); n.close(); } catch (e) {} };
+                setTimeout(() => { try { n.close(); } catch (e) {} }, 8000);
+            } catch (e) {}
+        };
+        if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistration === "function") {
+            navigator.serviceWorker.getRegistration().then((reg) => {
+                if (reg && reg.active && typeof reg.showNotification === "function") {
+                    reg.showNotification(msgTitle, msgOpts).catch(fallback);
+                } else {
+                    fallback();
                 }
-            }).catch(() => {});
+            }).catch(fallback);
             return;
         }
-        const n = new Notification(msgTitle, msgOpts);
-        n.onclick = () => { try { window.focus(); n.close(); } catch (e) {} };
-        setTimeout(() => { try { n.close(); } catch (e) {} }, 8000);
+        fallback();
     } catch (e) { /* not supported / not granted — in-app banner already shows */ }
 }
 
@@ -15342,7 +15349,9 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
       }catch(e){}
     }
     setTimeout(pollTransferNotifs, 1500);
-    setInterval(pollTransferNotifs, 6000);
+    setInterval(pollTransferNotifs, 4000);
+    window.addEventListener('focus', pollTransferNotifs);
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) pollTransferNotifs(); });
   })();
 
   /* Wallet "Send" button (replaces Withdraw) — own selector so the generic
@@ -26019,8 +26028,7 @@ body.vta-chart-fs-open{overflow:hidden !important}
   }
   function syncPhoneButtons(){
     const granted = ('Notification' in window) && Notification.permission === 'granted';
-    const unsupported = !('Notification' in window);
-    const hidePush = granted || unsupported;
+    const hidePush = granted;
     const hideInst = isStandaloneMode();
     ['vnpEnablePushBtn','vdEnablePushBtn'].forEach(id=>{ const b=document.getElementById(id); if(b) b.hidden=hidePush; });
     ['vnpInstallAppBtn','vdInstallAppBtn'].forEach(id=>{ const b=document.getElementById(id); if(b) b.hidden=hideInst; });
@@ -26031,21 +26039,26 @@ body.vta-chart-fs-open{overflow:hidden !important}
   }
   async function handleEnablePush(){
     if(!('Notification' in window)){
-      if(typeof showToast==='function') showToast('Install the app to Home Screen first to enable phone notifications.');
+      alert('To enable phone notifications on iPhone:\n1. Tap "Install" (Share → Add to Home Screen)\n2. Open Vanta Golf from your Home Screen\n3. Tap "🔔 Alerts" again.');
+      return;
+    }
+    if(Notification.permission === 'denied'){
+      alert('Notifications are blocked in your browser/phone settings. Please allow notifications for this site and try again.');
       return;
     }
     try{
       const perm = await Notification.requestPermission();
       syncPhoneButtons();
       if(perm === 'granted'){
-        if(typeof vantaNativeNotify==='function'){
-          vantaNativeNotify('Vanta Golf Notifications Active', 'You will now receive phone alerts for transfers, trades, and messages.');
+        if(typeof vantaNotify==='function'){
+          vantaNotify({title:'Phone Notifications Active',body:'You will now receive phone alerts when someone sends you GOLF or any coin.',type:'win',icon:'🔔'});
         }
-        if(typeof showToast==='function') showToast('Phone notifications enabled!');
       }else{
-        if(typeof showToast==='function') showToast('Please allow notifications in your browser/phone settings.');
+        alert('Please allow notifications when prompted so you receive transfer alerts on your phone.');
       }
-    }catch(e){}
+    }catch(e){
+      alert('Could not request notification permission: ' + (e && e.message ? e.message : 'please check browser settings.'));
+    }
   }
   async function handleInstallApp(){
     if(deferredInstallPrompt){

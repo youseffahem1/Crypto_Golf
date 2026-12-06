@@ -14386,15 +14386,11 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
       const prices=window.vantaServerPrices||{};
       const cb=window.vantaCoinBalances||{};
       const df=window.VWD_DEFAULT||{};
+      const platSet=new Set(['GOLF','NOVA','ABC','GOLD','SILVER','SPORTS','APEX','TITAN','ZEN','PULSE']);
       for(const k in cb){
-        if(k==='USDT') continue;
+        const sym=String(k||'').toUpperCase();
+        if(sym==='USDT'||platSet.has(sym)) continue;
         const amt=Number(cb[k])||0;
-        const pr=Number(prices[k])||Number(df[k])||0;
-        total+=amt*pr;
-      }
-      const wb=window.vantaWalletBalances||{};
-      for(const k in wb){
-        const amt=Number(wb[k])||0;
         const pr=Number(prices[k])||Number(df[k])||0;
         total+=amt*pr;
       }
@@ -18494,24 +18490,20 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr) !important}
       try{ usdt=Number(typeof balance!=='undefined'?balance:0)||0; }catch(e){}
       vantaApi('/api/platform/coins').then(d=>{
         if(!d)return;
-        plat=Number(d.total_platform_value||0);
         let crypto=0;
         const cb=window.vantaCoinBalances||{};
         const df=window.VWD_DEFAULT||{};
+        const platSet=new Set(['GOLF','NOVA','ABC','GOLD','SILVER','SPORTS','APEX','TITAN','ZEN','PULSE']);
         for(const k in cb){
-          if(k==='USDT'||k==='GOLF'||k==='NOVA'||k==='ABC') continue;
+          const sym=String(k||'').toUpperCase();
+          if(sym==='USDT'||platSet.has(sym)) continue;
           const amt=Number(cb[k])||0;
-          crypto+=amt*(Number(prices[k])||Number(df[k])||0);
-        }
-        const wb=window.vantaWalletBalances||{};
-        for(const k in wb){
-          const amt=Number(wb[k])||0;
           crypto+=amt*(Number(prices[k])||Number(df[k])||0);
         }
         let today=0;
         const hist=(d.trades_today&&d.trades_today.length)?d.trades_today:[];
         for(let k in hist){ today+=Number(hist[k].profit||0); }
-        const total=usdt+plat+crypto;
+        const total=usdt+crypto;
         const setTxt=(id,val)=>{const el=$(id); if(el) el.textContent=val;};
         const cur=$('vdaCur'); const conv=v=>{
           const sym=cur&&cur.value?cur.value:'USDT';

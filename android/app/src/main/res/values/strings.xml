@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Vanta Golf</string>
+    <string name="title_activity_main">Vanta Golf</string>
+    <string name="package_name">com.vantagolf.app</string>
+    <string name="custom_url_scheme">com.vantagolf.app</string>
+</resources>

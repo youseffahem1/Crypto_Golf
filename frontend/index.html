@@ -9937,26 +9937,26 @@ async function vantaHandleEntry() {
     var sym=state.activeSym, meta=VWD_META[sym]||{net:'Network'};
     var d=depositAddressFor(sym);
     var addrEl=$('vwdAddr'), copyBtn=$('vwdCopy');
+    var widEl=$('vwdMyWalletId');
+    var wid=widEl?(widEl.textContent||'').trim():'';
+    var activeId=(wid && wid!=='--------') ? wid : (d.addr || '');
     copyBtn.classList.remove('copied'); copyBtn.textContent='Copy';
     var netEl=$('vwdNet'); if(netEl) netEl.textContent=(meta.net||'').split(' ')[0];
     $('vwdNetChip').textContent=meta.net;
     $('vwdWarn').innerHTML='Only send <b>'+esc(sym)+'</b> on the <b>'+esc(meta.net)+'</b> network.';
-    if(d.addr){
-      addrEl.textContent=d.addr;
-      drawQr(d.addr);
+    if(activeId){
+      if(addrEl) addrEl.textContent=d.addr||'';
+      drawQr(activeId);
       copyBtn.disabled=false;
       $('vwdNetChip').classList.remove('vwd-net-unset');
-      $('vwdAddrNote').innerHTML=d.fromBackend?
-        'Platform-issued '+esc(sym)+' deposit address for your account.':
-        'This is your configured '+esc(sym)+' deposit address. Replace the samples in <b>WALLET_ADDRESSES</b> with your own if needed.';
     } else {
-      addrEl.textContent='Not Provided Yet';
+      if(addrEl) addrEl.textContent='';
       clearQr();
       copyBtn.disabled=true;
       $('vwdNetChip').classList.add('vwd-net-unset');
-      $('vwdAddrNote').innerHTML='No deposit address configured yet for <b>'+esc(sym)+'</b>.';
     }
   }
+  window.vantaRefreshQr=fillDeposit;
   function updateRate(){
     var from=state.activeSym, to=$('vwdConvTo').value||'USDT', amt=parseFloat($('vwdConvAmt').value)||0;
     var r=rate(from,to);
@@ -9967,37 +9967,124 @@ async function vantaHandleEntry() {
     }
   }
 
-  /* ---------- Pseudo QR ---------- */
-  function hashString(s){
-    var h=2166136261;
-    for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); }
-    return h>>>0;
+  /* ---------- Authentic Scannable QR Code (ISO/IEC 18004 Byte Mode, ECC-L) ---------- */
+  var _QR_EXP=new Uint8Array(512), _QR_LOG=new Uint8Array(256);
+  (function(){
+    var x=1;
+    for(var i=0;i<255;i++){ _QR_EXP[i]=x; _QR_LOG[x]=i; x<<=1; if(x&256) x^=285; }
+    for(var i=255;i<512;i++) _QR_EXP[i]=_QR_EXP[i-255];
+  })();
+  function _qrMul(a,b){ return (a===0||b===0)?0:_QR_EXP[_QR_LOG[a]+_QR_LOG[b]]; }
+  function _qrPoly(deg){
+    var p=[1];
+    for(var i=0;i<deg;i++){
+      var nxt=new Array(p.length+1).fill(0), f=_QR_EXP[i];
+      for(var j=0;j<p.length;j++){ nxt[j]^=p[j]; nxt[j+1]^=_qrMul(p[j],f); }
+      p=nxt;
+    }
+    return p;
   }
-  function rnd(seed){ var x=Math.sin(seed)*43758.5453; return x-Math.floor(x); }
+  function _qrEcc(data,eccLen){
+    var gen=_qrPoly(eccLen), res=new Array(data.length+eccLen).fill(0);
+    for(var i=0;i<data.length;i++) res[i]=data[i];
+    for(var i=0;i<data.length;i++){
+      var coef=res[i];
+      if(coef!==0) for(var j=0;j<gen.length;j++) res[i+j]^=_qrMul(gen[j],coef);
+    }
+    return res.slice(data.length);
+  }
+  function _qrBuild(text){
+    var bytes=[];
+    for(var i=0;i<text.length;i++){
+      var c=text.charCodeAt(i);
+      if(c<128) bytes.push(c);
+      else if(c<2048){ bytes.push(192|(c>>6),128|(c&63)); }
+      else{ bytes.push(224|(c>>12),128|((c>>6)&63),128|(c&63)); }
+    }
+    // Versions 1..5 ECC-L capacities (data codewords, ecc codewords, align pos)
+    var specs=[
+      null,
+      {v:1,sz:21,dc:19,ec:7,al:[]},
+      {v:2,sz:25,dc:34,ec:10,al:[6,18]},
+      {v:3,sz:29,dc:55,ec:15,al:[6,22]},
+      {v:4,sz:33,dc:80,ec:20,al:[6,26]},
+      {v:5,sz:37,dc:108,ec:26,al:[6,30]}
+    ];
+    var sp=specs[5];
+    for(var v=1;v<=5;v++){ if(bytes.length+2<=specs[v].dc){ sp=specs[v]; break; } }
+    var bits=[], push=function(val,len){ for(var b=len-1;b>=0;b--) bits.push((val>>b)&1); };
+    push(4,4); push(bytes.length,8);
+    for(var i=0;i<bytes.length;i++) push(bytes[i],8);
+    for(var i=0;i<4&&bits.length<sp.dc*8;i++) bits.push(0);
+    while(bits.length%8!==0) bits.push(0);
+    var cw=[];
+    for(var i=0;i<bits.length;i+=8){
+      var b=0; for(var j=0;j<8;j++) b=(b<<1)|bits[i+j];
+      cw.push(b);
+    }
+    var pads=[236,17], pi=0;
+    while(cw.length<sp.dc){ cw.push(pads[pi%2]); pi++; }
+    var ecc=_qrEcc(cw,sp.ec), all=cw.concat(ecc), n=sp.sz;
+    var mat=Array.from({length:n},function(){return new Int8Array(n);});
+    var res=Array.from({length:n},function(){return new Uint8Array(n);});
+    function setF(r,c,val){ if(r>=0&&r<n&&c>=0&&c<n){ mat[r][c]=val?1:0; res[r][c]=1; } }
+    function finder(r,c){
+      for(var dr=-1;dr<=7;dr++) for(var dc=-1;dc<=7;dc++){
+        if(r+dr<0||r+dr>=n||c+dc<0||c+dc>=n) continue;
+        var on=(dr>=0&&dr<=6&&dc>=0&&dc<=6)&&(dr===0||dr===6||dc===0||dc===6||(dr>=2&&dr<=4&&dc>=2&&dc<=4));
+        setF(r+dr,c+dc,on);
+      }
+    }
+    finder(0,0); finder(0,n-7); finder(n-7,0);
+    for(var i=8;i<n-8;i++){ setF(6,i,i%2===0); setF(i,6,i%2===0); }
+    setF(n-8,8,1);
+    if(sp.al.length){
+      var ar=sp.al[1], ac=sp.al[1];
+      for(var dr=-2;dr<=2;dr++) for(var dc=-2;dc<=2;dc++){
+        setF(ar+dr,ac+dc,Math.max(Math.abs(dr),Math.abs(dc))!==1);
+      }
+    }
+    for(var i=0;i<9;i++){ if(i!==6){ res[8][i]=1; res[i][8]=1; } }
+    for(var i=0;i<8;i++){ res[8][n-1-i]=1; res[n-1-i][8]=1; }
+    var bitIdx=0, totalBits=all.length*8, dir=-1;
+    for(var col=n-1;col>0;col-=2){
+      if(col===6) col--;
+      for(var cnt=0;cnt<n;cnt++){
+        var row=dir===-1?(n-1-cnt):cnt;
+        for(var d=0;d<2;d++){
+          var cc=col-d;
+          if(!res[row][cc]){
+            var bit=bitIdx<totalBits?((all[bitIdx>>3]>>(7-(bitIdx&7)))&1):0;
+            bitIdx++;
+            if((row+cc)%2===0) bit^=1; // Mask 0
+            mat[row][cc]=bit;
+          }
+        }
+      }
+      dir=-dir;
+    }
+    // Format info for ECC-L (01) + Mask 0 (000) -> 15-bit BCH = 0x77C4 (111011111000100)
+    var fmt=0x77C4;
+    var f1=[[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+    var f2=[[n-1,8],[n-2,8],[n-3,8],[n-4,8],[n-5,8],[n-6,8],[n-7,8],[8,n-8],[8,n-7],[8,n-6],[8,n-5],[8,n-4],[8,n-3],[8,n-2],[8,n-1]];
+    for(var i=0;i<15;i++){
+      var b=(fmt>>(14-i))&1;
+      mat[f1[i][0]][f1[i][1]]=b;
+      mat[f2[i][0]][f2[i][1]]=b;
+    }
+    return mat;
+  }
   function drawQr(text){
     var c=$('vwdQr'); if(!c)return; var ctx=c.getContext('2d');
-    var n=21,size=c.width||148,cell=size/n;
-    ctx.fillStyle='#fff'; ctx.fillRect(0,0,size,size);
-    var seed=hashString(text);
+    var mat=_qrBuild(String(text||''));
+    var n=mat.length, quiet=2, total=n+quiet*2, size=c.width||148, cell=size/total;
+    ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,size,size);
     ctx.fillStyle='#0b1220';
-    for(var y=0;y<n;y++){ for(var x=0;x<n;x++){
-      var inFinder=(x<7&&y<7)||(x>=n-7&&y<7)||(x<7&&y>=n-7);
-      var on=(seed^(x*71+y*131))%3!==0;
-      if(inFinder){ ctx.fillRect(x*cell,y*cell,cell,cell); continue; }
-      if(on) ctx.fillRect(x*cell,y*cell,cell,cell);
-    }}
-    ctx.fillStyle='#fff';
-    [0,1,2].forEach(function(f){
-      var fx= f===1? n-7:0, fy= f===2? n-7:0;
-      ctx.clearRect(fx*cell,fy*cell,7*cell,7*cell);
-      ctx.clearRect(fx*cell+cell,fy*cell+cell,(7-2)*cell,(7-2)*cell);
-    });
-    ctx.fillStyle='#0b1220';
-    [0,1,2].forEach(function(f){
-      var fx= f===1? n-7:0, fy= f===2? n-7:0;
-      ctx.fillRect(fx*cell,fy*cell,7*cell,cell); ctx.fillRect(fx*cell,(fy+6)*cell,7*cell,cell);
-      ctx.fillRect(fx*cell,fy*cell,cell,7*cell); ctx.fillRect((fx+6)*cell,fy*cell,cell,7*cell);
-    });
+    for(var r=0;r<n;r++){
+      for(var col=0;col<n;col++){
+        if(mat[r][col]) ctx.fillRect(Math.floor((col+quiet)*cell),Math.floor((r+quiet)*cell),Math.ceil(cell),Math.ceil(cell));
+      }
+    }
   }
   function clearQr(){ var c=$('vwdQr'); if(!c)return; var ctx=c.getContext('2d'); ctx.fillStyle='#eef0f4'; ctx.fillRect(0,0,c.width,c.height); }
 
@@ -25224,21 +25311,42 @@ html[data-theme="light"] .bn-wid-banner b{color:#b38300}
 .bn-dep-net-lbl{font-size:12px;color:#848e9c;margin-bottom:4px}
 .bn-dep-net-val b{font-size:15.5px;font-weight:800;color:#eaecef}
 .bn-dep-qr-card{
-  background:#1e2329;border:1px solid rgba(255,255,255,.06);
-  border-radius:16px;padding:18px 14px 14px;display:flex;flex-direction:column;align-items:center;gap:14px;
+  position:relative;overflow:hidden;
+  background:linear-gradient(160deg,#232933 0%,#1a1f27 55%,#151921 100%);
+  border:1px solid rgba(240,185,11,.22);
+  box-shadow:0 16px 40px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.06);
+  border-radius:20px;padding:22px 16px 16px;display:flex;flex-direction:column;align-items:center;gap:16px;
 }
-.bn-dep-qr-frame{background:#ffffff;padding:10px;border-radius:14px}
-.bn-dep-addr-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px;border-top:1px solid rgba(255,255,255,.06)}
+.bn-dep-qr-card::before{
+  content:"";position:absolute;top:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,#0ecb81,#f0b90b,#0ecb81);opacity:.9;
+}
+.bn-dep-qr-frame{
+  background:#ffffff;padding:12px;border-radius:16px;
+  box-shadow:0 10px 28px rgba(0,0,0,.32),0 0 0 1px rgba(240,185,11,.18);
+}
+.bn-dep-addr-row{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 14px;border-radius:14px;
+  background:rgba(11,14,20,.45);border:1px solid rgba(255,255,255,.07);
+}
 .bn-dep-addr-col{min-width:0;flex:1}
-.bn-dep-wid-main{font-size:16px;font-weight:850;color:#f0b90b;letter-spacing:.04em;font-variant-numeric:tabular-nums;margin-top:2px}
-.bn-dep-addr-sub{font-size:11.5px !important;color:#848e9c !important;word-break:break-all;margin-top:4px}
-.bn-dep-copy-col{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0}
-.bn-dep-copy-ico{
-  width:38px;height:38px;border-radius:50%;border:0;background:#2b3139;color:#eaecef;
-  display:flex;align-items:center;justify-content:center;cursor:pointer;
+.bn-dep-addr-col .vwd-addr-label{font-size:11px;font-weight:700;color:#848e9c;text-transform:uppercase;letter-spacing:.06em}
+.bn-dep-wid-main{
+  font-size:16px;font-weight:850;color:#f0b90b;letter-spacing:.04em;
+  font-variant-numeric:tabular-nums;margin-top:3px;word-break:break-all;
 }
-.bn-dep-copy-ico svg{width:18px;height:18px}
-.bn-dep-copy-addr{padding:4px 9px !important;font-size:10.5px !important;border-radius:7px !important}
+.bn-dep-addr-sub{font-size:11.5px !important;color:#848e9c !important;word-break:break-all;margin-top:4px}
+.bn-dep-copy-col{display:flex;align-items:center;flex-shrink:0}
+.bn-dep-copy-addr{
+  padding:9px 16px !important;font-size:12.5px !important;font-weight:850 !important;
+  border-radius:10px !important;border:0 !important;
+  background:#f0b90b !important;color:#181a20 !important;
+  box-shadow:0 4px 12px rgba(240,185,11,.25);transition:transform .12s,filter .15s;
+}
+.bn-dep-copy-addr:hover{filter:brightness(1.06)}
+.bn-dep-copy-addr:active{transform:scale(.96)}
+.bn-dep-copy-addr.copied{background:#0ecb81 !important;color:#062317 !important;box-shadow:0 4px 12px rgba(14,203,129,.25)}
 .bn-dep-meta-list{display:flex;flex-direction:column;gap:9px;padding:4px 2px;font-size:12.5px}
 .bn-dep-meta-list div{display:flex;justify-content:space-between;gap:10px}
 .bn-dep-meta-list span{color:#848e9c}
@@ -25286,71 +25394,79 @@ html[data-theme="light"] .bn-dep-copy-ico{background:#e6e8ec !important;color:#1
 }
 #vwdQr.vwd-qr{width:148px !important;height:148px !important;display:block !important}
 
-/* Sleek Dashboard-Matched Notifications Page */
-.vnp-inner{gap:16px !important}
+/* Notifications Page — Matched to Digital Wallet Palette (#12161c / #1e2329 / #2b3139 / #f0b90b) */
+#vantaNotificationsPage{background:#12161c !important}
+.vnp-inner{gap:14px !important;padding-bottom:92px !important}
 .vnp-hero{
   display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
-  background:linear-gradient(145deg,var(--panel-2,#181c24),var(--panel,#11151c));
-  border:1px solid var(--line,rgba(255,255,255,.08));border-radius:18px;
-  padding:18px;box-shadow:var(--shadow);
+  background:#1e2329;border:1px solid rgba(255,255,255,.06);border-radius:16px;
+  padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.22);
 }
 .vnp-eyebrow{
-  display:inline-block;font-size:10px;font-weight:800;letter-spacing:.14em;
-  text-transform:uppercase;color:var(--gold,#f0b90b);margin-bottom:4px;
+  display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.12em;
+  text-transform:uppercase;color:#f0b90b;margin-bottom:4px;
 }
-.vnp-title{margin:0;font-size:22px;font-weight:900;color:var(--text,#f1f5f9);letter-spacing:-.02em}
-.vnp-sub{margin:4px 0 0;font-size:12px;color:var(--muted,#94a3b8);line-height:1.45}
-.vnp-stats{display:flex;align-items:center;gap:10px}
+.vnp-title{margin:0;font-size:21px;font-weight:850;color:#eaecef;letter-spacing:-.02em}
+.vnp-sub{margin:4px 0 0;font-size:12px;color:#848e9c;line-height:1.45}
+.vnp-stats{display:flex;align-items:center;gap:8px}
 .vnp-stat{
-  min-width:86px;padding:10px 14px;border-radius:14px;
-  background:rgba(255,255,255,.03);border:1px solid var(--line,rgba(255,255,255,.08));
+  min-width:84px;padding:10px 14px;border-radius:12px;
+  background:#2b3139;border:1px solid rgba(255,255,255,.06);
   display:flex;flex-direction:column;gap:2px;
 }
-.vnp-stat span{font-size:11px;font-weight:700;color:var(--muted,#94a3b8)}
-.vnp-stat b{font-size:18px;font-weight:900;font-variant-numeric:tabular-nums}
-.vnp-stat.debit b{color:var(--down,#f6465d)}
-.vnp-stat.credit b{color:var(--up,#0ecb81)}
+.vnp-stat span{font-size:11px;font-weight:700;color:#848e9c}
+.vnp-stat b{font-size:18px;font-weight:850;font-variant-numeric:tabular-nums}
+.vnp-stat.debit b{color:#f6465d}
+.vnp-stat.credit b{color:#0ecb81}
 .vnp-tabs{
-  background:var(--panel,#11151c);border:1px solid var(--line,rgba(255,255,255,.08));
-  border-radius:14px;padding:5px;display:flex;gap:6px;
+  background:#1e2329;border:1px solid rgba(255,255,255,.06);
+  border-radius:12px;padding:4px;display:flex;gap:4px;
 }
-.vnp-tabs .vhp-tab{flex:1;border-radius:10px;border:0 !important;background:transparent !important;color:var(--muted,#94a3b8);font-weight:750}
-.vnp-tabs .vhp-tab.active{background:var(--gold,#f0b90b) !important;color:#181a20 !important;font-weight:850}
-.vnp-list{display:flex;flex-direction:column;gap:10px}
+.vnp-tabs .vhp-tab{flex:1;border-radius:9px;border:0 !important;background:transparent !important;color:#848e9c;font-weight:750}
+.vnp-tabs .vhp-tab.active{background:#f0b90b !important;color:#181a20 !important;font-weight:850}
+.vnp-list{display:flex;flex-direction:column;gap:8px}
 .vnp-empty{
-  padding:36px 16px;text-align:center;color:var(--muted,#94a3b8);font-size:13px;
-  background:var(--panel,#11151c);border:1px solid var(--line,rgba(255,255,255,.08));border-radius:16px;
+  padding:36px 16px;text-align:center;color:#848e9c;font-size:13px;
+  background:#1e2329;border:1px solid rgba(255,255,255,.06);border-radius:16px;
 }
 .vnp-row{
-  display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;
-  background:var(--panel,#11151c);border:1px solid var(--line,rgba(255,255,255,.08));
-  box-shadow:var(--shadow);transition:border-color .15s ease,transform .12s ease;
+  display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:14px;
+  background:#1e2329;border:1px solid rgba(255,255,255,.06);
+  box-shadow:0 4px 16px rgba(0,0,0,.18);transition:border-color .15s ease;
 }
 .vnp-row:hover{border-color:rgba(240,185,11,.35)}
 .vnp-coin-wrap{position:relative;flex-shrink:0}
-.vnp-coin-wrap .vtp-coin-icon{width:42px;height:42px;border-radius:13px}
+.vnp-coin-wrap .vtp-coin-icon{width:40px;height:40px;border-radius:12px}
 .vnp-dir-badge{
-  position:absolute;right:-4px;bottom:-4px;width:19px;height:19px;border-radius:50%;
+  position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;
   display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;
-  border:2px solid var(--panel,#11151c);
+  border:2px solid #1e2329;
 }
-.vnp-row.credit .vnp-dir-badge{background:var(--up,#0ecb81);color:#062317}
-.vnp-row.debit .vnp-dir-badge{background:var(--down,#f6465d);color:#fff}
+.vnp-row.credit .vnp-dir-badge{background:#0ecb81;color:#062317}
+.vnp-row.debit .vnp-dir-badge{background:#f6465d;color:#ffffff}
 .vnp-main{min-width:0;flex:1}
-.vnp-row-top{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--text,#f1f5f9)}
+.vnp-row-top{display:flex;align-items:center;gap:7px;font-size:14px;color:#eaecef}
 .vnp-kind-pill{
   font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
   padding:2px 7px;border-radius:999px;
 }
-.vnp-row.credit .vnp-kind-pill{background:rgba(14,203,129,.14);color:var(--up,#0ecb81)}
-.vnp-row.debit .vnp-kind-pill{background:rgba(246,70,93,.14);color:var(--down,#f6465d)}
-.vnp-party{font-size:12px;color:var(--muted,#94a3b8);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vnp-time{font-size:11px;color:var(--muted,#64748b);opacity:.85;margin-top:2px}
+.vnp-row.credit .vnp-kind-pill{background:rgba(14,203,129,.12);color:#0ecb81}
+.vnp-row.debit .vnp-kind-pill{background:rgba(246,70,93,.12);color:#f6465d}
+.vnp-party{font-size:12px;color:#848e9c;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vnp-time{font-size:11px;color:#848e9c;opacity:.75;margin-top:2px}
 .vnp-amt-col{text-align:right;flex-shrink:0}
-.vnp-amt{font-size:15px;font-weight:900;font-variant-numeric:tabular-nums}
-.vnp-row.credit .vnp-amt{color:var(--up,#0ecb81)}
-.vnp-row.debit .vnp-amt{color:var(--down,#f6465d)}
-.vnp-sym{font-size:11px;font-weight:750;color:var(--muted,#94a3b8);margin-top:2px}
+.vnp-amt{font-size:15px;font-weight:850;font-variant-numeric:tabular-nums}
+.vnp-row.credit .vnp-amt{color:#0ecb81}
+.vnp-row.debit .vnp-amt{color:#f6465d}
+.vnp-sym{font-size:11px;font-weight:750;color:#848e9c;margin-top:2px}
+html[data-theme="light"] #vantaNotificationsPage{background:#f5f7fa !important}
+html[data-theme="light"] .vnp-hero,
+html[data-theme="light"] .vnp-tabs,
+html[data-theme="light"] .vnp-empty,
+html[data-theme="light"] .vnp-row{background:#ffffff !important;border-color:rgba(15,23,42,.08) !important;color:#1e2329 !important}
+html[data-theme="light"] .vnp-title,
+html[data-theme="light"] .vnp-row-top{color:#1e2329 !important}
+html[data-theme="light"] .vnp-stat{background:#f1f5f9 !important;border-color:rgba(15,23,42,.06) !important}
 
 /* Full-Screen Transfer Receipt Modal */
 #vfxTransferReceipt.vfx-receipt-modal{
@@ -25738,6 +25854,7 @@ body.vta-chart-fs-open{overflow:hidden !important}
   }
   window.vantaSyncCoinWalletId = function(sym){
     paintWalletId(cachedBaseWid, sym);
+    if(typeof window.vantaRefreshQr === 'function') window.vantaRefreshQr();
   };
   async function syncMyWalletId(){
     try{

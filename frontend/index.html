@@ -10234,8 +10234,12 @@ async function vantaHandleEntry() {
     var data=details||{}, practice=data.practice===true;
     var setText=function(id,value){ var el=$(id); if(el) el.textContent=value==null?'—':String(value); };
     var amount=Number(data.amount);
+    var sym=(data.symbol||'GOLF').toUpperCase();
+    var px=priceOf(sym);
+    var usd=(Number.isFinite(amount)&&px>0)?amount*px:0;
     setText('vtrReceiptTitle',practice?'Practice transfer complete':'Transfer complete');
-    setText('vtrReceiptAmount',fmtCoin(amount,data.symbol||'GOLF')+' '+(data.symbol||'GOLF'));
+    setText('vtrReceiptAmount',fmtCoin(amount,sym)+' '+sym);
+    setText('vtrReceiptUsd','\u2248 '+fmtMoney(usd));
     setText('vtrReceiptRecipient',data.recipient||'—');
     setText('vtrReceiptStatus',practice?'Practice (not sent)':(data.status||'COMPLETED'));
     setText('vtrReceiptRef',practice?'Not recorded in practice mode':(data.id||'—'));
@@ -14268,6 +14272,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     <div class="vfx-receipt-mark" aria-hidden="true">✓</div>
     <h2 id="vtrReceiptTitle">Transfer complete</h2>
     <div class="vfx-receipt-amount" id="vtrReceiptAmount">—</div>
+    <div class="vfx-receipt-usd" id="vtrReceiptUsd">≈ $0.00</div>
     <p class="vfx-help">Your transfer receipt</p>
     <dl class="vfx-receipt-details">
       <div><dt>Recipient</dt><dd id="vtrReceiptRecipient">—</dd></div>
@@ -25614,9 +25619,14 @@ html[data-theme="light"] .vd-app-btn:not(.gold){background:#f1f5f9;color:#1e2329
 }
 #vfxTransferReceipt #vtrReceiptTitle{font-size:20px;font-weight:850;color:#eaecef;margin:0 0 6px}
 #vfxTransferReceipt .vfx-receipt-amount{
-  font-size:32px;font-weight:900;color:#0ecb81;margin:4px 0 4px;
+  font-size:32px;font-weight:900;color:#0ecb81;margin:4px 0 2px;
   font-variant-numeric:tabular-nums;letter-spacing:-.02em;
 }
+#vfxTransferReceipt .vfx-receipt-usd{
+  font-size:16px;font-weight:800;color:#ffffff;margin:2px 0 6px;
+  font-variant-numeric:tabular-nums;
+}
+html[data-theme="light"] #vfxTransferReceipt .vfx-receipt-usd{color:#1e2329}
 #vfxTransferReceipt .vfx-receipt-details{
   background:#1e2329;border:1px solid rgba(255,255,255,.08);border-radius:16px;
   padding:14px 16px;margin:18px auto 22px;display:flex;flex-direction:column;gap:12px;text-align:left;

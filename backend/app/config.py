@@ -100,7 +100,7 @@ TRADE_EXPIRY_SWEEP_SECONDS = float(os.environ.get("TRADE_EXPIRY_SWEEP_SECONDS", 
 # home is the Trading/Investment wallet, or an established cryptocurrency
 # that lives in the Normal wallet. Every symbol listed in one of these two
 # groups must also exist in market_service.SUPPORTED_SYMBOLS.
-PLATFORM_COINS = os.environ.get("PLATFORM_COINS", "GOLF,NOVA,ABC")
+PLATFORM_COINS = os.environ.get("PLATFORM_COINS", "GOLF,NOVA,ABC,GOLD,SILVER,SPORTS,APEX,TITAN,ZEN,PULSE")
 PLATFORM_COINS = tuple(c.strip().upper() for c in PLATFORM_COINS.split(",") if c.strip())
 
 # Display name + launch (USD) price per platform coin. GOLF keeps its own
@@ -110,9 +110,28 @@ PLATFORM_COINS = tuple(c.strip().upper() for c in PLATFORM_COINS.split(",") if c
 # hardcoded. Any coin in PLATFORM_COINS missing from these maps falls back to
 # sane defaults.
 PLATFORM_COIN_NAMES = {
-    "GOLF": "Golf Coin", "NOVA": "Nova Coin", "ABC": "ABC Coin",
+    "GOLF": "Golf Coin",
+    "NOVA": "Nova Coin",
+    "ABC": "ABC Coin",
+    "GOLD": "Gold Coin",
+    "SILVER": "Silver Coin",
+    "SPORTS": "Sports Coin",
+    "APEX": "Apex Coin",
+    "TITAN": "Titan Coin",
+    "ZEN": "Zen Coin",
+    "PULSE": "Pulse Coin",
 }
-PLATFORM_COIN_LAUNCH_USD = {"NOVA": 0.25, "ABC": 0.01}
+PLATFORM_COIN_LAUNCH_USD = {
+    "NOVA": 0.25,
+    "ABC": 0.01,
+    "GOLD": 1.50,
+    "SILVER": 0.45,
+    "SPORTS": 0.30,
+    "APEX": 0.80,
+    "TITAN": 1.20,
+    "ZEN": 0.15,
+    "PULSE": 0.55,
+}
 PLATFORM_COIN_WALK_BAND_PCT = float(os.environ.get("PLATFORM_COIN_WALK_BAND_PCT", "8"))
 
 # Immutable platform-coins group (what /api/platform/coins reports). This is

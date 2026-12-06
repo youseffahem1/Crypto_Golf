@@ -9305,7 +9305,7 @@ async function vantaHandleEntry() {
     if(grid){
       grid.addEventListener('click',function(e){
         var card=e.target.closest?e.target.closest('.vwd-card'):null;
-        if(card){ openModal(card.getAttribute('data-wallet')); }
+        if(card){ state.source='dashboard'; openModal(card.getAttribute('data-wallet')); }
       });
     }
     modal.addEventListener('click',function(e){ if(e.target===modal) closeModal(); });
@@ -9707,7 +9707,7 @@ async function vantaHandleEntry() {
     VWD_ORDER.forEach(function(sym, idx){
       if(VWD_WALLET_COINS.indexOf(sym)>=0) return;
       var meta=VWD_META[sym]||{name:sym,net:'Network',dec:4};
-      var bal=walletBalanceFor(sym);
+      var bal=tradingBalanceFor(sym);
       var px=priceOf(sym);
       var usd=bal*px;
       if(bal>0) holdings++;
@@ -9877,8 +9877,8 @@ async function vantaHandleEntry() {
     $('vwdMLogo').outerHTML=logoHtml(sym).replace('class="vwd-logo','id="vwdMLogo" class="vwd-logo');
     $('vwdMSym').textContent=sym;
     $('vwdMName').textContent=meta.name+(isDemo()?' \u00B7 Practice':'');
-    /* The quick row is the wallet's own holding for this coin. */
-    var bal=walletBalanceFor(sym);
+    /* The quick row is the active ledger's holding for this coin. */
+    var bal=state.source==='dashboard'?tradingBalanceFor(sym):walletBalanceFor(sym);
     var usd=bal*priceOf(sym);
     $('vwdMBal').textContent=fmtCoin(bal,sym);
     $('vwdMUsd').textContent=fmtMoney(usd);
@@ -9912,7 +9912,7 @@ async function vantaHandleEntry() {
     if(typeof window.vantaSyncCoinWalletId==='function') window.vantaSyncCoinWalletId(sym);
     $('vwdSendSym').textContent=sym; $('vwdSendSym2').textContent=sym;
     $('vwdConvFromSym').textContent=sym; $('vwdConvFromSym2').textContent=sym;
-    $('vwdSendAvail').textContent=fmtCoin(walletBalanceFor(sym),sym);
+    $('vwdSendAvail').textContent=fmtCoin(state.source==='dashboard'?tradingBalanceFor(sym):walletBalanceFor(sym),sym);
     $('vwdConvAvail').textContent=fmtCoin(walletBalanceFor(sym),sym);
     $('vwdConvFrom').value=sym+' \u2014 '+meta.name;
     /* Only reset user-typed form fields when opening/switching coins, NEVER on background price/balance syncs! */
@@ -10218,21 +10218,31 @@ async function vantaHandleEntry() {
     var note=($('vwdSendNote').value||'').trim();
     if(!email){ toast('Enter the recipient Wallet ID.'); return; }
     if(!(amt>0)){ toast('Enter a valid amount.'); return; }
-    var avail=walletBalanceFor(sym);
+    var useTrading=(state.source==='dashboard');
+    var avail=useTrading?tradingBalanceFor(sym):walletBalanceFor(sym);
     if(amt>avail+1e-9){
-      toast('Insufficient '+sym+' in your wallet balance (you have '+fmtCoin(avail,sym)+').');
+      toast('Insufficient '+sym+' in your '+(useTrading?'trading':'wallet')+' balance (you have '+fmtCoin(avail,sym)+').');
       return;
     }
     if(isDemo()){
       var m=practice();
-      var wallet=practiceWallet();
-      wallet[sym]=Math.max(0,(Number(wallet[sym])||0)-amt);
+      if(useTrading){
+        if(sym==='USDT'){
+          demoBalance=Math.max(0,(Number(demoBalance)||0)-amt);
+          if(typeof vantaSaveDemoBalance==='function') vantaSaveDemoBalance();
+        } else {
+          m[sym]=Math.max(0,(Number(m[sym])||0)-amt);
+        }
+      } else {
+        var wallet=practiceWallet();
+        wallet[sym]=Math.max(0,(Number(wallet[sym])||0)-amt);
+      }
       practiceSave(m);
       afterChange(); closeModal();
       window.vantaShowTransferReceipt({amount:amt,symbol:sym,recipient:email,note:note,practice:true});
       return;
     }
-    if(!hasToken()){ toast('Log in to send from your wallet \u2014 or use Practice mode.'); return; }
+    if(!hasToken()){ toast('Log in to send \u2014 or use Practice mode.'); return; }
     if(!window.__vantaWalletSendUnlocked && typeof window.vantaRequirePin==='function'){
       window.vantaRequirePin(function(pin){
         window.__vantaWalletSendUnlocked=true;
@@ -10245,7 +10255,7 @@ async function vantaHandleEntry() {
     var sendPin=window.__vantaLastTransferPin||null;
     window.__vantaLastTransferPin=null;
     btn.disabled=true; var old=btn.textContent; btn.textContent='Sending\u2026';
-    vantaApi('/api/transfer',{method:'POST',body:JSON.stringify({recipient_email:email,symbol:sym,amount:amt,note:note||null,source:'wallet',pin:sendPin})})
+    vantaApi('/api/transfer',{method:'POST',body:JSON.stringify({recipient_email:email,symbol:sym,amount:amt,note:note||null,source:useTrading?'trading':'wallet',pin:sendPin})})
       .then(function(r){
         try{ refreshBalance(); }catch(e){}
         afterChange(); closeModal();
@@ -10395,6 +10405,7 @@ async function vantaHandleEntry() {
   var assetsEl=$('vwdAssets');
   if(assetsEl) assetsEl.addEventListener('click',function(e){
     var b=e.target.closest?e.target.closest('[data-chip]'):null; if(!b)return;
+    state.source='wallet';
     state.activeSym=b.getAttribute('data-chip');
     Array.prototype.forEach.call(assetsEl.querySelectorAll('[data-chip]'),function(c){ c.classList.toggle('on',c===b); });
     /* An asset card is a link to that coin's wallet, not just a selection. */
@@ -13998,7 +14009,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
         <button class="bn-act-btn vd-btn-swap" id="vdSwapBtn" type="button">Swap</button>
         <button class="bn-act-btn" id="vdDashSendQuick" type="button">Send</button>
       </div>
-      <div class="bn-bal-strip bn-dash-stats" hidden>
+      <div class="bn-bal-strip bn-dash-stats" hidden style="display:none !important">
         <div class="vwh-stat"><span>Portfolio</span><b id="vwdTotal">$0.00</b></div>
         <div class="vwh-stat"><span>Holdings</span><b id="vwdHoldings">0</b></div>
         <div class="vwh-stat"><span>Active</span><b id="vwdHoldingsCount">0 assets</b></div>

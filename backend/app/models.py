@@ -489,3 +489,16 @@ class SupportMessage(Base):
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
     user = relationship("User", foreign_keys=[user_id])
+
+
+class EmailVerificationCode(Base):
+    """Short-lived 6-digit email OTP code required before creating an account."""
+    __tablename__ = "email_verification_codes"
+
+    id = Column(String, primary_key=True, default=gen_id)
+    email = Column(String, nullable=False, index=True)
+    code_hash = Column(String, nullable=False)
+    attempts = Column(Integer, default=0, nullable=False)
+    used = Column(Boolean, default=False, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)

@@ -27,6 +27,89 @@ def _format_amount(amount: float) -> str:
     return formatted or "0"
 
 
+def _wrap_email_template(
+    badge_text: str,
+    badge_bg: str,
+    badge_color: str,
+    accent_gradient: str,
+    title: str,
+    subtitle: str,
+    body_html: str,
+    footer_note: str,
+) -> str:
+    """Shared premium dark-fintech HTML shell compatible with Gmail/Outlook/Apple Mail."""
+    safe_brand = html.escape(config.EMAIL_FROM_NAME)
+    safe_badge = html.escape(badge_text)
+    safe_title = html.escape(title)
+    safe_subtitle = html.escape(subtitle)
+    safe_footer = html.escape(footer_note)
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{safe_title}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#070b14;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#e2e8f0;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#070b14;padding:32px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:540px;background-color:#0f172a;border:1px solid #1e293b;border-radius:16px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.45);">
+          <!-- Top Gradient Accent -->
+          <tr>
+            <td style="height:4px;background:{accent_gradient};font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <!-- Brand Header -->
+          <tr>
+            <td style="padding:26px 28px 18px;border-bottom:1px solid #1e293b;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td align="left" style="vertical-align:middle;">
+                    <span style="display:inline-block;padding:6px 12px;border-radius:8px;background-color:#131c31;border:1px solid #263449;color:#f8fafc;font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;">
+                      ◆ {safe_brand}
+                    </span>
+                  </td>
+                  <td align="right" style="vertical-align:middle;">
+                    <span style="display:inline-block;padding:5px 11px;border-radius:999px;background-color:{badge_bg};color:{badge_color};font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;">
+                      {safe_badge}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <!-- Title & Body -->
+          <tr>
+            <td style="padding:28px;">
+              <h1 style="margin:0 0 8px;font-size:22px;line-height:1.3;font-weight:700;color:#f8fafc;">
+                {safe_title}
+              </h1>
+              <p style="margin:0 0 22px;font-size:14px;line-height:1.6;color:#94a3b8;">
+                {safe_subtitle}
+              </p>
+              {body_html}
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td style="padding:18px 28px 24px;background-color:#0b1220;border-top:1px solid #1e293b;">
+              <p style="margin:0 0 6px;font-size:12px;line-height:1.5;color:#64748b;">
+                {safe_footer}
+              </p>
+              <p style="margin:0;font-size:11px;color:#475569;">
+                © {safe_brand} · Automated security &amp; account notification
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
+
+
 def send_email(
     to_email: str,
     subject: str,
@@ -89,38 +172,70 @@ def send_transfer_received_email(
     """Notify a user by email that they just received an internal coin transfer."""
     sym = (symbol or "").upper()
     amt_str = _format_amount(amount)
-    subject = f"You received {amt_str} {sym} on {config.EMAIL_FROM_NAME}"
+    subject = f"+{amt_str} {sym} received on {config.EMAIL_FROM_NAME}"
 
     safe_recipient = html.escape(recipient_name or recipient_email)
     safe_sender = html.escape(sender_display or "Another user")
     safe_amt = html.escape(amt_str)
     safe_sym = html.escape(sym)
-    safe_brand = html.escape(config.EMAIL_FROM_NAME)
 
-    note_html = ""
+    note_block = ""
     note_text = ""
     if note and note.strip():
         clean_note = note.strip()
-        note_html = (
-            f'<p style="margin:12px 0;padding:10px 12px;background:#f4f6f8;'
-            f'border-radius:6px;color:#334155;"><strong>Note:</strong> '
-            f'{html.escape(clean_note)}</p>'
-        )
+        note_block = f"""
+        <div style="margin-top:16px;padding:14px 16px;background-color:#131c31;border-left:3px solid #38bdf8;border-radius:8px;">
+          <div style="font-size:11px;font-weight:700;letter-spacing:0.7px;text-transform:uppercase;color:#38bdf8;margin-bottom:4px;">
+            Sender Note
+          </div>
+          <div style="font-size:14px;line-height:1.5;color:#e2e8f0;">
+            {html.escape(clean_note)}
+          </div>
+        </div>"""
         note_text = f"\nNote: {clean_note}\n"
 
-    html_body = (
-        f'<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;'
-        f'padding:24px;color:#0f172a;background:#ffffff;border:1px solid #e2e8f0;'
-        f'border-radius:10px;">'
-        f'<h2 style="margin:0 0 12px;color:#0f172a;">Coins Received</h2>'
-        f'<p style="margin:0 0 12px;">Hi {safe_recipient},</p>'
-        f'<p style="margin:0 0 16px;">You just received '
-        f'<strong style="color:#16a34a;">+{safe_amt} {safe_sym}</strong> '
-        f'from <strong>{safe_sender}</strong>.</p>'
-        f'{note_html}'
-        f'<p style="margin:16px 0 0;font-size:13px;color:#64748b;">'
-        f'Log in to your {safe_brand} account to view your updated balance and transfer history.</p>'
-        f'</div>'
+    body_html = f"""
+      <!-- Amount Highlight Card -->
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:linear-gradient(135deg,#0d2329 0%,#131c31 100%);border:1px solid #1e3a44;border-radius:12px;">
+        <tr>
+          <td style="padding:22px;text-align:center;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#6ee7b7;margin-bottom:8px;">
+              Amount Credited
+            </div>
+            <div style="font-size:32px;line-height:1.15;font-weight:800;color:#34d399;letter-spacing:-0.5px;">
+              +{safe_amt} <span style="font-size:20px;color:#a7f3d0;">{safe_sym}</span>
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <!-- Transaction Details Table -->
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:16px;background-color:#131c31;border:1px solid #1e293b;border-radius:12px;">
+        <tr>
+          <td style="padding:14px 16px;border-bottom:1px solid #1e293b;font-size:13px;color:#94a3b8;">From</td>
+          <td align="right" style="padding:14px 16px;border-bottom:1px solid #1e293b;font-size:13px;font-weight:600;color:#f8fafc;">{safe_sender}</td>
+        </tr>
+        <tr>
+          <td style="padding:14px 16px;border-bottom:1px solid #1e293b;font-size:13px;color:#94a3b8;">Asset</td>
+          <td align="right" style="padding:14px 16px;border-bottom:1px solid #1e293b;font-size:13px;font-weight:600;color:#f8fafc;">{safe_sym}</td>
+        </tr>
+        <tr>
+          <td style="padding:14px 16px;font-size:13px;color:#94a3b8;">Status</td>
+          <td align="right" style="padding:14px 16px;font-size:13px;font-weight:700;color:#34d399;">● Completed</td>
+        </tr>
+      </table>
+      {note_block}
+    """
+
+    html_body = _wrap_email_template(
+        badge_text="Coins Received",
+        badge_bg="rgba(16,185,129,0.16)",
+        badge_color="#34d399",
+        accent_gradient="linear-gradient(90deg,#10b981 0%,#38bdf8 100%)",
+        title="You received a transfer!",
+        subtitle=f"Hi {safe_recipient}, your {config.EMAIL_FROM_NAME} balance has been credited instantly.",
+        body_html=body_html,
+        footer_note=f"Log in to your {config.EMAIL_FROM_NAME} account to view your updated balance and full transfer history.",
     )
 
     text_body = (
@@ -133,6 +248,58 @@ def send_transfer_received_email(
     return send_email(
         to_email=recipient_email,
         to_name=recipient_name,
+        subject=subject,
+        html_body=html_body,
+        text_body=text_body,
+    )
+
+
+def send_verification_code_email(to_email: str, code: str, expires_minutes: int = 10) -> bool:
+    """Send a 6-digit signup verification code to prevent spam registrations."""
+    safe_code = html.escape(code)
+    subject = f"{code} is your {config.EMAIL_FROM_NAME} verification code"
+
+    body_html = f"""
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#131c31;border:1px solid #1d4ed8;border-radius:12px;">
+        <tr>
+          <td style="padding:26px 20px;text-align:center;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#38bdf8;margin-bottom:10px;">
+              Your Verification Code
+            </div>
+            <div style="display:inline-block;padding:14px 26px;background-color:#0b1220;border:1px solid #2563eb;border-radius:10px;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:34px;font-weight:800;letter-spacing:8px;color:#f8fafc;">
+              {safe_code}
+            </div>
+            <div style="margin-top:12px;font-size:12px;color:#94a3b8;">
+              This code expires in <strong style="color:#e2e8f0;">{expires_minutes} minutes</strong>.
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <p style="margin:18px 0 0;font-size:13px;line-height:1.6;color:#94a3b8;">
+        Enter this 6-digit code on the sign-up screen to verify your email address and activate your account.
+      </p>
+    """
+
+    html_body = _wrap_email_template(
+        badge_text="Email Verification",
+        badge_bg="rgba(56,189,248,0.16)",
+        badge_color="#38bdf8",
+        accent_gradient="linear-gradient(90deg,#38bdf8 0%,#6366f1 100%)",
+        title="Verify your email address",
+        subtitle=f"Use the code below to complete your {config.EMAIL_FROM_NAME} registration.",
+        body_html=body_html,
+        footer_note="If you did not try to create an account, you can safely ignore this email — no account was created.",
+    )
+
+    text_body = (
+        f"Your {config.EMAIL_FROM_NAME} verification code is: {code}\n\n"
+        f"This code expires in {expires_minutes} minutes.\n"
+        f"If you did not request this code, you can safely ignore this email.\n"
+    )
+
+    return send_email(
+        to_email=to_email,
         subject=subject,
         html_body=html_body,
         text_body=text_body,

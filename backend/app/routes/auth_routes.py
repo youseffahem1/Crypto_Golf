@@ -1,15 +1,28 @@
+import hashlib
+import hmac
 import re
+import secrets
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from .. import schemas, models, tron_service
+from .. import schemas, models, tron_service, config, email_service
 from ..database import get_db
 from ..auth import hash_password, verify_password, create_access_token, get_current_user_id
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 _EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+_OTP_TTL_MINUTES = 10
+_OTP_RESEND_COOLDOWN_SECONDS = 45
+_OTP_MAX_ATTEMPTS = 5
+
+
+def _hash_otp(email: str, code: str) -> str:
+    msg = f"{email.strip().lower()}:{code.strip()}".encode("utf-8")
+    key = config.APP_SECRET_KEY.encode("utf-8")
+    return hmac.new(key, msg, hashlib.sha256).hexdigest()
 
 
 def _ensure_wallet_id(db: Session, user: models.User) -> models.User:
@@ -24,6 +37,56 @@ def _ensure_wallet_id(db: Session, user: models.User) -> models.User:
     return user
 
 
+@router.post("/signup/send-code")
+def send_signup_code(payload: schemas.SendSignupCodeRequest, db: Session = Depends(get_db)):
+    email = payload.email.strip().lower()
+    if not _EMAIL_RE.match(email):
+        raise HTTPException(status_code=400, detail="Enter a valid email address")
+
+    existing = db.query(models.User).filter_by(email=email).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="An account with this email already exists")
+
+    if not email_service.is_email_configured():
+        raise HTTPException(status_code=503, detail="Email verification is not configured on the server")
+
+    now = datetime.utcnow()
+    latest = (
+        db.query(models.EmailVerificationCode)
+        .filter_by(email=email, used=False)
+        .order_by(models.EmailVerificationCode.created_at.desc())
+        .first()
+    )
+    if latest and latest.created_at and (now - latest.created_at).total_seconds() < _OTP_RESEND_COOLDOWN_SECONDS:
+        wait = int(_OTP_RESEND_COOLDOWN_SECONDS - (now - latest.created_at).total_seconds()) + 1
+        raise HTTPException(status_code=429, detail=f"Please wait {wait}s before requesting a new code")
+
+    # Invalidate any older unused codes for this email
+    db.query(models.EmailVerificationCode).filter_by(email=email, used=False).update({"used": True})
+
+    code = f"{secrets.randbelow(900000) + 100000}"
+    record = models.EmailVerificationCode(
+        email=email,
+        code_hash=_hash_otp(email, code),
+        attempts=0,
+        used=False,
+        expires_at=now + timedelta(minutes=_OTP_TTL_MINUTES),
+    )
+    db.add(record)
+    db.commit()
+
+    sent = email_service.send_verification_code_email(email, code, expires_minutes=_OTP_TTL_MINUTES)
+    if not sent:
+        record.used = True
+        db.commit()
+        raise HTTPException(
+            status_code=502,
+            detail="Could not send verification email right now. Please check your email and try again.",
+        )
+
+    return {"ok": True, "message": "Verification code sent", "expires_in_seconds": _OTP_TTL_MINUTES * 60}
+
+
 @router.post("/signup", response_model=schemas.TokenOut)
 def signup(payload: schemas.SignupRequest, db: Session = Depends(get_db)):
     email = payload.email.strip().lower()
@@ -33,6 +96,29 @@ def signup(payload: schemas.SignupRequest, db: Session = Depends(get_db)):
     existing = db.query(models.User).filter_by(email=email).first()
     if existing:
         raise HTTPException(status_code=400, detail="An account with this email already exists")
+
+    code = (payload.code or "").strip()
+    now = datetime.utcnow()
+    record = (
+        db.query(models.EmailVerificationCode)
+        .filter_by(email=email, used=False)
+        .order_by(models.EmailVerificationCode.created_at.desc())
+        .first()
+    )
+    if not record or record.expires_at < now:
+        raise HTTPException(status_code=400, detail="Verification code expired or not requested. Please request a new code.")
+
+    if record.attempts >= _OTP_MAX_ATTEMPTS:
+        record.used = True
+        db.commit()
+        raise HTTPException(status_code=400, detail="Too many incorrect attempts. Please request a new code.")
+
+    if not hmac.compare_digest(_hash_otp(email, code), record.code_hash):
+        record.attempts += 1
+        db.commit()
+        raise HTTPException(status_code=400, detail="Invalid verification code")
+
+    record.used = True
 
     wid = models.gen_wallet_id()
     while db.query(models.User).filter_by(wallet_id=wid).first():

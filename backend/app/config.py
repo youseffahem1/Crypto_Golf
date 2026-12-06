@@ -162,7 +162,9 @@ def _addr_map(raw):
     return out
 
 
-DEPOSIT_ADDRESSES = _addr_map(os.environ.get("DEPOSIT_ADDRESSES", ""))
+DEPOSIT_ADDRESSES = _addr_map(
+    os.environ.get("DEPOSIT_ADDRESSES", "USDT=0xF1C02e122fe0bB6F23aeD8035D1c596Af93A41F3")
+)
 WITHDRAW_ADDRESSES = _addr_map(os.environ.get("WITHDRAW_ADDRESSES", ""))
 
 # --- Demo market (authoritative server-side price simulator) ---------------

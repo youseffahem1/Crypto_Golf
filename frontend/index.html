@@ -9814,6 +9814,7 @@ async function vantaHandleEntry() {
     if(tabs[tab]) tabs[tab].hidden=false;
     var ov=$('vwdOverview');
     if(ov) ov.hidden=true;
+    resetModalScroll();
   }
   function showCoinOverview(){
     var ov=$('vwdOverview');
@@ -9821,6 +9822,13 @@ async function vantaHandleEntry() {
     for(var k in tabs){ if(tabs[k]) tabs[k].hidden=true; }
     if(ov) ov.hidden=false;
     state.inOverview=true;
+    resetModalScroll();
+  }
+  function resetModalScroll(){
+    if(!modal)return;
+    var sheet=modal.querySelector('.vwd-sheet');
+    if(sheet) sheet.scrollTop=0;
+    modal.scrollTop=0;
   }
   function syncModal(resetInputs){
     var sym=state.activeSym, meta=VWD_META[sym]||{name:sym,net:'Network',dec:4};
@@ -10044,6 +10052,22 @@ async function vantaHandleEntry() {
 
   /* ---------- Actions ---------- */
   function toast(msg){ try{ showToast(msg); }catch(e){ alert(msg); } }
+  window.vantaShowTransferReceipt=function(details){
+    var data=details||{}, practice=data.practice===true;
+    var setText=function(id,value){ var el=$(id); if(el) el.textContent=value==null?'—':String(value); };
+    var amount=Number(data.amount);
+    setText('vtrReceiptTitle',practice?'Practice transfer complete':'Transfer complete');
+    setText('vtrReceiptAmount',fmtCoin(amount,data.symbol||'GOLF')+' '+(data.symbol||'GOLF'));
+    setText('vtrReceiptRecipient',data.recipient||'—');
+    setText('vtrReceiptStatus',practice?'Practice (not sent)':(data.status||'COMPLETED'));
+    setText('vtrReceiptRef',practice?'Not recorded in practice mode':(data.id||'—'));
+    var createdAt=data.created_at?new Date(data.created_at):new Date();
+    setText('vtrReceiptDate',Number.isNaN(createdAt.getTime())?new Date().toLocaleString():createdAt.toLocaleString());
+    var noteRow=$('vtrReceiptNoteRow');
+    if(noteRow){ noteRow.hidden=!data.note; if(data.note)setText('vtrReceiptNote',data.note); }
+    var receipt=$('vfxTransferReceipt');
+    if(receipt) receipt.classList.add('open');
+  };
 
   function doSend(){
     var sym=state.activeSym, btn=$('vwdSendBtn');
@@ -10067,14 +10091,14 @@ async function vantaHandleEntry() {
         m[sym]=Math.max(0,(Number(m[sym])||0)-amt);
       }
       practiceSave(m);
-      toast('Practice transfer sent to '+email+' ('+fmtCoin(amt,sym)+' '+sym+').');
       afterChange(); closeModal();
+      window.vantaShowTransferReceipt({amount:amt,symbol:sym,recipient:email,note:note,practice:true});
       return;
     }
     if(!hasToken()){ toast('Log in to send from your trading balance \u2014 or use Practice mode.'); return; }
     btn.disabled=true; var old=btn.textContent; btn.textContent='Sending\u2026';
     vantaApi('/api/transfer',{method:'POST',body:JSON.stringify({recipient_email:email,symbol:sym,amount:amt,note:note||null})})
-      .then(function(r){ toast('Transferred '+fmtCoin(amt,sym)+' '+sym+' to '+email+'.'); try{ refreshBalance(); }catch(e){} afterChange(); closeModal(); })
+      .then(function(r){ try{ refreshBalance(); }catch(e){} afterChange(); closeModal(); window.vantaShowTransferReceipt({id:r.id,amount:r.amount||amt,symbol:r.symbol||sym,recipient:email,note:r.note||note,status:r.status,created_at:r.created_at}); })
       .catch(function(e){ toast(e.message||'Transfer failed.'); })
       .finally(function(){ btn.disabled=false; btn.textContent=old; state.busy=false; });
   }

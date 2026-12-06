@@ -3415,6 +3415,10 @@ html[data-theme="light"] #vxLanding .vx-guest{background:#f5f7fa;color:#1e2329}
             <div class="vnp-stat credit"><span>Received</span><b id="vnpCreditCount">0</b></div>
           </div>
         </div>
+        <div class="vnp-phone-bar" id="vnpPhoneBar">
+          <button type="button" class="vnp-phone-btn" id="vnpEnablePushBtn">🔔 Enable Phone Notifications</button>
+          <button type="button" class="vnp-phone-btn gold" id="vnpInstallAppBtn">📲 Install App</button>
+        </div>
         <div class="vhp-tabs vnp-tabs" id="vnpTabs">
           <button class="vhp-tab active" data-ntab="all" type="button">All</button>
           <button class="vhp-tab" data-ntab="debit" type="button">Sent (Debit)</button>
@@ -4086,10 +4090,23 @@ function vantaRequestNotifPermission() {
 function vantaNativeNotify(title, body) {
     try {
         if (!("Notification" in window) || Notification.permission !== "granted") return;
-        const n = new Notification("VANTA TRADE", {
-            body: title + " — " + body,
-            tag: "vanta-trade"
-        });
+        const msgTitle = title || "VANTA TRADE";
+        const msgOpts = {
+            body: body || "",
+            icon: "/icon-192.png",
+            badge: "/icon-192.png",
+            vibrate: [200, 100, 200],
+            tag: "vanta-" + Date.now()
+        };
+        if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+            navigator.serviceWorker.ready.then((reg) => {
+                if (reg && typeof reg.showNotification === "function") {
+                    reg.showNotification(msgTitle, msgOpts);
+                }
+            }).catch(() => {});
+            return;
+        }
+        const n = new Notification(msgTitle, msgOpts);
         n.onclick = () => { try { window.focus(); n.close(); } catch (e) {} };
         setTimeout(() => { try { n.close(); } catch (e) {} }, 8000);
     } catch (e) { /* not supported / not granted — in-app banner already shows */ }
@@ -25508,6 +25525,15 @@ html[data-theme="light"] .vnp-row{background:#ffffff !important;border-color:rgb
 html[data-theme="light"] .vnp-title,
 html[data-theme="light"] .vnp-row-top{color:#1e2329 !important}
 html[data-theme="light"] .vnp-stat{background:#f1f5f9 !important;border-color:rgba(15,23,42,.06) !important}
+.vnp-phone-bar{display:flex;gap:8px;flex-wrap:wrap}
+.vnp-phone-btn{
+  flex:1;min-width:150px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.08);
+  background:#1e2329;color:#eaecef;font-size:12.5px;font-weight:800;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+.vnp-phone-btn.gold{background:#f0b90b;color:#181a20;border:0}
+.vnp-phone-btn[hidden]{display:none !important}
+html[data-theme="light"] .vnp-phone-btn:not(.gold){background:#ffffff;color:#1e2329;border-color:rgba(15,23,42,.1)}
 
 /* Full-Screen Transfer Receipt Modal */
 #vfxTransferReceipt.vfx-receipt-modal{
@@ -25938,6 +25964,71 @@ body.vta-chart-fs-open{overflow:hidden !important}
   });
   setTimeout(syncMyWalletId, 700);
   setInterval(syncMyWalletId, 15000);
+
+  /* PWA Install App & Phone Notification Permission Wiring */
+  let deferredInstallPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    syncPhoneButtons();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    syncPhoneButtons();
+  });
+  function isStandaloneMode(){
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  }
+  function syncPhoneButtons(){
+    const pushBtn = document.getElementById('vnpEnablePushBtn');
+    const instBtn = document.getElementById('vnpInstallAppBtn');
+    const bar = document.getElementById('vnpPhoneBar');
+    if(pushBtn){
+      const granted = ('Notification' in window) && Notification.permission === 'granted';
+      const unsupported = !('Notification' in window);
+      pushBtn.hidden = granted || unsupported;
+    }
+    if(instBtn){
+      instBtn.hidden = isStandaloneMode();
+    }
+    if(bar){
+      bar.hidden = (!pushBtn || pushBtn.hidden) && (!instBtn || instBtn.hidden);
+    }
+  }
+  document.getElementById('vnpEnablePushBtn')?.addEventListener('click', async () => {
+    if(!('Notification' in window)){
+      if(typeof showToast==='function') showToast('Install the app to Home Screen first to enable phone notifications.');
+      return;
+    }
+    try{
+      const perm = await Notification.requestPermission();
+      syncPhoneButtons();
+      if(perm === 'granted'){
+        if(typeof vantaNativeNotify==='function'){
+          vantaNativeNotify('Vanta Golf Notifications Active', 'You will now receive phone alerts for transfers, trades, and messages.');
+        }
+        if(typeof showToast==='function') showToast('Phone notifications enabled!');
+      }else{
+        if(typeof showToast==='function') showToast('Please allow notifications in your browser/phone settings.');
+      }
+    }catch(e){}
+  });
+  document.getElementById('vnpInstallAppBtn')?.addEventListener('click', async () => {
+    if(deferredInstallPrompt){
+      deferredInstallPrompt.prompt();
+      try{ await deferredInstallPrompt.userChoice; }catch(e){}
+      deferredInstallPrompt = null;
+      syncPhoneButtons();
+      return;
+    }
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if(isIos){
+      alert('To install Vanta Golf on iPhone:\n1. Tap the Share button (□↑) in Safari\n2. Tap "Add to Home Screen"\n3. Open the app from your Home Screen to enable full-screen & phone notifications!');
+    }else{
+      alert('To install Vanta Golf:\nOpen your browser menu (⋮ or ⋯) and tap "Install App" or "Add to Home screen".');
+    }
+  });
+  setTimeout(syncPhoneButtons, 500);
 
   /* Tap-to-Fullscreen on Trading Chart (#chartCard): tap to expand, tap again to return */
   const chartCard = document.getElementById('chartCard');

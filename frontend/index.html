@@ -9697,11 +9697,9 @@ async function vantaHandleEntry() {
   function render(){
     var items=[], total=0, holdings=0;
     VWD_ORDER.forEach(function(sym, idx){
-      if(sym==='GOLF'||sym==='ABC'||sym==='NOVA') return;
+      if(VWD_WALLET_COINS.indexOf(sym)>=0) return;
       var meta=VWD_META[sym]||{name:sym,net:'Network',dec:4};
-      var walletBal=walletBalanceFor(sym);
-      var tradingBal=tradingBalanceFor(sym);
-      var bal=walletBal+tradingBal;
+      var bal=walletBalanceFor(sym);
       var px=priceOf(sym);
       var usd=bal*px;
       if(bal>0) holdings++;
@@ -10460,7 +10458,7 @@ async function vantaHandleEntry() {
     if(vmBtn){ vmBtn.hidden=false; vmBtn.textContent='Back to My Assets'; }
     /* Wallet ONLY shows our platform coins (GOLF, ABC, NOVA) plus any extra invested coin with balance > 0.
        Normal coins (USDT, BTC, ETH, BNB, LTC, TRX...) live exclusively on the Dashboard. */
-    var pool=['GOLF','ABC','NOVA'];
+    var pool=VWD_WALLET_COINS.slice();
     try{
       var wb=window.vantaWalletBalances||{};
       Object.keys(wb).forEach(function(k){

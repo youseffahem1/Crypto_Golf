@@ -210,3 +210,10 @@ ADMIN_BOOTSTRAP_PASSWORD = (
     or os.environ.get("ADMIN_BOOTSTRAP_PASSWORD")
     or ""
 )
+
+# --- Email notifications (Brevo HTTP API) -----------------------------------
+# Free tier: 300 emails/day via HTTPS (never blocked on Render).
+# Leave BREVO_API_KEY or EMAIL_FROM empty to disable external emails safely.
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "").strip()
+EMAIL_FROM = os.environ.get("EMAIL_FROM", "").strip()
+EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Vanta Trade").strip() or "Vanta Trade"

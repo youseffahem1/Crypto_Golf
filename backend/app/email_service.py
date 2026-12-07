@@ -8,6 +8,7 @@ unset, calls become safe no-ops so local dev and tests never fail.
 import html
 import logging
 import smtplib
+from datetime import datetime, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Optional
@@ -26,6 +27,10 @@ def get_last_email_error() -> str:
     return _last_email_error
 
 
+def _is_misar_configured() -> bool:
+    return bool(config.MISAR_API_KEY and config.EMAIL_FROM)
+
+
 def _is_script_configured() -> bool:
     return bool(config.GMAIL_SCRIPT_URL)
 
@@ -39,7 +44,12 @@ def _is_brevo_configured() -> bool:
 
 
 def is_email_configured() -> bool:
-    return _is_script_configured() or _is_smtp_configured() or _is_brevo_configured()
+    return (
+        _is_misar_configured()
+        or _is_script_configured()
+        or _is_smtp_configured()
+        or _is_brevo_configured()
+    )
 
 
 def _format_amount(amount: float) -> str:
@@ -213,6 +223,50 @@ def _send_via_gmail_script(
         return False
 
 
+def _send_via_misar(
+    recipient: str,
+    subject: str,
+    html_body: str,
+    text_body: Optional[str] = None,
+) -> bool:
+    """Send transactional email via MisarMail HTTP API (HTTPS, Render-safe)."""
+    global _last_email_error
+    payload = {
+        "from": {
+            "email": config.EMAIL_FROM,
+            "name": config.EMAIL_FROM_NAME,
+        },
+        "to": [{"email": recipient}],
+        "subject": subject,
+        "html": html_body,
+    }
+    if text_body:
+        payload["text"] = text_body
+
+    headers = {
+        "Authorization": f"Bearer {config.MISAR_API_KEY}",
+        "Content-Type": "application/json",
+    }
+
+    try:
+        resp = httpx.post(config.MISAR_API_URL, json=payload, headers=headers, timeout=10.0)
+        if 200 <= resp.status_code < 300:
+            _last_email_error = ""
+            return True
+        _last_email_error = f"MisarMail {resp.status_code}: {resp.text[:220]}"
+        logger.warning(
+            "MisarMail email failed (%s) for %s: %s",
+            resp.status_code,
+            recipient,
+            resp.text[:300],
+        )
+        return False
+    except Exception as exc:
+        _last_email_error = f"MisarMail request error: {exc}"
+        logger.warning("MisarMail email error for %s: %s", recipient, exc)
+        return False
+
+
 def send_email(
     to_email: str,
     subject: str,
@@ -220,7 +274,7 @@ def send_email(
     text_body: Optional[str] = None,
     to_name: Optional[str] = None,
 ) -> bool:
-    """Send a single email via Google Apps Script HTTPS (preferred on Render),
+    """Send a single email via MisarMail HTTP API, Google Apps Script HTTPS,
     SMTP, or Brevo HTTP API. Returns True on success, False otherwise."""
     global _last_email_error
     recipient = (to_email or "").strip()
@@ -228,10 +282,11 @@ def send_email(
         _last_email_error = "Email service is not configured"
         return False
 
+    if _is_misar_configured():
+        return _send_via_misar(recipient, subject, html_body, text_body)
+
     if _is_script_configured():
-        # Send clean plain-text via Gmail Apps Script so personal @gmail.com
-        # senders avoid automated-HTML spam filtering and land in Inbox.
-        return _send_via_gmail_script(recipient, subject, None, text_body)
+        return _send_via_gmail_script(recipient, subject, html_body, text_body)
 
     if _is_smtp_configured():
         return _send_via_smtp(recipient, subject, html_body, text_body, to_name)
@@ -371,47 +426,121 @@ def send_transfer_received_email(
 
 
 def send_verification_code_email(to_email: str, code: str, expires_minutes: int = 10) -> bool:
-    """Send a 6-digit signup verification code to prevent spam registrations."""
-    safe_code = html.escape(code)
+    """Send a 6-digit signup verification code with copyable code, timestamp, and sleek dark fintech design."""
+    safe_code = html.escape(code.strip())
+    safe_brand = html.escape(config.EMAIL_FROM_NAME)
+    now_utc = datetime.now(timezone.utc)
+    sent_date = now_utc.strftime("%b %d, %Y")
+    sent_time = now_utc.strftime("%H:%M:%S UTC")
+    sent_stamp = f"{sent_date} • {sent_time}"
+
     subject = f"{config.EMAIL_FROM_NAME} verification code: {code}"
 
-    body_html = f"""
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">
-        <tr>
-          <td style="padding:22px 18px;text-align:center;">
-            <div style="font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#475569;margin-bottom:8px;">
-              Verification Code
-            </div>
-            <div style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:32px;font-weight:800;letter-spacing:6px;color:#0f172a;">
-              {safe_code}
-            </div>
-            <div style="margin-top:8px;font-size:12px;color:#64748b;">
-              Valid for {expires_minutes} minutes
-            </div>
-          </td>
-        </tr>
-      </table>
+    html_body = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{safe_brand} Verification Code</title>
+</head>
+<body style="margin:0;padding:0;background-color:#070b14;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f8fafc;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#070b14;padding:32px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;background-color:#0f172a;border:1px solid #1e293b;border-radius:16px;overflow:hidden;">
+          <!-- Gold Accent Bar -->
+          <tr>
+            <td style="height:4px;background:linear-gradient(90deg,#f59e0b,#fbbf24,#38bdf8);background-color:#f59e0b;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <!-- Header -->
+          <tr>
+            <td style="padding:22px 26px;border-bottom:1px solid #1e293b;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td align="left" style="vertical-align:middle;">
+                    <span style="color:#f8fafc;font-size:16px;font-weight:800;letter-spacing:1px;text-transform:uppercase;">
+                      {safe_brand}
+                    </span>
+                  </td>
+                  <td align="right" style="vertical-align:middle;">
+                    <span style="display:inline-block;padding:5px 12px;border-radius:999px;background-color:#1e293b;border:1px solid #334155;color:#fbbf24;font-size:10px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;">
+                      Security OTP
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <!-- Body -->
+          <tr>
+            <td style="padding:28px 26px 24px;">
+              <h1 style="margin:0 0 8px;font-size:22px;line-height:1.3;font-weight:800;color:#f8fafc;">
+                Verify your email address
+              </h1>
+              <p style="margin:0 0 22px;font-size:14px;line-height:1.6;color:#94a3b8;">
+                Use the 6-digit verification code below to finish creating your {safe_brand} account.
+              </p>
 
-      <p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#475569;">
-        Enter this 6-digit code on the sign-up screen to verify your email address.
-      </p>
-    """
+              <!-- Copyable OTP Box -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#020617;border:1px solid #334155;border-radius:12px;">
+                <tr>
+                  <td style="padding:24px 18px;text-align:center;">
+                    <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#fbbf24;margin-bottom:10px;">
+                      Verification Code
+                    </div>
+                    <div style="display:inline-block;padding:10px 22px;background-color:#0f172a;border:1px dashed #475569;border-radius:10px;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:34px;font-weight:800;letter-spacing:8px;color:#ffffff;user-select:all;-webkit-user-select:all;-moz-user-select:all;cursor:pointer;">{safe_code}</div>
+                    <div style="margin-top:10px;font-size:11px;color:#64748b;">
+                      Tap or click the code above to select &amp; copy
+                    </div>
+                  </td>
+                </tr>
+              </table>
 
-    html_body = _wrap_email_template(
-        badge_text="Verification",
-        badge_bg="#1e293b",
-        badge_color="#f8fafc",
-        accent_gradient="#f59e0b",
-        title="Verify your email address",
-        subtitle=f"Use the code below to finish creating your {config.EMAIL_FROM_NAME} account.",
-        body_html=body_html,
-        footer_note="If you did not request this code, you can ignore this email.",
-    )
+              <!-- Metadata Table (Date, Time & Expiry) -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:16px;background-color:#111c33;border:1px solid #1e293b;border-radius:10px;">
+                <tr>
+                  <td style="padding:11px 16px;border-bottom:1px solid #1e293b;font-size:12px;color:#94a3b8;">
+                    Date &amp; Time Sent
+                  </td>
+                  <td align="right" style="padding:11px 16px;border-bottom:1px solid #1e293b;font-size:12px;font-weight:600;color:#e2e8f0;">
+                    {html.escape(sent_stamp)}
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:11px 16px;font-size:12px;color:#94a3b8;">
+                    Valid For
+                  </td>
+                  <td align="right" style="padding:11px 16px;font-size:12px;font-weight:700;color:#34d399;">
+                    {expires_minutes} minutes
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td style="padding:16px 26px 20px;background-color:#0b1120;border-top:1px solid #1e293b;">
+              <p style="margin:0 0 6px;font-size:12px;line-height:1.5;color:#94a3b8;">
+                If this email landed in your <strong style="color:#cbd5e1;">Spam / Junk</strong> folder, mark it as &ldquo;Not Spam&rdquo; so future alerts arrive in your Inbox.
+              </p>
+              <p style="margin:0;font-size:11px;color:#64748b;">
+                If you did not request this code, you can safely ignore this message. &bull; {safe_brand}
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
 
     text_body = (
         f"Hello,\n\n"
-        f"Your {config.EMAIL_FROM_NAME} verification code is: {code}\n\n"
-        f"This code is valid for {expires_minutes} minutes.\n"
+        f"Your {config.EMAIL_FROM_NAME} verification code is:\n\n"
+        f"{code}\n\n"
+        f"Sent at: {sent_stamp}\n"
+        f"Valid for: {expires_minutes} minutes\n\n"
         f"If you did not request this, you can ignore this message.\n"
     )
 

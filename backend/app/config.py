@@ -213,10 +213,19 @@ ADMIN_BOOTSTRAP_PASSWORD = (
 
 # --- Email notifications (HTTPS bridges or SMTP) ----------------------------
 # Priority:
-#   1. Google Apps Script HTTPS Web App (GMAIL_SCRIPT_URL) — 100% free, sends
+#   1. MisarMail HTTP API (MISAR_API_KEY + EMAIL_FROM) — works on Render Free Tier.
+#   2. Google Apps Script HTTPS Web App (GMAIL_SCRIPT_URL) — 100% free, sends
 #      from your Gmail over HTTPS (port 443), never blocked on Render Free Tier.
-#   2. SMTP (SMTP_USER + SMTP_PASSWORD) — works on hosts allowing outbound SMTP.
-#   3. Brevo HTTP API (BREVO_API_KEY + EMAIL_FROM).
+#   3. SMTP (SMTP_USER + SMTP_PASSWORD) — works on hosts allowing outbound SMTP.
+#   4. Brevo HTTP API (BREVO_API_KEY + EMAIL_FROM).
+MISAR_API_KEY = os.environ.get("MISAR_API_KEY", "").strip()
+MISAR_API_URL = (
+    os.environ.get("MISAR_API_URL", "https://api.misar.io/mail/v1/send").strip()
+    or "https://api.misar.io/mail/v1/send"
+).rstrip("/")
+if not MISAR_API_URL.endswith("/send"):
+    MISAR_API_URL = f"{MISAR_API_URL}/send"
+
 GMAIL_SCRIPT_URL = os.environ.get("GMAIL_SCRIPT_URL", "").strip()
 GMAIL_SCRIPT_SECRET = os.environ.get("GMAIL_SCRIPT_SECRET", "").strip()
 

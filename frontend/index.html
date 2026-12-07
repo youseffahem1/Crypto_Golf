@@ -2994,6 +2994,11 @@ html[data-theme="light"] #vxLanding .vx-guest{background:#f5f7fa;color:#1e2329}
 
         <div class="mobile-layout">
 
+            <div class="vta-back-bar" id="vtaBackBar">
+                <button type="button" class="vta-back-btn" id="vtaBackBtn" onclick="if(window.vantaSetPage)window.vantaSetPage('dashboard')">← Back</button>
+                <span class="vta-back-pair" id="vtaBackPair">GOLF / USDT</span>
+            </div>
+
             <!-- =================================================
                  INFO CARDS: PROFIT / INVESTED / MARKET CAP
             ================================================== -->
@@ -4220,10 +4225,14 @@ function updateBalance() {
         let coinAmt = 0;
         if (accountMode === "demo") {
             const pMap = (typeof window.vantaPracticeStore === "function") ? window.vantaPracticeStore() : null;
-            coinAmt = pMap ? (Number(pMap[activeSym]) || 0) : 0;
+            const pWal = (pMap && pMap.__wallet && typeof pMap.__wallet === "object") ? pMap.__wallet : null;
+            coinAmt = (pMap ? (Number(pMap[activeSym]) || 0) : 0) + (pWal ? (Number(pWal[activeSym]) || 0) : 0);
         } else {
             const cb = window.vantaCoinBalances || (typeof coinBalances !== "undefined" ? coinBalances : {}) || {};
-            coinAmt = Number(cb[activeSym] != null ? cb[activeSym] : cb[activeSym.toLowerCase()]) || 0;
+            const wb = window.vantaWalletBalances || {};
+            const trAmt = Number(cb[activeSym] != null ? cb[activeSym] : cb[activeSym.toLowerCase()]) || 0;
+            const waAmt = Number(wb[activeSym] != null ? wb[activeSym] : wb[activeSym.toLowerCase()]) || 0;
+            coinAmt = trAmt + waAmt;
         }
         const formatted = coinAmt === 0
             ? "0.00"
@@ -5840,7 +5849,12 @@ async function createTrade(direction) {
     }
 
     if (amount > balance) {
-        showToast("Insufficient balance");
+        const waUsdt = Number((window.vantaWalletBalances || {}).USDT) || 0;
+        if (waUsdt >= amount) {
+            showToast("Move USDT from Wallet to Trading to trade");
+        } else {
+            showToast("Insufficient trading USDT balance (" + money(balance) + ")");
+        }
         return;
     }
 
@@ -10096,7 +10110,12 @@ async function vantaHandleEntry() {
     $('vwdConvFromSym').textContent=sym; $('vwdConvFromSym2').textContent=sym;
     var sendAvail=state.source==='dashboard'?(trBal>0?trBal:waBal):waBal;
     $('vwdSendAvail').textContent=fmtCoin(sendAvail,sym);
-    $('vwdConvAvail').textContent=fmtCoin(walletBalanceFor(sym),sym);
+    var convAvail=waBal>0?waBal:trBal;
+    $('vwdConvAvail').textContent=fmtCoin(convAvail,sym);
+    var convFoot=$('vwdConvAvail')?.parentElement;
+    if(convFoot && convFoot.firstChild && convFoot.firstChild.nodeType===3){
+      convFoot.firstChild.textContent=(waBal>0?'Available in wallet: ':'Available (trading): ');
+    }
     $('vwdConvFrom').value=sym+' \u2014 '+meta.name;
     /* Only reset user-typed form fields when opening/switching coins, NEVER on background price/balance syncs! */
     if(resetInputs===true){
@@ -10468,22 +10487,32 @@ async function vantaHandleEntry() {
     if(state.busy)return;
     if(!to||to===sym){ toast('Choose a destination coin.'); return; }
     if(!(amt>0)){ toast('Enter a valid amount.'); return; }
-    var avail=walletBalanceFor(sym);
-    if(amt>avail+1e-9){ toast('Insufficient '+sym+' wallet balance (you have '+fmtCoin(avail,sym)+').'); return; }
+    var waAvail=walletBalanceFor(sym), trAvail=tradingBalanceFor(sym);
+    var useTrading=(waAvail<=0 && trAvail>0);
+    var avail=useTrading?trAvail:waAvail;
+    if(amt>avail+1e-9){ toast('Insufficient '+sym+' balance (you have '+fmtCoin(avail,sym)+').'); return; }
     if(isDemo()){
       var r=rate(sym,to), received=amt*r;
       var m=practice();
-      var wallet=practiceWallet();
-      wallet[sym]=Math.max(0,(Number(wallet[sym])||0)-amt);
-      wallet[to]=(Number(wallet[to])||0)+received;
+      if(useTrading){
+        if(sym==='USDT'){ demoBalance=Math.max(0,(Number(demoBalance)||0)-amt); if(typeof vantaSaveDemoBalance==='function') vantaSaveDemoBalance(); }
+        else { m[sym]=Math.max(0,(Number(m[sym])||0)-amt); }
+        if(to==='USDT'){ demoBalance=(Number(demoBalance)||0)+received; if(typeof vantaSaveDemoBalance==='function') vantaSaveDemoBalance(); }
+        else { m[to]=(Number(m[to])||0)+received; }
+      }else{
+        var wallet=practiceWallet();
+        wallet[sym]=Math.max(0,(Number(wallet[sym])||0)-amt);
+        wallet[to]=(Number(wallet[to])||0)+received;
+      }
       practiceSave(m);
       toast('Converted '+fmtCoin(amt,sym)+' '+sym+' → '+fmtCoin(received,to)+' '+to+' (practice).');
       afterChange(); closeModal();
       return;
     }
-    if(!hasToken()){ toast('Log in to convert from your wallet \u2014 or use Practice mode.'); return; }
+    if(!hasToken()){ toast('Log in to convert \u2014 or use Practice mode.'); return; }
     btn.disabled=true; var old=btn.textContent; btn.textContent='Converting\u2026';
-    vantaApi('/api/wallet/swap',{method:'POST',body:JSON.stringify({from_symbol:sym,to_symbol:to,amount:amt})})
+    var swapEndpoint=useTrading?'/api/swap':'/api/wallet/swap';
+    vantaApi(swapEndpoint,{method:'POST',body:JSON.stringify({from_symbol:sym,to_symbol:to,amount:amt})})
       .then(function(r){ var got=(r&&r.to_amount)!=null?Number(r.to_amount):0; toast('Converted '+fmtCoin(amt,sym)+' '+sym+' \u2192 '+fmtCoin(got,to)+' '+to+'.'); try{ refreshBalance(); }catch(e){} afterChange(); closeModal(); })
       .catch(function(e){ toast(e.message||'Conversion failed.'); })
       .finally(function(){ btn.disabled=false; btn.textContent=old; state.busy=false; });
@@ -24288,6 +24317,62 @@ html[data-vtheme="light"] .vpin-cancel{
 .vob-note{
   background:var(--accent-soft) !important;
   border-color:var(--accent-border) !important;
+}
+
+/* Wallet Action Modal (Convert / Send / Deposit) — match website theme */
+#vwdModal .vwd-sheet,#vwdModal .vwd-modal-card{
+  background:var(--card-grad) !important;
+  border:1px solid var(--border) !important;
+  color:var(--text) !important;
+}
+#vwdModal .vwd-field input,#vwdModal .vwd-field select{
+  background:var(--chart-bg) !important;
+  border:1px solid var(--border) !important;
+  color:var(--text) !important;
+}
+#vwdModal .vwd-field input:focus,#vwdModal .vwd-field select:focus{
+  border-color:var(--accent-border) !important;
+  box-shadow:0 0 0 3px var(--accent-soft) !important;
+}
+#vwdModal .vwd-rate{
+  background:var(--accent-soft) !important;
+  border:1px solid var(--accent-border) !important;
+  color:var(--text) !important;
+}
+#vwdModal .vwd-primary{
+  background:linear-gradient(135deg,var(--accent-2),#4f46e5) !important;
+  color:#ffffff !important;
+  box-shadow:0 12px 26px var(--shadow) !important;
+}
+
+/* Trading Page Back Bar & Main Theme Palette */
+.vta-back-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-bottom:8px;
+}
+.vta-back-btn{
+  display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;
+  border-radius:10px;border:1px solid var(--border);background:var(--card-grad);
+  color:var(--text);font-size:12px;font-weight:800;cursor:pointer;
+  transition:border-color .15s,background .15s;
+}
+.vta-back-btn:hover{border-color:var(--accent-border);background:var(--accent-soft)}
+.vta-back-pair{
+  font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--muted);
+}
+.main .ts-balance,.main .setting-box,.main .controls,.main .chart-card,.main .vta-pos-card{
+  background:var(--card-grad) !important;
+  border:1px solid var(--border) !important;
+  box-shadow:0 10px 26px var(--shadow) !important;
+}
+.main .ts-trade{
+  background:linear-gradient(135deg,var(--accent-2),#4f46e5) !important;
+  color:#ffffff !important;
+  box-shadow:0 12px 26px var(--shadow) !important;
+}
+.main .tf.active{
+  background:linear-gradient(135deg,var(--accent-2),#4f46e5) !important;
+  color:#ffffff !important;
 }
 
 /* --- 5. QUOTEX-STYLE PRO TRADING TERMINAL (.main) — ZERO OVERFLOW --- */

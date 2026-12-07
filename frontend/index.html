@@ -9886,7 +9886,8 @@ async function vantaHandleEntry() {
     VWD_ORDER.forEach(function(sym, idx){
       if(VWD_WALLET_COINS.indexOf(sym)>=0) return;
       var meta=VWD_META[sym]||{name:sym,net:'Network',dec:4};
-      var bal=tradingBalanceFor(sym);
+      var trBal=tradingBalanceFor(sym), waBal=walletBalanceFor(sym);
+      var bal=sym==='USDT'?trBal:(trBal+waBal);
       var px=priceOf(sym);
       var usd=bal*px;
       if(bal>0) holdings++;
@@ -10057,7 +10058,8 @@ async function vantaHandleEntry() {
     $('vwdMSym').textContent=sym;
     $('vwdMName').textContent=meta.name+(isDemo()?' \u00B7 Practice':'');
     /* The quick row is the active ledger's holding for this coin. */
-    var bal=state.source==='dashboard'?tradingBalanceFor(sym):walletBalanceFor(sym);
+    var trBal=tradingBalanceFor(sym), waBal=walletBalanceFor(sym);
+    var bal=state.source==='dashboard'?(sym==='USDT'?trBal:(trBal+waBal)):waBal;
     var usd=bal*priceOf(sym);
     $('vwdMBal').textContent=fmtCoin(bal,sym);
     $('vwdMUsd').textContent=fmtMoney(usd);
@@ -10091,7 +10093,8 @@ async function vantaHandleEntry() {
     if(typeof window.vantaSyncCoinWalletId==='function') window.vantaSyncCoinWalletId(sym);
     $('vwdSendSym').textContent=sym; $('vwdSendSym2').textContent=sym;
     $('vwdConvFromSym').textContent=sym; $('vwdConvFromSym2').textContent=sym;
-    $('vwdSendAvail').textContent=fmtCoin(state.source==='dashboard'?tradingBalanceFor(sym):walletBalanceFor(sym),sym);
+    var sendAvail=state.source==='dashboard'?(trBal>0?trBal:waBal):waBal;
+    $('vwdSendAvail').textContent=fmtCoin(sendAvail,sym);
     $('vwdConvAvail').textContent=fmtCoin(walletBalanceFor(sym),sym);
     $('vwdConvFrom').value=sym+' \u2014 '+meta.name;
     /* Only reset user-typed form fields when opening/switching coins, NEVER on background price/balance syncs! */
@@ -10402,6 +10405,7 @@ async function vantaHandleEntry() {
     if(!email){ toast('Enter the recipient Wallet ID.'); return; }
     if(!(amt>0)){ toast('Enter a valid amount.'); return; }
     var useTrading=(state.source==='dashboard');
+    if(useTrading && tradingBalanceFor(sym)<=0 && walletBalanceFor(sym)>0) useTrading=false;
     var avail=useTrading?tradingBalanceFor(sym):walletBalanceFor(sym);
     if(amt>avail+1e-9){
       toast('Insufficient '+sym+' in your '+(useTrading?'trading':'wallet')+' balance (you have '+fmtCoin(avail,sym)+').');
@@ -11766,21 +11770,28 @@ async function vantaHandleEntry() {
     convSubmit.disabled=true;
     try{
       const payload=JSON.stringify({from_symbol:from,to_symbol:to,amount:a});
+      const trAvail=Number((window.vantaCoinBalances||{})[from])||0;
+      const waAvail=Number((window.vantaWalletBalances||{})[from])||0;
       let tx;
-      try{
-        tx=await vantaApi('/api/wallet/swap-from-trading',{method:'POST',body:payload});
-      }catch(routeErr){
-        // Render may still be serving the previous backend build, which has
-        // /api/swap and /api/wallet/transfer but not the combined endpoint.
-        if(!/^(not found|request failed \(404\))$/i.test(String(routeErr&&routeErr.message||'').trim())) throw routeErr;
-        tx=await vantaApi('/api/swap',{method:'POST',body:payload});
-        await vantaApi('/api/wallet/transfer',{method:'POST',body:JSON.stringify({
-          symbol:to,amount:tx.to_amount,direction:'TO_WALLET'
-        })});
+      if(trAvail<a && waAvail>=a){
+        tx=await vantaApi('/api/wallet/swap',{method:'POST',body:payload});
+      }else{
+        try{
+          tx=await vantaApi('/api/wallet/swap-from-trading',{method:'POST',body:payload});
+        }catch(routeErr){
+          // Render may still be serving the previous backend build, which has
+          // /api/swap and /api/wallet/transfer but not the combined endpoint.
+          if(!/^(not found|request failed \(404\))$/i.test(String(routeErr&&routeErr.message||'').trim())) throw routeErr;
+          tx=await vantaApi('/api/swap',{method:'POST',body:payload});
+          await vantaApi('/api/wallet/transfer',{method:'POST',body:JSON.stringify({
+            symbol:to,amount:tx.to_amount,direction:'TO_WALLET'
+          })});
+        }
       }
       close('vfxConvertModal'); e.target.reset(); convQuote.textContent='Enter an amount to see the quote.'; if(convRate)convRate.textContent=''; convErr.textContent='';
       toast(`Converted ${coinFmt(tx.from_amount)} ${tx.from_symbol} → ${coinFmt(tx.to_amount)} ${tx.to_symbol}`);
-      if(typeof refreshBalance==='function')refreshBalance();
+      if(typeof refreshBalance==='function') await refreshBalance();
+      if(typeof window.vantaRefreshWalletSplit==='function') window.vantaRefreshWalletSplit();
     }catch(e2){ toast(e2.message||'Conversion failed'); }
     finally{ convSubmit.disabled=false; }
   });

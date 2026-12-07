@@ -10377,14 +10377,17 @@ async function vantaHandleEntry() {
   /* ---------- Actions ---------- */
   function toast(msg){ try{ showToast(msg); }catch(e){ alert(msg); } }
   window.vantaShowTransferReceipt=function(details){
-    var data=details||{}, practice=data.practice===true;
+    var data=details||{}, practice=data.practice===true, kind=data.kind||'';
     var setText=function(id,value){ var el=$(id); if(el) el.textContent=value==null?'—':String(value); };
     var amount=Number(data.amount);
     var sym=(data.symbol||'GOLF').toUpperCase();
     var px=priceOf(sym);
     var usd=(Number.isFinite(amount)&&px>0)?amount*px:0;
-    setText('vtrReceiptTitle',practice?'Practice transfer complete':'Transfer complete');
-    setText('vtrReceiptAmount',fmtCoin(amount,sym)+' '+sym);
+    var title=practice?'Practice transfer complete':(kind==='credit'?'Credit received':(kind==='debit'?'Debit sent':'Transfer complete'));
+    var sign=kind==='credit'?'+':(kind==='debit'?'\u2212':'');
+    setText('vtrReceiptTitle',title);
+    setText('vtrReceiptPartyLabel',kind==='credit'?'Sender':'Recipient');
+    setText('vtrReceiptAmount',sign+fmtCoin(amount,sym)+' '+sym);
     setText('vtrReceiptUsd','\u2248 '+fmtMoney(usd));
     setText('vtrReceiptRecipient',data.recipient||'—');
     setText('vtrReceiptStatus',practice?'Practice (not sent)':(data.status||'COMPLETED'));
@@ -14429,7 +14432,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     <div class="vfx-receipt-usd" id="vtrReceiptUsd">≈ $0.00</div>
     <p class="vfx-help">Your transfer receipt</p>
     <dl class="vfx-receipt-details">
-      <div><dt>Recipient</dt><dd id="vtrReceiptRecipient">—</dd></div>
+      <div><dt id="vtrReceiptPartyLabel">Recipient</dt><dd id="vtrReceiptRecipient">—</dd></div>
       <div><dt>Status</dt><dd id="vtrReceiptStatus">COMPLETED</dd></div>
       <div><dt>Date</dt><dd id="vtrReceiptDate">—</dd></div>
       <div><dt>Reference</dt><dd id="vtrReceiptRef">—</dd></div>
@@ -15448,7 +15451,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
           panel.innerHTML='<div class="vnp-empty">No transfer or receive transactions yet.</div>';
           return;
         }
-        panel.innerHTML=filtered.map(r=>{
+        panel.innerHTML=filtered.map((r,idx)=>{
           const isCredit=r.kind==='credit';
           const sign=isCredit?'+':'−';
           const coinIcon=typeof window.vantaCoinIconHTML==='function'
@@ -15456,7 +15459,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
             : '<div class="vtp-coin-icon">'+esc((r.symbol||'?').charAt(0))+'</div>';
           const dt=r.at?new Date(String(r.at).endsWith('Z')?r.at:r.at+'Z'):null;
           const timeLabel=(dt && !Number.isNaN(dt.getTime()))?dt.toLocaleString():timeAgo(r.at);
-          return '<div class="vnp-row '+(isCredit?'credit':'debit')+'">'
+          return '<div class="vnp-row '+(isCredit?'credit':'debit')+'" role="button" tabindex="0" data-nidx="'+idx+'">'
             +'<div class="vnp-coin-wrap">'+coinIcon+'<span class="vnp-dir-badge">'+(isCredit?'↘':'↗')+'</span></div>'
             +'<div class="vnp-main">'
               +'<div class="vnp-row-top"><span class="vnp-kind-pill">'+(isCredit?'Credit':'Debit')+'</span><b>'+(isCredit?'Received ':'Sent ')+esc(r.symbol||'')+'</b></div>'
@@ -15469,6 +15472,25 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
             +'</div>'
             +'</div>';
         }).join('');
+        const openRow=rowEl=>{
+          const idx=Number(rowEl?.dataset?.nidx);
+          const r=Number.isInteger(idx)?filtered[idx]:null;
+          if(!r || typeof window.vantaShowTransferReceipt!=='function') return;
+          window.vantaShowTransferReceipt({
+            kind:r.kind,
+            amount:r.amount,
+            symbol:r.symbol,
+            recipient:r.party,
+            status:'COMPLETED',
+            id:r.id,
+            created_at:r.at?(String(r.at).endsWith('Z')?r.at:r.at+'Z'):undefined,
+            note:r.note
+          });
+        };
+        panel.querySelectorAll('.vnp-row').forEach(rowEl=>{
+          rowEl.addEventListener('click',()=>openRow(rowEl));
+          rowEl.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openRow(rowEl); } });
+        });
       }catch(e){
         panel.innerHTML='<div class="vnp-empty">Could not load notifications.</div>';
       }
@@ -25759,6 +25781,7 @@ html[data-theme="light"] .bn-dep-copy-ico{background:#e6e8ec !important;color:#1
   display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:14px;
   background:#1e2329;border:1px solid rgba(255,255,255,.06);
   box-shadow:0 4px 16px rgba(0,0,0,.18);transition:border-color .15s ease;
+  cursor:pointer;
 }
 .vnp-row:hover{border-color:rgba(240,185,11,.35)}
 .vnp-coin-wrap{position:relative;flex-shrink:0}

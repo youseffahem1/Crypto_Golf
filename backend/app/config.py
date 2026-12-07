@@ -173,6 +173,7 @@ WITHDRAW_ADDRESSES = _addr_map(os.environ.get("WITHDRAW_ADDRESSES", ""))
 # authoritative on the server so a client can never influence its own
 # outcome. See market_service.py.
 #
+MARKET_TICK_INTERVAL_SECONDS = float(os.environ.get("MARKET_TICK_INTERVAL_SECONDS", "1"))
 # GOLF market model: weekly rising schedule starting at ~$0.3333 ($1 / 3)
 # in Week 1, rising to ~$0.50 (2 GOLF = $1) in Week 2, ~$0.72 in Week 3,
 # ~$0.92 in Week 4, and entering $1.00+ in Week 5 up to GOLF_TARGET_PRICE.

@@ -9528,6 +9528,7 @@ async function vantaHandleEntry() {
   var VWD_CG = {BTC:'bitcoin',ETH:'ethereum',BNB:'binancecoin',SOL:'solana',XRP:'ripple',LTC:'litecoin',
                 TRX:'tron',DOGE:'dogecoin',ADA:'cardano',LINK:'chainlink',USDT:'tether',USDC:'usd-coin'};
   var VWD_DEFAULT = {USDT:1,BTC:77386,ETH:2434.95,BNB:682.4,SOL:94.82,XRP:1.58,LTC:82.15,TRX:.3432,DOGE:.18,ADA:.82,LINK:22.41,USDC:1,GOLF:.6,NOVA:.25,ABC:.01,GOLD:1.5,SILVER:.45,SPORTS:.3,APEX:.8,TITAN:1.2,ZEN:.15,PULSE:.55};
+  window.VWD_DEFAULT = VWD_DEFAULT;
   var VWD_PRACTICE = {BTC:.0132,ETH:.2,BNB:.5,SOL:1.65,XRP:710,LTC:1.25,TRX:2350,DOGE:3300,ADA:520,LINK:14.5,USDC:1800,GOLF:21};
   var VWD_MARK = {
     BTC :'<text x="12" y="13.5" text-anchor="middle" dominant-baseline="central">\u20BF</text>',
@@ -14605,21 +14606,35 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
       box.innerHTML='<div class="vd-empty">Internal transfers are between platform accounts only.</div>';
     }
   }
+  window.vantaCalcCryptoUsd=function(){
+    const prices=window.vantaServerPrices||{};
+    const cb=window.vantaCoinBalances||{};
+    const wb=window.vantaWalletBalances||{};
+    const df=window.VWD_DEFAULT||{};
+    const platSet=new Set(['GOLF','NOVA','ABC','GOLD','SILVER','SPORTS','APEX','TITAN','ZEN','PULSE']);
+    const bySym={};
+    const addMap=(src,skipUsdt)=>{
+      for(const k in src){
+        const sym=String(k||'').toUpperCase();
+        if(!sym||platSet.has(sym)||(skipUsdt&&sym==='USDT')) continue;
+        bySym[sym]=(bySym[sym]||0)+(Number(src[k])||0);
+      }
+    };
+    // Trading USDT is already in `balance`; include any wallet USDT and all non-platform coins from both ledgers.
+    addMap(cb,true);
+    addMap(wb,false);
+    let crypto=0;
+    for(const sym in bySym){
+      const pr=Number(prices[sym])||Number(df[sym])||0;
+      crypto+=bySym[sym]*pr;
+    }
+    return crypto;
+  };
   window.vantaRefreshDashboard=function(){
     const usdt=$('vdUsdtBalance');
     if(usdt){
-      let total=Number(typeof balance!=='undefined'?balance:0)||0;
-      const prices=window.vantaServerPrices||{};
-      const cb=window.vantaCoinBalances||{};
-      const df=window.VWD_DEFAULT||{};
-      const platSet=new Set(['GOLF','NOVA','ABC','GOLD','SILVER','SPORTS','APEX','TITAN','ZEN','PULSE']);
-      for(const k in cb){
-        const sym=String(k||'').toUpperCase();
-        if(sym==='USDT'||platSet.has(sym)) continue;
-        const amt=Number(cb[k])||0;
-        const pr=Number(prices[k])||Number(df[k])||0;
-        total+=amt*pr;
-      }
+      const trUsdt=Number(typeof balance!=='undefined'?balance:0)||0;
+      const total=trUsdt+window.vantaCalcCryptoUsd();
       usdt.innerHTML=money(total)+' <small>USDT equivalent</small>';
     }
     refreshGolfCard();
@@ -18702,16 +18717,7 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr) !important}
       try{ usdt=Number(typeof balance!=='undefined'?balance:0)||0; }catch(e){}
       vantaApi('/api/platform/coins').then(d=>{
         if(!d)return;
-        let crypto=0;
-        const cb=window.vantaCoinBalances||{};
-        const df=window.VWD_DEFAULT||{};
-        const platSet=new Set(['GOLF','NOVA','ABC','GOLD','SILVER','SPORTS','APEX','TITAN','ZEN','PULSE']);
-        for(const k in cb){
-          const sym=String(k||'').toUpperCase();
-          if(sym==='USDT'||platSet.has(sym)) continue;
-          const amt=Number(cb[k])||0;
-          crypto+=amt*(Number(prices[k])||Number(df[k])||0);
-        }
+        const crypto=typeof window.vantaCalcCryptoUsd==='function'?window.vantaCalcCryptoUsd():0;
         let today=0;
         const hist=(d.trades_today&&d.trades_today.length)?d.trades_today:[];
         for(let k in hist){ today+=Number(hist[k].profit||0); }

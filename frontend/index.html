@@ -14435,13 +14435,10 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
       <div id="vtrReceiptNoteRow" hidden><dt>Note</dt><dd id="vtrReceiptNote"></dd></div>
     </dl>
     <button type="button" class="vfx-submit" data-vfx-close="vfxTransferReceipt">Done</button>
-    <div style="width:100%;box-sizing:border-box;margin:14px 0 0;padding:12px 14px;border-radius:12px;background:rgba(245,158,11,0.14);border:1.5px solid rgba(251,191,36,0.5);text-align:center;">
-      <div style="font-size:clamp(13.5px,3.8vw,15px);font-weight:800;line-height:1.45;color:#fde68a;margin-bottom:3px;">
-        &#128233; Email Notification Sent
-      </div>
-      <div style="font-size:clamp(12.5px,3.4vw,14px);font-weight:500;line-height:1.5;color:#fef3c7;">
-        An email was sent to the recipient's email address. Check <strong>Spam / Junk</strong> if it's not in Inbox.
-      </div>
+    <div style="width:100%;max-width:440px;box-sizing:border-box;margin:12px auto 0;padding:9px 12px;border-radius:10px;background:rgba(245,158,11,0.1);border:1px solid rgba(251,191,36,0.35);text-align:center;flex-shrink:0;">
+      <span style="font-size:12px;font-weight:600;line-height:1.45;color:#fde68a;">
+        &#128233; Email sent to recipient — check <strong>Spam / Junk</strong> if not in Inbox.
+      </span>
     </div>
   </section>
 </div>
@@ -25771,7 +25768,7 @@ html[data-theme="light"] .vd-app-btn:not(.gold){background:#f1f5f9;color:#1e2329
   overflow-y:auto !important;
 }
 #vfxTransferReceipt .vfx-receipt-sheet > *{
-  width:100%;max-width:440px;margin-left:auto;margin-right:auto;
+  width:100%;max-width:440px;margin-left:auto;margin-right:auto;flex-shrink:0;
 }
 #vfxTransferReceipt .vfx-receipt-mark{
   width:64px;height:64px;border-radius:50%;margin:0 auto 14px;
@@ -25799,7 +25796,7 @@ html[data-theme="light"] #vfxTransferReceipt .vfx-receipt-usd{color:#1e2329}
 #vfxTransferReceipt .vfx-receipt-details dd{color:#eaecef;font-weight:750;margin:0;text-align:right;word-break:break-all}
 #vfxTransferReceipt #vtrReceiptStatus{color:#0ecb81 !important;font-weight:850 !important}
 #vfxTransferReceipt .vfx-submit{
-  width:100%;height:48px;border-radius:12px;border:0;background:#f0b90b !important;
+  width:100%;min-height:48px;height:48px;flex-shrink:0;border-radius:12px;border:0;background:#f0b90b !important;
   color:#181a20 !important;font-size:15px;font-weight:850;
 }
 html[data-theme="light"] #vfxTransferReceipt.vfx-receipt-modal,

@@ -2647,11 +2647,21 @@ html[data-theme="light"] #vxLanding .vx-guest{background:#f5f7fa;color:#1e2329}
               </label>
             </div>
             <div id="vlSignupOtpStep" hidden>
-              <div style="margin-bottom:14px;padding:12px 14px;border-radius:10px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);font-size:13px;line-height:1.5;color:#cbd5e1;">
-                We sent a 6-digit verification code to <strong id="vlSignupOtpTarget" style="color:#f8fafc;"></strong>.
-                <button type="button" id="vlSignupChangeEmail" style="background:none;border:0;color:#38bdf8;font-weight:600;cursor:pointer;padding:0 0 0 6px;text-decoration:underline;">Change</button>
-                <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(56,189,248,0.18);font-size:12px;color:#fbbf24;">
-                  Can't find it? Check your <strong>Spam / Junk</strong> folder in your email.
+              <div style="margin-bottom:16px;padding:16px;border-radius:14px;background:linear-gradient(145deg,rgba(15,23,42,0.96),rgba(30,41,59,0.92));border:1px solid rgba(148,163,184,0.28);box-shadow:0 8px 24px rgba(2,6,23,0.35);">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                  <span style="display:inline-block;padding:3px 9px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.35);color:#7dd3fc;font-size:10px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;">Verification Sent</span>
+                  <button type="button" id="vlSignupChangeEmail" style="background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);border-radius:999px;color:#7dd3fc;font-size:11px;font-weight:700;cursor:pointer;padding:3px 10px;">Change email</button>
+                </div>
+                <div style="font-size:13.5px;line-height:1.55;color:#cbd5e1;">
+                  We sent a 6-digit code to <strong id="vlSignupOtpTarget" style="color:#ffffff;word-break:break-all;"></strong>
+                </div>
+                <div style="margin-top:12px;padding:12px 14px;border-radius:10px;background:rgba(245,158,11,0.16);border:1.5px solid rgba(251,191,36,0.55);">
+                  <div style="font-size:14.5px;font-weight:800;line-height:1.4;color:#fde68a;margin-bottom:3px;">
+                    &#9888;&#65039; Check your Spam / Junk folder
+                  </div>
+                  <div style="font-size:13px;font-weight:500;line-height:1.5;color:#fef3c7;">
+                    If you don't see the code in your Inbox, check <strong>Spam</strong> or <strong>Junk</strong> in your email.
+                  </div>
                 </div>
               </div>
               <label class="vx-field"><span>Verification code</span>

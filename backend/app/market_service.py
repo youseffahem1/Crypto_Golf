@@ -50,7 +50,7 @@ GOLF_RAMP_SECONDS = float(GOLF_RAMP_DAYS) * 86400.0
 GOLF_OSC_HIGH = float(GOLF_OSC_HIGH)
 GOLF_VOL = float(GOLF_VOLATILITY)
 GOLF_REVERT = float(GOLF_REVERT)
-GOLF_FLOOR = 0.05
+GOLF_FLOOR = 0.30
 PRICE_BAND_LOW = GOLF_FLOOR
 PRICE_BAND_HIGH = GOLF_TARGET
 
@@ -165,13 +165,18 @@ def ensure_seeded(db: Session):
 
 def _reseed_golf_if_out_of_band(db: Session):
     """If the persisted GOLF series was seeded under an older price model
-    whose last price sits outside the current 0.1 → 3 ramp, drop it so the
-    fresher ramp re-seeds from GOLF_START. Idempotent — runs at most once,
-    because the reseeded series sits inside the band afterwards."""
+    outside the current weekly schedule, drop it so it re-seeds from
+    GOLF_START (~$0.3333)."""
+    first = db.query(models.Candle).filter_by(symbol=SYMBOL) \
+        .order_by(models.Candle.open_time.asc()).first()
     last = _last_db_candle(db)
-    if last is None:
+    if last is None or first is None:
         return
+    elapsed_days = max(0.0, (last.open_time - first.open_time).total_seconds() / 86400.0)
     if last.close > GOLF_TARGET * 1.001 or last.close < GOLF_FLOOR * 0.9:
+        db.query(models.Candle).filter_by(symbol=SYMBOL).delete()
+        db.commit()
+    elif elapsed_days < 7.0 and (last.close < 0.30 or last.close > 0.37):
         db.query(models.Candle).filter_by(symbol=SYMBOL).delete()
         db.commit()
 
@@ -181,20 +186,17 @@ def _seed_golf(db: Session):
     if exists:
         return
     now = datetime.utcnow()
-    # ~4h of seeded history: starts at $0.10 and behaves like a normal token
-    # inside the 0.1–0.6 band — candles a few percent each, mixed green/red,
-    # wicks included. (Per-candle steps use volatility * sqrt(ticks) so the
-    # seeded bodies match the size the live 60-tick candles produce.)
+    # ~4h of seeded history in Week 1 (~$0.3333, band $0.31-$0.36).
     price = GOLF_START
     ceil = GOLF_OSC_HIGH
-    anchor = GOLF_FLOOR + (ceil - GOLF_FLOOR) * 0.58
+    anchor = GOLF_START
     rows = []
     for i in range(240):
         open_ = price
         pull = (anchor - price) * GOLF_REVERT * CANDLE_INTERVAL_SECONDS
         noise = price * random.uniform(-GOLF_VOL, GOLF_VOL) * 8.0
         impulse = price * random.uniform(-GOLF_VOL, GOLF_VOL) * 16.0 if random.random() < 0.04 else 0.0
-        close = _clamp(open_ + pull + noise + impulse, GOLF_FLOOR, ceil)
+        close = _clamp(open_ + pull + noise + impulse, 0.31, ceil)
         high = max(open_, close) + open_ * random.uniform(0.001, 0.005)
         low = min(open_, close) - open_ * random.uniform(0.001, 0.005)
         rows.append(models.Candle(
@@ -281,24 +283,36 @@ def _extra_checkpoint(db: Session):
     db.commit()
 
 
-def _golf_ceiling(db: Session) -> float:
-    """Current top of GOLF's natural band: ~GOLF_OSC_HIGH at launch, rising
-    linearly so it reaches GOLF_TARGET after GOLF_RAMP_DAYS. Anchored to the
-    persisted candle series (oldest → newest open_time) so the ramp survives
-    restarts and keeps progressing in real time."""
+def _golf_band(db: Session):
+    """Weekly rising band (lo, hi, anchor) anchored to the first GOLF candle:
+      Week 1 (days 0-7):  ~$0.3333 ($1 / 3)
+      Week 2 (days 7-14): ~$0.5000 (2 GOLF = $1)
+      Week 3 (days 14-21): ~$0.7200
+      Week 4 (days 21-28): ~$0.9200 (just before $1)
+      Week 5+ (days 28+):  $1.00+ rising toward GOLF_TARGET
+    """
     first = db.query(models.Candle).filter_by(symbol=SYMBOL) \
         .order_by(models.Candle.open_time.asc()).first()
     newest = db.query(models.Candle).filter_by(symbol=SYMBOL) \
         .order_by(models.Candle.open_time.desc()).first()
-    if first is None or newest is None or GOLF_RAMP_SECONDS <= 0:
-        return GOLF_OSC_HIGH
-    elapsed = (newest.open_time - first.open_time).total_seconds()
-    raw = min(1.0, max(0.0, elapsed / GOLF_RAMP_SECONDS))
-    # Curved ramp: stays essentially inside the launch band for the first
-    # weeks, then accelerates so it lands on the $3.00 target after exactly
-    # GOLF_RAMP_DAYS.
-    frac = raw * raw
-    return GOLF_OSC_HIGH + (GOLF_TARGET - GOLF_OSC_HIGH) * frac
+    if first is None or newest is None:
+        return (0.31, GOLF_OSC_HIGH, GOLF_START)
+    days = max(0.0, (newest.open_time - first.open_time).total_seconds() / 86400.0)
+    if days < 7.0:
+        return (0.31, GOLF_OSC_HIGH, GOLF_START)
+    if days < 14.0:
+        return (0.47, 0.53, 0.50)
+    if days < 21.0:
+        return (0.68, 0.76, 0.72)
+    if days < 28.0:
+        return (0.87, 0.98, 0.92)
+    extra_frac = min(1.0, (days - 28.0) / 28.0)
+    anchor = min(GOLF_TARGET, 1.05 + (GOLF_TARGET - 1.05) * extra_frac)
+    return (anchor * 0.94, min(GOLF_TARGET, anchor * 1.06), anchor)
+
+
+def _golf_ceiling(db: Session) -> float:
+    return _golf_band(db)[1]
 
 
 def tick(db: Session):
@@ -316,30 +330,31 @@ def tick(db: Session):
         if last is None:
             _seed_golf(db)
             last = _last_db_candle(db)
+        lo, hi, anc = _golf_band(db)
         _state["forming"] = {
             "symbol": SYMBOL, "open": last.open, "high": last.high,
             "low": last.low, "close": last.close, "open_time": last.open_time,
-            "ceil": _golf_ceiling(db),
+            "lo": lo, "ceil": hi, "anchor": anc,
         }
         _last_checkpoint = now
 
     forming = _state["forming"]
     age = (now - forming["open_time"]).total_seconds()
 
-    ceil = forming.get("ceil") or _golf_ceiling(db)
-    band_hi = min(ceil, PRICE_BAND_HIGH)
-    band_span = max(0.01, band_hi - GOLF_FLOOR)
-    anchor = GOLF_FLOOR + band_span * 0.58
+    band_lo = forming.get("lo") or 0.31
+    band_hi = min(forming.get("ceil") or GOLF_OSC_HIGH, PRICE_BAND_HIGH)
+    band_span = max(0.01, band_hi - band_lo)
+    anchor = forming.get("anchor") or (band_lo + band_span * 0.5)
 
     # Natural alternating up/down swing waves (8–18s each) so live trading
     # smoothly moves through BOTH gains and losses instead of sticking at the
     # ceiling or drifting one way.
     wave_ticks = int(_state.get("wave_ticks", 0)) - 1
     wave_dir = int(_state.get("wave_dir", 1)) or 1
-    if forming["close"] >= GOLF_FLOOR + band_span * 0.85:
+    if forming["close"] >= band_lo + band_span * 0.85:
         wave_dir = -1
         wave_ticks = random.randint(10, 18)
-    elif forming["close"] <= GOLF_FLOOR + band_span * 0.18:
+    elif forming["close"] <= band_lo + band_span * 0.18:
         wave_dir = 1
         wave_ticks = random.randint(10, 18)
     elif wave_ticks <= 0:
@@ -352,17 +367,18 @@ def tick(db: Session):
     wave_step = forming["close"] * wave_dir * (GOLF_VOL * 0.55)
     noise = forming["close"] * random.uniform(-GOLF_VOL * 0.85, GOLF_VOL * 0.85)
     impulse = forming["close"] * random.uniform(-GOLF_VOL * 2.5, GOLF_VOL * 2.5) if random.random() < 0.03 else 0.0
-    new_close = _clamp(forming["close"] + pull + wave_step + noise + impulse, GOLF_FLOOR, band_hi)
+    new_close = _clamp(forming["close"] + pull + wave_step + noise + impulse, band_lo, band_hi)
 
     if age >= CANDLE_INTERVAL_SECONDS:
         closed = dict(forming)
         _state["closed"].append(closed)
+        lo, hi, anc = _golf_band(db)
         _state["forming"] = {
             "symbol": SYMBOL, "open": closed["close"],
             "high": max(closed["close"], new_close),
             "low": min(closed["close"], new_close),
             "close": new_close, "open_time": now,
-            "ceil": _golf_ceiling(db),
+            "lo": lo, "ceil": hi, "anchor": anc,
         }
     else:
         forming["close"] = new_close

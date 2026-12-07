@@ -173,19 +173,13 @@ WITHDRAW_ADDRESSES = _addr_map(os.environ.get("WITHDRAW_ADDRESSES", ""))
 # authoritative on the server so a client can never influence its own
 # outcome. See market_service.py.
 #
-# GOLF market model: a normal token that trades naturally inside a band —
-# ~$0.10–0.60 from launch — with ordinary mixed (green/red) candles. The
-# band's ceiling then rises linearly so the price reaches ~$3.00 after
-# GOLF_RAMP_DAYS. Prices never exceed GOLF_TARGET_PRICE.
-#   GOLF_OSC_HIGH     band ceiling today (default 0.6)
-#   GOLF_RAMP_DAYS    days until the ceiling reaches GOLF_TARGET_PRICE (30)
-#   GOLF_VOLATILITY   per-tick relative noise (0.0014)
-#   GOLF_REVERT       pull-back strength toward the band anchor (0.0006)
-MARKET_TICK_INTERVAL_SECONDS = float(os.environ.get("MARKET_TICK_INTERVAL_SECONDS", "1"))
-GOLF_START_PRICE = float(os.environ.get("GOLF_START_PRICE", "0.1"))
+# GOLF market model: weekly rising schedule starting at ~$0.3333 ($1 / 3)
+# in Week 1, rising to ~$0.50 (2 GOLF = $1) in Week 2, ~$0.72 in Week 3,
+# ~$0.92 in Week 4, and entering $1.00+ in Week 5 up to GOLF_TARGET_PRICE.
+GOLF_START_PRICE = float(os.environ.get("GOLF_START_PRICE", "0.3333"))
 GOLF_TARGET_PRICE = float(os.environ.get("GOLF_TARGET_PRICE", "3.0"))
 GOLF_RAMP_DAYS = float(os.environ.get("GOLF_RAMP_DAYS", "30"))
-GOLF_OSC_HIGH = float(os.environ.get("GOLF_OSC_HIGH", "0.6"))
+GOLF_OSC_HIGH = float(os.environ.get("GOLF_OSC_HIGH", "0.36"))
 GOLF_VOLATILITY = float(os.environ.get("GOLF_VOLATILITY", "0.0014"))
 GOLF_REVERT = float(os.environ.get("GOLF_REVERT", "0.0006"))
 MARKET_STARTING_PRICE = float(os.environ.get("MARKET_STARTING_PRICE", str(GOLF_START_PRICE)))

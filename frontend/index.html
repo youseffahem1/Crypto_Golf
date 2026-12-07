@@ -24187,6 +24187,81 @@ html[data-vtheme="light"] .vadm-tab.active{color:#ffffff !important}
   box-shadow:0 16px 40px var(--shadow) !important;
 }
 
+/* Wallet PIN, Profit Move & Onboarding Modals — match website theme palette */
+#vantaPinModal,#vantaProfitMove,#vantaOnboard{
+  background:rgba(6,10,20,.72) !important;
+}
+html[data-vtheme="light"] #vantaPinModal,
+html[data-vtheme="light"] #vantaProfitMove,
+html[data-vtheme="light"] #vantaOnboard{
+  background:rgba(15,23,42,.45) !important;
+}
+.vpin-card,.vpm-card,.vob-card{
+  background:var(--card-grad) !important;
+  border:1px solid var(--border) !important;
+  color:var(--text) !important;
+  box-shadow:0 24px 60px var(--shadow) !important;
+}
+.vpin-icon{
+  background:var(--accent-soft) !important;
+  border:1px solid var(--accent-border) !important;
+  color:var(--accent) !important;
+}
+.vpin-dot{
+  background:var(--chart-bg) !important;
+  border:1px solid var(--border) !important;
+}
+.vpin-dot.on{
+  background:var(--accent) !important;
+  border-color:var(--accent) !important;
+  box-shadow:0 0 10px var(--accent-soft) !important;
+}
+.vpin-input{
+  background:var(--chart-bg) !important;
+  border:1px solid var(--border) !important;
+  color:var(--text) !important;
+}
+.vpin-input:focus{
+  border-color:var(--accent-border) !important;
+  box-shadow:0 0 0 4px var(--accent-soft) !important;
+}
+.vpin-submit{
+  background:linear-gradient(135deg,var(--accent-2),#4f46e5) !important;
+  color:#ffffff !important;
+  box-shadow:0 12px 26px var(--shadow) !important;
+}
+.vpin-cancel{
+  background:rgba(255,255,255,.04) !important;
+  border:1px solid var(--border) !important;
+  color:var(--muted) !important;
+}
+.vpin-cancel:hover{
+  background:var(--accent-soft) !important;
+  border-color:var(--accent-border) !important;
+  color:var(--text) !important;
+}
+html[data-vtheme="light"] .vpin-cancel{
+  background:var(--panel-2) !important;
+}
+.vpm-step.on,.vob-list li i{
+  background:linear-gradient(135deg,var(--accent-2),#4f46e5) !important;
+  border-color:transparent !important;
+  color:#ffffff !important;
+}
+.vpm-coin,.vob-list li{
+  background:var(--chart-bg) !important;
+  border-color:var(--border) !important;
+}
+.vpm-coin[aria-pressed="true"]{
+  border-color:var(--accent) !important;
+  background:var(--accent-soft) !important;
+  box-shadow:0 0 0 3px var(--accent-soft) !important;
+}
+.vob-note{
+  background:var(--accent-soft) !important;
+  border-color:var(--accent-border) !important;
+}
+
 /* --- 5. QUOTEX-STYLE PRO TRADING TERMINAL (.main) — ZERO OVERFLOW --- */
 .main{
   max-width:100% !important;overflow-x:hidden !important;

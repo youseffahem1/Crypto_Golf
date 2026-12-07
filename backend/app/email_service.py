@@ -488,9 +488,11 @@ def send_verification_code_email(to_email: str, code: str, expires_minutes: int 
                     <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#fbbf24;margin-bottom:10px;">
                       Verification Code
                     </div>
-                    <div style="display:inline-block;padding:10px 22px;background-color:#0f172a;border:1px dashed #475569;border-radius:10px;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:34px;font-weight:800;letter-spacing:8px;color:#ffffff;user-select:all;-webkit-user-select:all;-moz-user-select:all;cursor:pointer;">{safe_code}</div>
-                    <div style="margin-top:10px;font-size:11px;color:#64748b;">
-                      Tap or click the code above to select &amp; copy
+                    <div style="display:inline-block;padding:12px 26px;background-color:#0f172a;border:1.5px solid #f59e0b;border-radius:12px;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:34px;font-weight:800;letter-spacing:8px;color:#ffffff;user-select:all;-webkit-user-select:all;-moz-user-select:all;cursor:pointer;">{safe_code}</div>
+                    <div style="margin-top:12px;">
+                      <span style="display:inline-block;padding:6px 14px;border-radius:999px;background-color:#1e293b;border:1px solid #334155;font-size:11px;font-weight:700;color:#fbbf24;letter-spacing:0.4px;">
+                        &#128203; Tap code above to select &amp; copy
+                      </span>
                     </div>
                   </td>
                 </tr>

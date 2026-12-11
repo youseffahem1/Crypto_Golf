@@ -502,3 +502,18 @@ class EmailVerificationCode(Base):
     used = Column(Boolean, default=False, nullable=False)
     expires_at = Column(DateTime, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class BroadcastAlert(Base):
+    """Admin-authored broadcast alert delivered to all platform users."""
+    __tablename__ = "broadcast_alerts"
+
+    id = Column(String, primary_key=True, default=gen_id)
+    alert_type = Column(String, nullable=False, default="info", index=True)
+    title = Column(String, nullable=False)
+    message = Column(Text, nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_by_id = Column(String, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+    created_by = relationship("User", foreign_keys=[created_by_id])

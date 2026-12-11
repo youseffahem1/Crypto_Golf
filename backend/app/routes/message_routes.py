@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from .. import schemas, message_service
+from .. import schemas, message_service, models
 from ..database import get_db
 from ..auth import get_current_user_id, get_optional_user_id, require_admin
 
@@ -72,6 +72,21 @@ def support_admin_reply(
         return message_service.admin_reply_support_thread(db, thread_id, admin_user_id, payload.body)
     except message_service.MessageError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/alerts", response_model=list[schemas.BroadcastAlertOut])
+def list_broadcast_alerts(
+    limit: int = Query(default=30, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    """Return active admin broadcast alerts for all users, newest first."""
+    return (
+        db.query(models.BroadcastAlert)
+        .filter(models.BroadcastAlert.is_active.is_(True))
+        .order_by(models.BroadcastAlert.created_at.desc())
+        .limit(limit)
+        .all()
+    )
 
 
 @router.get("/conversations")

@@ -3457,6 +3457,7 @@ html[data-theme="light"] #vxLanding .vx-guest{background:#f5f7fa;color:#1e2329}
         </div>
         <div class="vhp-tabs vnp-tabs" id="vnpTabs">
           <button class="vhp-tab active" data-ntab="all" type="button">All</button>
+          <button class="vhp-tab" data-ntab="alerts" type="button">Alerts</button>
           <button class="vhp-tab" data-ntab="debit" type="button">Sent (Debit)</button>
           <button class="vhp-tab" data-ntab="credit" type="button">Received (Credit)</button>
         </div>
@@ -13966,6 +13967,13 @@ html[data-theme="light"] .vanta-notif .vn-icon{background:linear-gradient(135deg
 html[data-theme="light"] .vanta-notif.win .vn-icon{background:linear-gradient(135deg,#22c55e,#15803d)}
 .vanta-notif.loss .vn-icon{background:linear-gradient(135deg,#ff6b81,#e11d48);box-shadow:0 10px 24px rgba(255,107,129,.25)}
 html[data-theme="light"] .vanta-notif.loss .vn-icon{background:linear-gradient(135deg,#ef4444,#dc2626)}
+.vanta-notif.deposit .vn-icon{background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:0 10px 24px rgba(245,158,11,.28)}
+.vanta-notif.withdrawal .vn-icon{background:linear-gradient(135deg,#3b82f6,#1d4ed8);box-shadow:0 10px 24px rgba(59,130,246,.28)}
+.vanta-notif.warning .vn-icon{background:linear-gradient(135deg,#f97316,#dc2626);box-shadow:0 10px 24px rgba(239,68,68,.28)}
+.vanta-notif.system .vn-icon{background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:0 10px 24px rgba(139,92,246,.28)}
+.vanta-notif.deposit .vn-title{color:#f59e0b}
+.vanta-notif.warning .vn-title{color:#ef4444}
+.vanta-notif.system .vn-title{color:#a78bfa}
 .vanta-notif .vn-copy{flex:1;min-width:0}
 .vanta-notif .vn-title{font-size:13.5px;font-weight:900;letter-spacing:-.01em;color:var(--text)}
 .vanta-notif.win .vn-title{color:var(--green)}
@@ -15455,39 +15463,57 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
       return true;
     }
     let activeNTab='all';
+    const BROADCAST_META={
+      deposit:{icon:'💳',label:'Deposit Alert',notifyType:'deposit'},
+      withdrawal:{icon:'💸',label:'Withdrawal Alert',notifyType:'withdrawal'},
+      warning:{icon:'⚠️',label:'Warning Alert',notifyType:'warning'},
+      success:{icon:'🎉',label:'Success Alert',notifyType:'win'},
+      system:{icon:'🛠️',label:'System Alert',notifyType:'system'},
+      info:{icon:'📢',label:'Platform Alert',notifyType:'info'}
+    };
     async function renderNotificationsPage(){
       const panel=$('vnpPanel'); if(!panel) return;
       setBellBadge(0);
-      if(!vantaToken()){
-        if($('vnpDebitCount')) $('vnpDebitCount').textContent='0';
-        if($('vnpCreditCount')) $('vnpCreditCount').textContent='0';
-        panel.innerHTML='<div class="vnp-empty">Log in to view your transfer &amp; receive notifications.</div>';
-        return;
-      }
       panel.innerHTML='<div class="vnp-empty">Loading…</div>';
       try{
-        const h=await vantaApi('/api/transfer/history');
+        const alertsPromise=vantaApi('/api/messages/alerts?limit=30').catch(()=>[]);
+        const histPromise=vantaToken()?vantaApi('/api/transfer/history').catch(()=>null):Promise.resolve(null);
+        const [alertsList, h]=await Promise.all([alertsPromise, histPromise]);
         const sentList=(h&&Array.isArray(h.sent))?h.sent:[];
         const recvList=(h&&Array.isArray(h.received))?h.received:[];
         if($('vnpDebitCount')) $('vnpDebitCount').textContent=String(sentList.length);
         if($('vnpCreditCount')) $('vnpCreditCount').textContent=String(recvList.length);
         const rows=[];
+        (Array.isArray(alertsList)?alertsList:[]).forEach(a=>{
+          rows.push({kind:'alert',id:a.id,alert_type:a.alert_type||'info',title:a.title,message:a.message,at:a.created_at});
+        });
         sentList.forEach(t=>rows.push({kind:'debit',id:t.id,symbol:t.symbol,amount:t.amount,party:t.other_email||'Vanta user',note:t.note,at:t.created_at}));
         recvList.forEach(t=>rows.push({kind:'credit',id:t.id,symbol:t.symbol,amount:t.amount,party:t.other_email||'Vanta user',note:t.note,at:t.created_at}));
         rows.sort((a,b)=>Date.parse(String(b.at).endsWith('Z')?b.at:b.at+'Z')-Date.parse(String(a.at).endsWith('Z')?a.at:a.at+'Z'));
-        const filtered=activeNTab==='all'?rows:rows.filter(r=>r.kind===activeNTab);
+        const filtered=activeNTab==='all'?rows:rows.filter(r=>activeNTab==='alerts'?r.kind==='alert':r.kind===activeNTab);
         if(!filtered.length){
-          panel.innerHTML='<div class="vnp-empty">No transfer or receive transactions yet.</div>';
+          panel.innerHTML='<div class="vnp-empty">'+(activeNTab==='alerts'?'No admin alerts yet.':(!vantaToken()?'No admin alerts yet. Log in to view transfer notifications.':'No notifications yet.'))+'</div>';
           return;
         }
         panel.innerHTML=filtered.map((r,idx)=>{
+          const dt=r.at?new Date(String(r.at).endsWith('Z')?r.at:r.at+'Z'):null;
+          const timeLabel=(dt && !Number.isNaN(dt.getTime()))?dt.toLocaleString():timeAgo(r.at);
+          if(r.kind==='alert'){
+            const meta=BROADCAST_META[r.alert_type]||BROADCAST_META.info;
+            return '<div class="vnp-row alert" data-alert-type="'+esc(r.alert_type||'info')+'">'
+              +'<div class="vnp-coin-wrap"><div class="vtp-coin-icon" style="display:grid;place-items:center;font-size:18px;background:rgba(240,185,11,.14);border:1px solid rgba(240,185,11,.3)">'+meta.icon+'</div></div>'
+              +'<div class="vnp-main">'
+                +'<div class="vnp-row-top"><span class="vadm-alert-badge '+esc(r.alert_type||'info')+'">'+esc(meta.label)+'</span><b>'+esc(r.title||meta.label)+'</b></div>'
+                +'<div class="vnp-party" style="white-space:pre-wrap">'+esc(r.message||'')+'</div>'
+                +'<div class="vnp-time">'+esc(timeLabel)+'</div>'
+              +'</div>'
+              +'</div>';
+          }
           const isCredit=r.kind==='credit';
           const sign=isCredit?'+':'−';
           const coinIcon=typeof window.vantaCoinIconHTML==='function'
             ? window.vantaCoinIconHTML(r.symbol||'')
             : '<div class="vtp-coin-icon">'+esc((r.symbol||'?').charAt(0))+'</div>';
-          const dt=r.at?new Date(String(r.at).endsWith('Z')?r.at:r.at+'Z'):null;
-          const timeLabel=(dt && !Number.isNaN(dt.getTime()))?dt.toLocaleString():timeAgo(r.at);
           return '<div class="vnp-row '+(isCredit?'credit':'debit')+'" role="button" tabindex="0" data-nidx="'+idx+'">'
             +'<div class="vnp-coin-wrap">'+coinIcon+'<span class="vnp-dir-badge">'+(isCredit?'↘':'↗')+'</span></div>'
             +'<div class="vnp-main">'
@@ -15504,7 +15530,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
         const openRow=rowEl=>{
           const idx=Number(rowEl?.dataset?.nidx);
           const r=Number.isInteger(idx)?filtered[idx]:null;
-          if(!r || typeof window.vantaShowTransferReceipt!=='function') return;
+          if(!r || r.kind==='alert' || typeof window.vantaShowTransferReceipt!=='function') return;
           window.vantaShowTransferReceipt({
             kind:r.kind,
             amount:r.amount,
@@ -15516,7 +15542,7 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
             note:r.note
           });
         };
-        panel.querySelectorAll('.vnp-row').forEach(rowEl=>{
+        panel.querySelectorAll('.vnp-row[data-nidx]').forEach(rowEl=>{
           rowEl.addEventListener('click',()=>openRow(rowEl));
           rowEl.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openRow(rowEl); } });
         });
@@ -15581,6 +15607,42 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
     setInterval(pollTransferNotifs, 4000);
     window.addEventListener('focus', pollTransferNotifs);
     document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) pollTransferNotifs(); });
+
+    function seenAlertsKey(){ return 'vanta_seen_alerts_'+txUserKey(); }
+    async function pollBroadcastAlerts(){
+      if(document.hidden) return;
+      try{
+        const alerts=await vantaApi('/api/messages/alerts?limit=20');
+        if(!Array.isArray(alerts) || !alerts.length) return;
+        let seen=[];
+        try{ seen=JSON.parse(localStorage.getItem(seenAlertsKey())||'[]'); if(!Array.isArray(seen)) seen=[]; }catch(e){ seen=[]; }
+        const unseen=alerts.filter(a=>a && a.id && !seen.includes(a.id));
+        if(!unseen.length) return;
+        unseen.forEach(a=>{ seen.push(a.id); });
+        try{ localStorage.setItem(seenAlertsKey(), JSON.stringify(seen.slice(-100))); }catch(e){}
+        const toShow=unseen.slice(0,3).reverse();
+        if(typeof window.vantaBellSound==='function') window.vantaBellSound();
+        const cur=Number(localStorage.getItem(unreadKey())||0)||0;
+        setBellBadge(cur+unseen.length);
+        toShow.forEach(a=>{
+          const meta=BROADCAST_META[a.alert_type]||BROADCAST_META.info;
+          if(typeof vantaNotify==='function'){
+            vantaNotify({
+              title:a.title||meta.label,
+              body:String(a.message||'').slice(0,220),
+              type:meta.notifyType,
+              icon:meta.icon
+            });
+          }
+        });
+        if(notifPage?.classList.contains('vw-active')) renderNotificationsPage();
+      }catch(e){}
+    }
+    window.vantaPollBroadcastAlerts=pollBroadcastAlerts;
+    setTimeout(pollBroadcastAlerts, 1400);
+    setInterval(pollBroadcastAlerts, 6000);
+    window.addEventListener('focus', pollBroadcastAlerts);
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) pollBroadcastAlerts(); });
   })();
 
   /* Wallet "Send" button (replaces Withdraw) — own selector so the generic
@@ -16084,6 +16146,7 @@ html.vanta-nav-lock,body.vanta-nav-lock{overflow:hidden;overscroll-behavior:none
             <button type="button" class="vadm-tab" data-atab="users" data-role="tab" aria-selected="false">Users</button>
             <button type="button" class="vadm-tab" data-atab="txs" data-role="tab" aria-selected="false">Transactions</button>
             <button type="button" class="vadm-tab" data-atab="messages" data-role="tab" aria-selected="false">Messages <span class="vadm-tab-badge" id="vadmMsgBadge" style="display:none">0</span></button>
+            <button type="button" class="vadm-tab" data-atab="alerts" data-role="tab" aria-selected="false">Alerts</button>
         </div>
 
         <div class="vadm-pane" data-apane="dash">
@@ -16180,6 +16243,54 @@ html.vanta-nav-lock,body.vanta-nav-lock{overflow:hidden;overscroll-behavior:none
 
         <div class="vadm-pane" data-apane="messages" style="display:none">
             <div id="vadmMessagesHost"></div>
+        </div>
+
+        <div class="vadm-pane" data-apane="alerts" style="display:none">
+            <div class="vadm-card">
+                <div class="vadm-card-head">
+                    <strong>Send Alert to All Users</strong>
+                    <span class="vadm-count">Broadcasts in real time</span>
+                </div>
+                <div class="vadm-alert-form">
+                    <label class="vadm-label" for="vadmAlertType">Alert Type</label>
+                    <div class="vadm-alert-pills" id="vadmAlertTypePills">
+                        <button type="button" class="vadm-alert-pill active" data-atype="deposit">💳 Deposit Alert</button>
+                        <button type="button" class="vadm-alert-pill" data-atype="withdrawal">💸 Withdrawal Alert</button>
+                        <button type="button" class="vadm-alert-pill" data-atype="info">📢 General Alert</button>
+                        <button type="button" class="vadm-alert-pill" data-atype="warning">⚠️ Warning Alert</button>
+                        <button type="button" class="vadm-alert-pill" data-atype="success">🎉 Success / Bonus</button>
+                        <button type="button" class="vadm-alert-pill" data-atype="system">🛠️ System Alert</button>
+                    </div>
+                    <select id="vadmAlertType" class="vadm-select" style="margin-top:8px">
+                        <option value="deposit" selected>💳 Deposit Alert</option>
+                        <option value="withdrawal">💸 Withdrawal Alert</option>
+                        <option value="info">📢 General Announcement</option>
+                        <option value="warning">⚠️ Warning / Security Alert</option>
+                        <option value="success">🎉 Success / Bonus Alert</option>
+                        <option value="system">🛠️ System / Maintenance Alert</option>
+                    </select>
+
+                    <label class="vadm-label" for="vadmAlertTitle">Alert Title <span style="font-weight:600;text-transform:none;opacity:.75">(optional — defaults to alert type)</span></label>
+                    <input id="vadmAlertTitle" class="vadm-input" type="text" maxlength="120" placeholder="e.g. Deposit Alert">
+
+                    <label class="vadm-label" for="vadmAlertBody">Message</label>
+                    <textarea id="vadmAlertBody" class="vadm-textarea" rows="3" maxlength="1000" placeholder="Write the alert message for all users…"></textarea>
+
+                    <div class="vadm-alert-actions">
+                        <button type="button" class="vadm-btn" id="vadmAlertSendBtn">Send Alert to All Users</button>
+                        <span class="vadm-alert-status" id="vadmAlertFormMsg"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="vadm-card" style="margin-top:14px">
+                <div class="vadm-card-head">
+                    <strong>Sent Alerts <span class="vadm-count" id="vadmAlertCount"></span></strong>
+                    <button type="button" class="vadm-link" id="vadmAlertRefreshBtn">Refresh</button>
+                </div>
+                <div class="vadm-alert-list" id="vadmAlertHistory"></div>
+                <div class="vadm-state" id="vadmAlertHistoryState" style="display:none"></div>
+            </div>
         </div>
     </div>
 </section>
@@ -16390,7 +16501,8 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
 
 <style id="vanta-admin2-css">
 /* ---- Tabs ---- */
-.vadm-tabs{display:flex;gap:8px;border-bottom:1px solid var(--line)}
+.vadm-tabs{display:flex;gap:8px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.vadm-tabs::-webkit-scrollbar{display:none}
 .vadm-tab{
   padding:10px 16px;border:0;border-bottom:2px solid transparent;background:none;
   color:var(--muted);font-size:13px;font-weight:800;cursor:pointer;
@@ -16452,6 +16564,47 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
 .vadm-bal-chip b{color:var(--text)}
 @media(max-width:480px){.vadm-detail-grid{grid-template-columns:1fr}}
 #vadmModal{z-index:502}
+
+/* ---- Broadcast alerts tab ---- */
+.vadm-alert-form{display:flex;flex-direction:column;gap:8px}
+.vadm-alert-pills{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
+.vadm-alert-pill{
+  padding:7px 12px;border-radius:999px;border:1px solid var(--line);
+  background:var(--panel-2);color:var(--text);font-size:12px;font-weight:800;
+  cursor:pointer;transition:all .15s;
+}
+.vadm-alert-pill:hover{border-color:rgba(37,99,235,.55)}
+.vadm-alert-pill.active{background:#2563eb;border-color:#2563eb;color:#fff}
+.vadm-textarea{
+  width:100%;padding:11px 13px;border-radius:12px;border:1px solid var(--line);
+  background:var(--panel-2);color:var(--text);font-size:13px;font-weight:600;
+  font-family:inherit;resize:vertical;min-height:84px;outline:none;box-sizing:border-box;
+}
+.vadm-textarea:focus{border-color:rgba(37,99,235,.65)}
+.vadm-alert-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
+.vadm-alert-status{font-size:12px;font-weight:800;color:var(--muted)}
+.vadm-alert-status.ok{color:#0d8a3c}
+.vadm-alert-status.err{color:#e11d48}
+.vadm-alert-list{display:flex;flex-direction:column;gap:10px}
+.vadm-alert-row{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+  padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel-2);
+}
+.vadm-alert-row-main{flex:1;min-width:0}
+.vadm-alert-row-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.vadm-alert-badge{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;
+  font-size:10.5px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;
+}
+.vadm-alert-badge.deposit{background:rgba(240,185,11,.16);color:#d97706}
+.vadm-alert-badge.withdrawal{background:rgba(59,130,246,.16);color:#2563eb}
+.vadm-alert-badge.warning{background:rgba(225,29,72,.15);color:#e11d48}
+.vadm-alert-badge.success{background:rgba(16,185,129,.16);color:#059669}
+.vadm-alert-badge.system{background:rgba(139,92,246,.16);color:#7c3aed}
+.vadm-alert-badge.info{background:rgba(14,165,233,.16);color:#0284c7}
+.vadm-alert-title{font-size:13.5px;font-weight:900;color:var(--text)}
+.vadm-alert-msg{font-size:12.5px;color:var(--muted);line-height:1.45;word-break:break-word;white-space:pre-wrap}
+.vadm-alert-time{font-size:10.5px;color:var(--muted2);margin-top:5px;font-weight:700}
 </style>
 
 <script id="vanta-admin-js">
@@ -16523,6 +16676,7 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
     if(t==='users') loadUsers();
     if(t==='txs') loadTxs();
     if(t==='messages' && typeof window.vantaOpenAdminMessagesInTab==='function') window.vantaOpenAdminMessagesInTab();
+    if(t==='alerts') loadAdminAlerts();
   }
 
   /* ---------------- Dashboard / statistics ---------------- */
@@ -16996,6 +17150,125 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
     modalUser={id:null,email:null}; delUserId=null; detailId=null;
   });
 
+  /* ---------------- Broadcast Alerts tab ---------------- */
+  const ALERT_META={
+    deposit:{icon:'💳',label:'Deposit Alert'},
+    withdrawal:{icon:'💸',label:'Withdrawal Alert'},
+    info:{icon:'📢',label:'General Announcement'},
+    warning:{icon:'⚠️',label:'Warning Alert'},
+    success:{icon:'🎉',label:'Success Alert'},
+    system:{icon:'🛠️',label:'System Alert'}
+  };
+  function syncAlertTypeUI(val){
+    const t=ALERT_META[val]?val:'info';
+    const sel=$('vadmAlertType'); if(sel && sel.value!==t) sel.value=t;
+    document.querySelectorAll('#vadmAlertTypePills .vadm-alert-pill').forEach(btn=>{
+      btn.classList.toggle('active',btn.dataset.atype===t);
+    });
+    const titleInp=$('vadmAlertTitle');
+    if(titleInp) titleInp.placeholder='e.g. '+ALERT_META[t].label;
+  }
+  document.querySelectorAll('#vadmAlertTypePills .vadm-alert-pill').forEach(btn=>{
+    btn.addEventListener('click',()=>syncAlertTypeUI(btn.dataset.atype||'info'));
+  });
+  $('vadmAlertType')?.addEventListener('change',e=>syncAlertTypeUI(e.target.value));
+  syncAlertTypeUI('deposit');
+
+  function renderAdminAlerts(items){
+    const list=$('vadmAlertHistory'), st=$('vadmAlertHistoryState'), cnt=$('vadmAlertCount');
+    if(!list || !st) return;
+    const rows=Array.isArray(items)?items:[];
+    if(cnt) cnt.textContent=rows.length?('('+rows.length+')'):'';
+    if(!rows.length){
+      list.innerHTML='';
+      st.style.display='block';
+      st.textContent='No broadcast alerts sent yet.';
+      return;
+    }
+    st.style.display='none';
+    list.innerHTML=rows.map(a=>{
+      const meta=ALERT_META[a.alert_type]||ALERT_META.info;
+      const dt=a.created_at?new Date(String(a.created_at).endsWith('Z')?a.created_at:a.created_at+'Z'):null;
+      const timeStr=(dt && !Number.isNaN(dt.getTime()))?dt.toLocaleString():'';
+      return '<div class="vadm-alert-row">'
+        +'<div class="vadm-alert-row-main">'
+          +'<div class="vadm-alert-row-top">'
+            +'<span class="vadm-alert-badge '+esc(a.alert_type||'info')+'">'+meta.icon+' '+esc(a.alert_type||'info')+'</span>'
+            +'<span class="vadm-alert-title">'+esc(a.title||meta.label)+'</span>'
+          +'</div>'
+          +'<div class="vadm-alert-msg">'+esc(a.message||'')+'</div>'
+          +(timeStr?'<div class="vadm-alert-time">'+esc(timeStr)+'</div>':'')
+        +'</div>'
+        +'<button type="button" class="vadm-btn-sm danger" data-del-alert="'+esc(a.id)+'">Delete</button>'
+      +'</div>';
+    }).join('');
+    list.querySelectorAll('[data-del-alert]').forEach(btn=>{
+      btn.addEventListener('click',()=>deleteAdminAlert(btn.dataset.delAlert));
+    });
+  }
+
+  async function loadAdminAlerts(){
+    const st=$('vadmAlertHistoryState');
+    if(st){ st.style.display='block'; st.textContent='Loading alerts…'; }
+    try{
+      const rows=await vantaApi('/api/admin/alerts');
+      renderAdminAlerts(rows);
+    }catch(e){
+      if(st){ st.style.display='block'; st.innerHTML='<div class="vadm-error">'+esc(e.message||'Could not load alerts.')+'</div>'; }
+    }
+  }
+
+  async function sendAdminAlert(){
+    const type=($('vadmAlertType')?.value||'info').trim();
+    const title=($('vadmAlertTitle')?.value||'').trim();
+    const message=($('vadmAlertBody')?.value||'').trim();
+    const statusEl=$('vadmAlertFormMsg');
+    const btn=$('vadmAlertSendBtn');
+    const setStatus=(txt,cls)=>{
+      if(!statusEl) return;
+      statusEl.textContent=txt||'';
+      statusEl.className='vadm-alert-status'+(cls?' '+cls:'');
+    };
+    if(!message){
+      setStatus('Please enter an alert message.','err');
+      $('vadmAlertBody')?.focus();
+      return;
+    }
+    if(btn) btn.disabled=true;
+    setStatus('Sending alert to all users…','');
+    try{
+      const created=await vantaApi('/api/admin/alerts',{
+        method:'POST',
+        body:JSON.stringify({alert_type:type,title:title||null,message:message})
+      });
+      if($('vadmAlertTitle')) $('vadmAlertTitle').value='';
+      if($('vadmAlertBody')) $('vadmAlertBody').value='';
+      setStatus('Alert sent to all users!','ok');
+      if(typeof showToast==='function') showToast('Broadcast alert sent to all users');
+      if(typeof window.vantaPollBroadcastAlerts==='function') window.vantaPollBroadcastAlerts();
+      await loadAdminAlerts();
+      return created;
+    }catch(e){
+      setStatus(e.message||'Failed to send alert.','err');
+    }finally{
+      if(btn) btn.disabled=false;
+    }
+  }
+
+  async function deleteAdminAlert(id){
+    if(!id) return;
+    try{
+      await vantaApi('/api/admin/alerts/'+encodeURIComponent(id),{method:'DELETE'});
+      if(typeof showToast==='function') showToast('Alert deleted');
+      await loadAdminAlerts();
+    }catch(e){
+      if(typeof showToast==='function') showToast(e.message||'Could not delete alert');
+    }
+  }
+
+  $('vadmAlertSendBtn')?.addEventListener('click',sendAdminAlert);
+  $('vadmAlertRefreshBtn')?.addEventListener('click',loadAdminAlerts);
+
   /* ---------------- Entry point ---------------- */
   window.vantaAdminRefresh=async function(){
     const ok=await vantaSyncRole();
@@ -17020,6 +17293,7 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
     if(activeTab==='dash') loadStats();
     if(activeTab==='users') loadUsers();
     if(activeTab==='txs') loadTxs();
+    if(activeTab==='alerts') loadAdminAlerts();
   },20000);
 })();
 </script>

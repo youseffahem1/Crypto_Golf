@@ -601,3 +601,21 @@ class AdminActivityItem(BaseModel):
     status: str
     created_at: datetime
     meta: dict = Field(default_factory=dict)
+
+
+class BroadcastAlertCreate(BaseModel):
+    alert_type: str = Field(default="info", min_length=1, max_length=32)
+    title: Optional[str] = Field(default=None, max_length=120)
+    message: str = Field(min_length=1, max_length=1000)
+
+
+class BroadcastAlertOut(BaseModel):
+    id: str
+    alert_type: str
+    title: str
+    message: str
+    is_active: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True

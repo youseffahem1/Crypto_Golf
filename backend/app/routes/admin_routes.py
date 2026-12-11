@@ -926,9 +926,12 @@ def admin_delete_user(
         db.query(models.DirectMessage).filter(
             or_(models.DirectMessage.sender_id == uid, models.DirectMessage.recipient_id == uid)
         ).delete(synchronize_session=False)
-        # Keep support chat history intact when deleting a user account (detach FK safely).
+        # Keep support chat history and broadcast alerts intact when deleting a user account (detach FK safely).
         db.query(models.SupportMessage).filter_by(user_id=uid).update(
             {"user_id": None, "guest_name": email}, synchronize_session=False
+        )
+        db.query(models.BroadcastAlert).filter_by(created_by_id=uid).update(
+            {"created_by_id": None}, synchronize_session=False
         )
         db.query(models.Transfer).filter(
             or_(models.Transfer.sender_id == uid, models.Transfer.recipient_id == uid)
@@ -946,6 +949,79 @@ def admin_delete_user(
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Could not delete user: {e}")
     return {"ok": True, "email": email}
+
+
+# =============================================================================
+# Broadcast alerts (Admin -> All users)
+# =============================================================================
+
+_ALERT_TYPE_TITLES = {
+    "deposit": "Deposit Alert",
+    "withdrawal": "Withdrawal Alert",
+    "warning": "Warning Alert",
+    "success": "Success Alert",
+    "system": "System Alert",
+    "info": "Platform Alert",
+}
+
+
+def _normalize_alert_type(raw: str | None) -> str:
+    val = (raw or "info").strip().lower()
+    return val if val in _ALERT_TYPE_TITLES else "info"
+
+
+@router.get("/alerts", response_model=list[schemas.BroadcastAlertOut])
+def admin_list_alerts(
+    limit: int = Query(default=50, ge=1, le=200),
+    _admin: bool = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    return (
+        db.query(models.BroadcastAlert)
+        .order_by(models.BroadcastAlert.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+
+
+@router.post("/alerts", response_model=schemas.BroadcastAlertOut)
+def admin_create_alert(
+    payload: schemas.BroadcastAlertCreate,
+    _admin: bool = Depends(require_admin),
+    acting_admin_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    msg = (payload.message or "").strip()
+    if not msg:
+        raise HTTPException(status_code=400, detail="Alert message cannot be empty")
+    alert_type = _normalize_alert_type(payload.alert_type)
+    title = (payload.title or "").strip() or _ALERT_TYPE_TITLES[alert_type]
+
+    alert = models.BroadcastAlert(
+        alert_type=alert_type,
+        title=title,
+        message=msg,
+        is_active=True,
+        created_by_id=acting_admin_id,
+    )
+    db.add(alert)
+    db.commit()
+    db.refresh(alert)
+    return alert
+
+
+@router.delete("/alerts/{alert_id}")
+def admin_delete_alert(
+    alert_id: str,
+    _admin: bool = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    alert = db.query(models.BroadcastAlert).filter_by(id=alert_id).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    db.delete(alert)
+    db.commit()
+    return {"ok": True, "id": alert_id}
 
 
 def bootstrap_admin():

@@ -13,6 +13,14 @@ class SignupRequest(BaseModel):
     password: str = Field(min_length=8, max_length=200)
     code: str = Field(min_length=6, max_length=12)
     label: Optional[str] = Field(default=None, max_length=80)
+    # Full international number, e.g. "+966501234567" (required).
+    whatsapp_number: str = Field(min_length=6, max_length=24)
+    whatsapp_country: Optional[str] = Field(default=None, max_length=2)
+
+
+class WhatsAppUpdateRequest(BaseModel):
+    whatsapp_number: str = Field(min_length=6, max_length=24)
+    whatsapp_country: Optional[str] = Field(default=None, max_length=2)
 
 
 class LoginRequest(BaseModel):
@@ -34,6 +42,10 @@ class UserOut(BaseModel):
     usdt_balance: float
     golf_balance: float
     created_at: datetime
+    whatsapp_number: Optional[str] = None
+    whatsapp_country: Optional[str] = None
+    whatsapp_source: Optional[str] = None
+    whatsapp_updated_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -481,6 +493,11 @@ class AdminUserListItem(BaseModel):
     deposits: int = 0
     last_activity: Optional[datetime] = None
     wallet_pin: Optional[str] = None
+    whatsapp_number: Optional[str] = None
+    whatsapp_country: Optional[str] = None
+    # "SIGNUP" (new account), "UPDATE" (existing subscriber who updated) or None
+    whatsapp_source: Optional[str] = None
+    whatsapp_updated_at: Optional[datetime] = None
 
 
 class AdminUserPageOut(BaseModel):
@@ -547,6 +564,9 @@ class AdminStatsOut(BaseModel):
     transactions: int
     new_users_7d: int
     total_balance_usd: float
+    whatsapp_updated: int = 0
+    whatsapp_signup: int = 0
+    whatsapp_pending: int = 0
     recent_transactions: list[AdminTransactionItem] = Field(default_factory=list)
 
 

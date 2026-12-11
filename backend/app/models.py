@@ -37,6 +37,16 @@ class User(Base):
     is_admin = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+    # WhatsApp contact (E.164, e.g. "+966501234567"). Required for every new
+    # signup; pre-existing accounts are NULL until the user completes the
+    # in-app "update your profile" prompt. whatsapp_source records HOW it was
+    # provided ("SIGNUP" for new accounts, "UPDATE" for existing subscribers
+    # who updated) so the admin panel can tell the two apart.
+    whatsapp_number = Column(String(24), nullable=True, index=True)
+    whatsapp_country = Column(String(2), nullable=True)
+    whatsapp_source = Column(String(10), nullable=True)
+    whatsapp_updated_at = Column(DateTime, nullable=True)
+
     # -------------------------------------------------------------------------
     # TRADING ACCOUNT (usdt_balance / golf_balance below) and WALLET ACCOUNT
     # (usdt_wallet_balance / golf_wallet_balance) are TWO INDEPENDENT LEDGERS.

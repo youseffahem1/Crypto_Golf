@@ -25,6 +25,28 @@ def _hash_otp(email: str, code: str) -> str:
     return hmac.new(key, msg, hashlib.sha256).hexdigest()
 
 
+_PHONE_STRIP_RE = re.compile(r"[\s\-().]")
+_E164_RE = re.compile(r"^\+[1-9]\d{6,14}$")
+
+
+def normalize_whatsapp(raw: str, country: str | None = None) -> tuple[str, str | None]:
+    """Return (E.164 number, ISO-2 country) or raise HTTP 400.
+
+    Accepts "+966 50 123 4567", "00966501234567" etc. The client always sends
+    the full number with its dial code, so we only clean and validate here:
+    E.164 allows at most 15 digits after the "+", and we require at least 7."""
+    value = _PHONE_STRIP_RE.sub("", (raw or "").strip())
+    if value.startswith("00"):
+        value = "+" + value[2:]
+    if not value.startswith("+"):
+        value = "+" + value
+    if not _E164_RE.match(value):
+        raise HTTPException(status_code=400, detail="Enter a valid WhatsApp number with country code")
+    cc = (country or "").strip().upper()
+    cc = cc if re.fullmatch(r"[A-Z]{2}", cc) else None
+    return value, cc
+
+
 def _ensure_wallet_id(db: Session, user: models.User) -> models.User:
     if user and not user.wallet_id:
         for _ in range(10):
@@ -100,6 +122,8 @@ def signup(payload: schemas.SignupRequest, db: Session = Depends(get_db)):
     if existing:
         raise HTTPException(status_code=400, detail="An account with this email already exists")
 
+    wa_number, wa_country = normalize_whatsapp(payload.whatsapp_number, payload.whatsapp_country)
+
     code = (payload.code or "").strip()
     now = datetime.utcnow()
     record = (
@@ -127,7 +151,11 @@ def signup(payload: schemas.SignupRequest, db: Session = Depends(get_db)):
     while db.query(models.User).filter_by(wallet_id=wid).first():
         wid = models.gen_wallet_id()
 
-    user = models.User(email=email, wallet_id=wid, password_hash=hash_password(payload.password), label=payload.label)
+    user = models.User(
+        email=email, wallet_id=wid, password_hash=hash_password(payload.password), label=payload.label,
+        whatsapp_number=wa_number, whatsapp_country=wa_country,
+        whatsapp_source="SIGNUP", whatsapp_updated_at=now,
+    )
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -157,6 +185,29 @@ def login(payload: schemas.LoginRequest, db: Session = Depends(get_db)):
 def me(db: Session = Depends(get_db), user_id: str = Depends(get_current_user_id)):
     user = db.query(models.User).filter_by(id=user_id).first()
     return _ensure_wallet_id(db, user)
+
+
+@router.post("/whatsapp", response_model=schemas.UserOut)
+def update_whatsapp(
+    payload: schemas.WhatsAppUpdateRequest,
+    db: Session = Depends(get_db),
+    user_id: str = Depends(get_current_user_id),
+):
+    """Save / change the signed-in user's WhatsApp number. Existing
+    subscribers who add it here are flagged as UPDATE for the admin panel;
+    accounts that registered with a number keep their SIGNUP flag."""
+    user = db.query(models.User).filter_by(id=user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Account not found")
+    number, country = normalize_whatsapp(payload.whatsapp_number, payload.whatsapp_country)
+    user.whatsapp_number = number
+    user.whatsapp_country = country
+    if user.whatsapp_source != "SIGNUP":
+        user.whatsapp_source = "UPDATE"
+    user.whatsapp_updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(user)
+    return user
 
 
 @router.post("/change-password")

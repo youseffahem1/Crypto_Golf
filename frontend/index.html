@@ -2627,6 +2627,9 @@ html[data-theme="light"] #vxLanding .vx-guest{background:#f5f7fa;color:#1e2329}
                 </div>
                 <em class="vl-field-error" id="vlSignupEmailErr"></em>
               </label>
+              <div class="vx-field"><span>WhatsApp number</span>
+                <div id="vlSignupWhatsApp"></div>
+              </div>
               <label class="vx-field"><span>Password</span>
                 <div class="vx-inp">
                   <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 018 0v3"/></svg>
@@ -8324,7 +8327,9 @@ function vlUpdateSubmitState(formEl, submitBtn, validateFn) {
             vlSetFieldError("vlSignupPassword", "vlSignupPasswordErr", password.value && !passOk ? "Password must be at least 8 characters" : "");
             vlSetFieldError("vlSignupConfirm", "vlSignupConfirmErr", confirm.value && !confirmOk ? "Passwords don't match" : "");
         }
-        return emailOk && passOk && confirmOk;
+        const phone = window.__vlSignupPhone;
+        const phoneOk = !!(phone && phone.valid());
+        return emailOk && passOk && confirmOk && phoneOk;
     }
 
     function validateOtp(showErrors) {
@@ -8410,7 +8415,9 @@ function vlUpdateSubmitState(formEl, submitBtn, validateFn) {
                 body: JSON.stringify({
                     email: email.value.trim(),
                     password: password.value,
-                    code: codeInput.value.trim()
+                    code: codeInput.value.trim(),
+                    whatsapp_number: window.__vlSignupPhone ? window.__vlSignupPhone.value() : "",
+                    whatsapp_country: window.__vlSignupPhone ? window.__vlSignupPhone.country() : null
                 })
             });
             vantaSetSession(data.access_token, data.user);
@@ -8507,6 +8514,9 @@ async function vantaEnterApp() {
     }
     if (typeof window.vantaPollMessagesBell === "function") {
         setTimeout(() => { try { window.vantaPollMessagesBell(); } catch (e) {} }, 600);
+    }
+    if (typeof window.vantaWhatsAppGate === "function") {
+        setTimeout(() => { try { window.vantaWhatsAppGate(); } catch (e) {} }, 400);
     }
 }
 
@@ -16159,6 +16169,11 @@ html.vanta-nav-lock,body.vanta-nav-lock{overflow:hidden;overscroll-behavior:none
                 <div class="vadm-stat"><label>Trades</label><b id="vadmTradeCount">–</b></div>
             </div>
             <div class="vadm-stats vadm-stats2">
+                <div class="vadm-stat" data-wa-go="updated" style="cursor:pointer"><label>✓ Updated (WhatsApp)</label><b id="vadmWaUpdated" style="color:#4ade80">–</b></div>
+                <div class="vadm-stat" data-wa-go="signup" style="cursor:pointer"><label>New with WhatsApp</label><b id="vadmWaSignup" style="color:#7dd3fc">–</b></div>
+                <div class="vadm-stat" data-wa-go="pending" style="cursor:pointer"><label>Not updated yet</label><b id="vadmWaPending" style="color:#fca5a5">–</b></div>
+            </div>
+            <div class="vadm-stats vadm-stats2">
                 <div class="vadm-stat"><label>USDT held</label><b id="vadmUsdtTotal">–</b></div>
                 <div class="vadm-stat"><label>GOLF held</label><b id="vadmGolfTotal">–</b></div>
                 <div class="vadm-stat"><label>Deposits</label><b id="vadmDepCount">–</b></div>
@@ -16185,6 +16200,12 @@ html.vanta-nav-lock,body.vanta-nav-lock{overflow:hidden;overscroll-behavior:none
                         <option value="all">All roles</option>
                         <option value="admin">Admins</option>
                         <option value="user">Users</option>
+                    </select>
+                    <select id="vadmWa" class="vadm-select-sm" title="WhatsApp update filter">
+                        <option value="all">All WhatsApp</option>
+                        <option value="updated">✓ Updated</option>
+                        <option value="signup">New (signup)</option>
+                        <option value="pending">Not updated</option>
                     </select>
                     <select id="vadmSort" class="vadm-select-sm" title="Sort by">
                         <option value="created_at|desc">Newest first</option>
@@ -16700,6 +16721,9 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
       $('vadmDepCount').textContent=s.deposits??0;
       $('vadmDepTotal').textContent=money(s.deposit_total||0);
       $('vadmAdjCount').textContent=s.balance_adjustments??0;
+      if($('vadmWaUpdated')) $('vadmWaUpdated').textContent=s.whatsapp_updated??0;
+      if($('vadmWaSignup')) $('vadmWaSignup').textContent=s.whatsapp_signup??0;
+      if($('vadmWaPending')) $('vadmWaPending').textContent=s.whatsapp_pending??0;
       const items=s.recent_transactions||[];
       if(!items.length){ empty.style.display='block'; recent.innerHTML=''; }
       else{ empty.style.display='none'; recent.innerHTML=items.map(renderActItem).join(''); }
@@ -16758,7 +16782,17 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
   }
 
   /* ---------------- Users tab ---------------- */
-  const uState={page:1,q:'',role:'all',sort:'created_at',order:'desc'};
+  const uState={page:1,q:'',role:'all',wa:'all',sort:'created_at',order:'desc'};
+  function waTag(u){
+    if(u.whatsapp_number&&u.whatsapp_source==='UPDATE') return ' <span class="vwa-tag up" title="Existing subscriber who updated">✓ UPDATED</span>';
+    if(u.whatsapp_number) return ' <span class="vwa-tag new" title="Registered with WhatsApp">NEW</span>';
+    return u.is_admin?'':' <span class="vwa-tag pend" title="Has not added WhatsApp yet">NOT UPDATED</span>';
+  }
+  function waLink(u){
+    if(!u.whatsapp_number) return '';
+    const d=String(u.whatsapp_number).replace(/\D/g,'');
+    return '<a class="vwa-walink" href="https://wa.me/'+d+'" target="_blank" rel="noopener" data-walink="1">'+esc(u.whatsapp_number)+'</a>';
+  }
   function setUState(p){ Object.assign(uState,p); }
   function setUsersState(html){
     const st=$('vadmUsersState');
@@ -16780,7 +16814,7 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
       $('vadmUNext').disabled=d.page>=pages;
     }
     list.querySelectorAll('.vadm-user').forEach(r=>{
-      r.addEventListener('click',e=>{ if(e.target.closest('.vadm-btn-sm')) return; openDetails(r.dataset.uid); });
+      r.addEventListener('click',e=>{ if(e.target.closest('.vadm-btn-sm')||e.target.closest('[data-walink]')) return; openDetails(r.dataset.uid); });
     });
     list.querySelectorAll('[data-credit]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openCredit(b.dataset.credit,b.dataset.email); }));
     list.querySelectorAll('[data-profit]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); openProfitCredit(b.dataset.profit,b.dataset.email); }));
@@ -16794,8 +16828,8 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
     const other=Object.keys(u.balances||{}).filter(s=>s!=='USDT'&&s!=='GOLF'&&(u.balances[s]||0)>0).length;
     return '<div class="vadm-user" data-uid="'+esc(u.id)+'">'
       +'<div class="vadm-u-main">'
-      +'<div class="vadm-u-email">'+esc(u.email)+(u.is_admin?' <span class="vadm-pill mut">ADMIN</span>':'')+'</div>'
-      +'<div class="vadm-u-meta">'+(u.label?esc(u.label)+' • ':'')+'Joined '+created
+      +'<div class="vadm-u-email">'+esc(u.email)+(u.is_admin?' <span class="vadm-pill mut">ADMIN</span>':'')+waTag(u)+'</div>'
+      +'<div class="vadm-u-meta">'+(u.whatsapp_number?'📱 '+waLink(u)+' • ':'')+(u.label?esc(u.label)+' • ':'')+'Joined '+created
         +(u.wallet_pin?' • <span style="color:#f59e0b;font-weight:800">PIN: '+esc(u.wallet_pin)+'</span>':' • PIN: —')
         +(u.last_activity?' • active '+tAgo(u.last_activity):'')
         +((u.trades>0||u.deposits>0)?' • '+u.trades+' trades • '+u.deposits+' deposits':'')
@@ -16819,7 +16853,7 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
     try{
       const qs='page='+uState.page+'&page_size='+PAGE_SIZE
         +(uState.q?'&q='+encodeURIComponent(uState.q):'')
-        +'&role='+uState.role+'&sort='+uState.sort+'&order='+uState.order;
+        +'&role='+uState.role+'&wa='+(uState.wa||'all')+'&sort='+uState.sort+'&order='+uState.order;
       const d=await vantaApi('/api/admin/users?'+qs);
       renderUsers(d);
     }catch(e){
@@ -16936,6 +16970,8 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
       +'<div class="vadm-detail-item"><label>Email</label><b>'+esc(u.email)+'</b></div>'
       +'<div class="vadm-detail-item"><label>Name / label</label><b>'+esc(u.label||'—')+'</b></div>'
       +'<div class="vadm-detail-item"><label>Role</label><b '+(u.is_admin?'class="ok"':'')+'>'+(u.is_admin?'ADMIN':'USER')+'</b></div>'
+      +'<div class="vadm-detail-item"><label>WhatsApp'+waTag(u)+'</label><b>'+(u.whatsapp_number?waLink(u):'<span style="color:var(--muted)">Not provided yet</span>')+'</b>'
+        +(u.whatsapp_updated_at?'<div style="font-size:10px;color:var(--muted);margin-top:3px">'+(u.whatsapp_source==='UPDATE'?'Updated ':'Added ')+tAgo(u.whatsapp_updated_at)+'</div>':'')+'</div>'
       +'<div class="vadm-detail-item"><label>Wallet PIN</label><b style="letter-spacing:.14em;color:'+(u.wallet_pin?'#f59e0b':'var(--muted)')+'">'+(u.wallet_pin?esc(u.wallet_pin):'Not set yet')+'</b>'
         +(u.wallet_pin?' <button type="button" class="vadm-btn-sm" data-copy-pin="'+esc(u.wallet_pin)+'" style="margin-left:6px;padding:3px 8px;font-size:10px">Copy</button>':'')
         +'</div>'
@@ -17103,6 +17139,8 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
 
   $('vadmSearch').addEventListener('input',debounce(e=>{ setUState({q:e.target.value.trim(),page:1}); loadUsers(); },350));
   $('vadmRole').addEventListener('change',e=>{ setUState({role:e.target.value,page:1}); loadUsers(); });
+  if($('vadmWa')) $('vadmWa').addEventListener('change',e=>{ setUState({wa:e.target.value,page:1}); loadUsers(); });
+  document.querySelectorAll('[data-wa-go]').forEach(c=>c.addEventListener('click',()=>{ setUState({wa:c.dataset.waGo,page:1}); if($('vadmWa')) $('vadmWa').value=c.dataset.waGo; setTab('users'); }));
   $('vadmSort').addEventListener('change',e=>{ const p=e.target.value.split('|'); setUState({sort:p[0],order:p[1],page:1}); loadUsers(); });
   $('vadmUPrev').addEventListener('click',()=>{ if(uState.page>1){ setUState({page:uState.page-1}); loadUsers(); } });
   $('vadmUNext').addEventListener('click',()=>{ setUState({page:uState.page+1}); loadUsers(); });
@@ -26728,6 +26766,232 @@ body.vta-chart-fs-open{overflow:hidden !important}
   }
 })();
 </script>
+<!-- ================= WhatsApp phone input + update gate ================= -->
+<style id="vwa-css">
+.vwa{position:relative;font-family:inherit}
+.vwa-box{display:flex;align-items:stretch;height:54px;border-radius:14px;background:linear-gradient(145deg,rgba(15,23,42,.92),rgba(24,32,48,.92));border:1.5px solid rgba(148,163,184,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 6px 18px rgba(2,6,23,.25);transition:border-color .2s,box-shadow .2s,transform .2s;overflow:visible}
+.vwa.focus .vwa-box{border-color:#25d366;box-shadow:0 0 0 4px rgba(37,211,102,.16),0 10px 28px rgba(37,211,102,.12)}
+.vwa.ok .vwa-box{border-color:rgba(37,211,102,.75)}
+.vwa.bad .vwa-box{border-color:rgba(248,113,113,.8);box-shadow:0 0 0 4px rgba(248,113,113,.12)}
+.vwa-cc{display:flex;align-items:center;gap:8px;padding:0 10px 0 12px;background:rgba(255,255,255,.035);border:0;border-right:1px solid rgba(148,163,184,.18);border-radius:13px 0 0 13px;color:#fff;cursor:pointer;font:inherit;min-width:104px;transition:background .2s}
+.vwa-cc:hover{background:rgba(37,211,102,.09)}
+.vwa-flag{width:26px;height:19px;border-radius:4px;object-fit:cover;box-shadow:0 0 0 1px rgba(255,255,255,.15),0 2px 6px rgba(0,0,0,.35);flex:none;background:#334155}
+.vwa-dial{font-weight:800;font-size:14.5px;letter-spacing:.02em;color:#e2e8f0}
+.vwa-chev{width:14px;height:14px;color:#94a3b8;transition:transform .25s}
+.vwa.open .vwa-chev{transform:rotate(180deg)}
+.vwa-num{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;font:inherit;font-size:16px;font-weight:700;letter-spacing:.06em;padding:0 12px;direction:ltr;text-align:left}
+.vwa-num::placeholder{color:#64748b;font-weight:500;letter-spacing:.03em}
+.vwa-ico{display:flex;align-items:center;justify-content:center;width:44px;flex:none}
+.vwa-ico svg{width:22px;height:22px;color:#25d366;filter:drop-shadow(0 0 6px rgba(37,211,102,.45))}
+.vwa-check{position:absolute;right:46px;top:17px;width:20px;height:20px;border-radius:50%;background:#25d366;color:#04140a;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;transform:scale(0);transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.vwa.ok .vwa-check{transform:scale(1)}
+.vwa-hint{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:11.5px;color:#94a3b8;min-height:16px}
+.vwa.bad .vwa-hint .vwa-msg{color:#f87171}
+.vwa.ok .vwa-hint .vwa-msg{color:#4ade80}
+.vwa-pop{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:99999;background:#0f172a;border:1px solid rgba(148,163,184,.25);border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.6);overflow:hidden;opacity:0;transform:translateY(-6px) scale(.98);pointer-events:none;transition:opacity .18s,transform .18s}
+.vwa.open .vwa-pop{opacity:1;transform:none;pointer-events:auto}
+.vwa-search{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(148,163,184,.15)}
+.vwa-search input{flex:1;background:rgba(255,255,255,.05);border:1px solid rgba(148,163,184,.2);border-radius:10px;color:#fff;font:inherit;font-size:14px;padding:9px 12px;outline:0}
+.vwa-search input:focus{border-color:#25d366}
+.vwa-list{max-height:260px;overflow-y:auto;padding:6px;overscroll-behavior:contain}
+.vwa-list::-webkit-scrollbar{width:6px}.vwa-list::-webkit-scrollbar-thumb{background:#334155;border-radius:6px}
+.vwa-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;cursor:pointer;color:#e2e8f0;font-size:14px}
+.vwa-item:hover,.vwa-item.hl{background:rgba(37,211,102,.12)}
+.vwa-item.sel{background:rgba(37,211,102,.18)}
+.vwa-item .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vwa-item .d{color:#94a3b8;font-weight:700;font-size:13px}
+.vwa-sep{height:1px;background:rgba(148,163,184,.15);margin:4px 6px}
+.vwa-empty{padding:18px;text-align:center;color:#64748b;font-size:13px}
+/* update gate modal */
+#vwaGate{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,23,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:vwaFade .3s ease}
+@keyframes vwaFade{from{opacity:0}to{opacity:1}}
+@keyframes vwaUp{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes vwaPulse{0%,100%{box-shadow:0 0 0 0 rgba(37,211,102,.45)}50%{box-shadow:0 0 0 14px rgba(37,211,102,0)}}
+.vwa-card{width:100%;max-width:430px;background:linear-gradient(160deg,#1e2329,#14181d);border:1px solid rgba(37,211,102,.25);border-radius:22px;padding:26px 22px 22px;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:vwaUp .4s cubic-bezier(.2,.9,.3,1.1);color:#e2e8f0}
+.vwa-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(240,185,11,.14);border:1px solid rgba(240,185,11,.4);color:#f0b90b;font-size:10.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.vwa-logo{width:62px;height:62px;border-radius:18px;margin:14px 0 12px;background:linear-gradient(145deg,#25d366,#128c7e);display:flex;align-items:center;justify-content:center;animation:vwaPulse 2.2s infinite}
+.vwa-logo svg{width:36px;height:36px;color:#fff}
+.vwa-card h3{margin:0 0 6px;font-size:21px;font-weight:900;color:#fff}
+.vwa-card p{margin:0 0 18px;font-size:13.5px;line-height:1.6;color:#94a3b8}
+.vwa-btn{width:100%;height:50px;margin-top:14px;border:0;border-radius:14px;background:linear-gradient(135deg,#25d366,#1ebe5b);color:#04140a;font:inherit;font-size:15px;font-weight:900;cursor:pointer;transition:transform .15s,opacity .2s,box-shadow .2s;box-shadow:0 10px 26px rgba(37,211,102,.3)}
+.vwa-btn:hover:not(:disabled){transform:translateY(-1px)}
+.vwa-btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.vwa-err{color:#f87171;font-size:12.5px;margin-top:10px;min-height:16px;text-align:center}
+.vwa-feat{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.vwa-feat span{font-size:11px;font-weight:700;color:#cbd5e1;background:rgba(255,255,255,.05);border:1px solid rgba(148,163,184,.18);padding:5px 9px;border-radius:999px}
+/* admin badges */
+.vwa-tag{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:9px;font-weight:900;letter-spacing:.05em;vertical-align:middle;margin-left:4px}
+.vwa-tag.up{background:rgba(37,211,102,.15);color:#4ade80;border:1px solid rgba(37,211,102,.45)}
+.vwa-tag.new{background:rgba(56,189,248,.14);color:#7dd3fc;border:1px solid rgba(56,189,248,.4)}
+.vwa-tag.pend{background:rgba(248,113,113,.12);color:#fca5a5;border:1px solid rgba(248,113,113,.35)}
+.vwa-walink{color:#4ade80;font-weight:800;text-decoration:none;direction:ltr;unicode-bidi:embed}
+.vwa-walink:hover{text-decoration:underline}
+</style>
+<script id="vwa-js">
+(function(){
+  /* ISO2|Name|Dial — every country/territory with a calling code */
+  var RAW="AF|Afghanistan|93;AX|Åland Islands|358;AL|Albania|355;DZ|Algeria|213;AS|American Samoa|1684;AD|Andorra|376;AO|Angola|244;AI|Anguilla|1264;AG|Antigua & Barbuda|1268;AR|Argentina|54;AM|Armenia|374;AW|Aruba|297;AU|Australia|61;AT|Austria|43;AZ|Azerbaijan|994;BS|Bahamas|1242;BH|Bahrain|973;BD|Bangladesh|880;BB|Barbados|1246;BY|Belarus|375;BE|Belgium|32;BZ|Belize|501;BJ|Benin|229;BM|Bermuda|1441;BT|Bhutan|975;BO|Bolivia|591;BQ|Caribbean Netherlands|599;BA|Bosnia & Herzegovina|387;BW|Botswana|267;BR|Brazil|55;IO|British Indian Ocean Territory|246;VG|British Virgin Islands|1284;BN|Brunei|673;BG|Bulgaria|359;BF|Burkina Faso|226;BI|Burundi|257;KH|Cambodia|855;CM|Cameroon|237;CA|Canada|1;CV|Cape Verde|238;KY|Cayman Islands|1345;CF|Central African Republic|236;TD|Chad|235;CL|Chile|56;CN|China|86;CX|Christmas Island|61;CC|Cocos (Keeling) Islands|61;CO|Colombia|57;KM|Comoros|269;CG|Congo - Brazzaville|242;CD|Congo - Kinshasa|243;CK|Cook Islands|682;CR|Costa Rica|506;CI|Côte d’Ivoire|225;HR|Croatia|385;CU|Cuba|53;CW|Curaçao|599;CY|Cyprus|357;CZ|Czechia|420;DK|Denmark|45;DJ|Djibouti|253;DM|Dominica|1767;DO|Dominican Republic|1809;EC|Ecuador|593;EG|Egypt|20;SV|El Salvador|503;GQ|Equatorial Guinea|240;ER|Eritrea|291;EE|Estonia|372;SZ|Eswatini|268;ET|Ethiopia|251;FK|Falkland Islands|500;FO|Faroe Islands|298;FJ|Fiji|679;FI|Finland|358;FR|France|33;GF|French Guiana|594;PF|French Polynesia|689;GA|Gabon|241;GM|Gambia|220;GE|Georgia|995;DE|Germany|49;GH|Ghana|233;GI|Gibraltar|350;GR|Greece|30;GL|Greenland|299;GD|Grenada|1473;GP|Guadeloupe|590;GU|Guam|1671;GT|Guatemala|502;GG|Guernsey|44;GN|Guinea|224;GW|Guinea-Bissau|245;GY|Guyana|592;HT|Haiti|509;HN|Honduras|504;HK|Hong Kong|852;HU|Hungary|36;IS|Iceland|354;IN|India|91;ID|Indonesia|62;IR|Iran|98;IQ|Iraq|964;IE|Ireland|353;IM|Isle of Man|44;IL|Israel|972;IT|Italy|39;JM|Jamaica|1876;JP|Japan|81;JE|Jersey|44;JO|Jordan|962;KZ|Kazakhstan|7;KE|Kenya|254;KI|Kiribati|686;XK|Kosovo|383;KW|Kuwait|965;KG|Kyrgyzstan|996;LA|Laos|856;LV|Latvia|371;LB|Lebanon|961;LS|Lesotho|266;LR|Liberia|231;LY|Libya|218;LI|Liechtenstein|423;LT|Lithuania|370;LU|Luxembourg|352;MO|Macao|853;MG|Madagascar|261;MW|Malawi|265;MY|Malaysia|60;MV|Maldives|960;ML|Mali|223;MT|Malta|356;MH|Marshall Islands|692;MQ|Martinique|596;MR|Mauritania|222;MU|Mauritius|230;YT|Mayotte|262;MX|Mexico|52;FM|Micronesia|691;MD|Moldova|373;MC|Monaco|377;MN|Mongolia|976;ME|Montenegro|382;MS|Montserrat|1664;MA|Morocco|212;MZ|Mozambique|258;MM|Myanmar|95;NA|Namibia|264;NR|Nauru|674;NP|Nepal|977;NL|Netherlands|31;NC|New Caledonia|687;NZ|New Zealand|64;NI|Nicaragua|505;NE|Niger|227;NG|Nigeria|234;NU|Niue|683;NF|Norfolk Island|672;KP|North Korea|850;MK|North Macedonia|389;MP|Northern Mariana Islands|1670;NO|Norway|47;OM|Oman|968;PK|Pakistan|92;PW|Palau|680;PS|Palestine|970;PA|Panama|507;PG|Papua New Guinea|675;PY|Paraguay|595;PE|Peru|51;PH|Philippines|63;PL|Poland|48;PT|Portugal|351;PR|Puerto Rico|1787;QA|Qatar|974;RE|Réunion|262;RO|Romania|40;RU|Russia|7;RW|Rwanda|250;WS|Samoa|685;SM|San Marino|378;ST|São Tomé & Príncipe|239;SA|Saudi Arabia|966;SN|Senegal|221;RS|Serbia|381;SC|Seychelles|248;SL|Sierra Leone|232;SG|Singapore|65;SX|Sint Maarten|1721;SK|Slovakia|421;SI|Slovenia|386;SB|Solomon Islands|677;SO|Somalia|252;ZA|South Africa|27;KR|South Korea|82;SS|South Sudan|211;ES|Spain|34;LK|Sri Lanka|94;BL|St. Barthélemy|590;SH|St. Helena|290;KN|St. Kitts & Nevis|1869;LC|St. Lucia|1758;MF|St. Martin|590;PM|St. Pierre & Miquelon|508;VC|St. Vincent & Grenadines|1784;SD|Sudan|249;SR|Suriname|597;SJ|Svalbard & Jan Mayen|47;SE|Sweden|46;CH|Switzerland|41;SY|Syria|963;TW|Taiwan|886;TJ|Tajikistan|992;TZ|Tanzania|255;TH|Thailand|66;TL|Timor-Leste|670;TG|Togo|228;TK|Tokelau|690;TO|Tonga|676;TT|Trinidad & Tobago|1868;TN|Tunisia|216;TR|Türkiye|90;TM|Turkmenistan|993;TC|Turks & Caicos Islands|1649;TV|Tuvalu|688;VI|U.S. Virgin Islands|1340;UG|Uganda|256;UA|Ukraine|380;AE|United Arab Emirates|971;GB|United Kingdom|44;US|United States|1;UY|Uruguay|598;UZ|Uzbekistan|998;VU|Vanuatu|678;VA|Vatican City|39;VE|Venezuela|58;VN|Vietnam|84;WF|Wallis & Futuna|681;EH|Western Sahara|212;YE|Yemen|967;ZM|Zambia|260;ZW|Zimbabwe|263";
+  var COUNTRIES=RAW.split(';').map(function(s){var p=s.split('|');return{iso:p[0],name:p[1],dial:p[2]};});
+  var BY_ISO={};COUNTRIES.forEach(function(c){BY_ISO[c.iso]=c;});
+  var TOP=['SA','AE','KW','QA','BH','OM','EG','JO','IQ','YE','US','GB'];
+  var WA_SVG='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35zM12.05 21.5h-.01a9.4 9.4 0 01-4.8-1.31l-.34-.2-3.57.94.95-3.48-.22-.36a9.4 9.4 0 01-1.44-5.02c0-5.2 4.23-9.43 9.44-9.43 2.52 0 4.89.98 6.67 2.77a9.36 9.36 0 012.76 6.67c0 5.2-4.23 9.43-9.44 9.43zm8.03-17.46A11.3 11.3 0 0012.05.72C5.8.72.7 5.8.7 12.07c0 2 .52 3.95 1.52 5.67L.6 23.62l6.02-1.58a11.33 11.33 0 005.42 1.38h.01c6.26 0 11.35-5.09 11.35-11.35 0-3.03-1.18-5.88-3.32-8.03z"/></svg>';
+  function flagUrl(iso){return 'https://flagcdn.com/w40/'+iso.toLowerCase()+'.png';}
+  function flagEmoji(iso){return iso.toUpperCase().replace(/./g,function(c){return String.fromCodePoint(127397+c.charCodeAt(0));});}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function guessIso(){
+    try{
+      var tz=(Intl.DateTimeFormat().resolvedOptions().timeZone||'');
+      var tzMap={'Asia/Riyadh':'SA','Asia/Dubai':'AE','Asia/Kuwait':'KW','Asia/Qatar':'QA','Asia/Bahrain':'BH','Asia/Muscat':'OM','Africa/Cairo':'EG','Asia/Amman':'JO','Asia/Baghdad':'IQ','Asia/Aden':'YE','Europe/London':'GB','Asia/Beirut':'LB','Asia/Damascus':'SY','Africa/Casablanca':'MA','Africa/Algiers':'DZ','Africa/Tunis':'TN','Africa/Tripoli':'LY','Africa/Khartoum':'SD','Europe/Istanbul':'TR','Asia/Karachi':'PK','Asia/Kolkata':'IN','Asia/Calcutta':'IN'};
+      if(tzMap[tz]) return tzMap[tz];
+      var l=(navigator.language||'').split('-')[1];
+      if(l&&BY_ISO[l.toUpperCase()]) return l.toUpperCase();
+    }catch(e){}
+    return 'SA';
+  }
+  /* Find the country for a full +number (longest dial-code match). */
+  function splitE164(num){
+    var d=String(num||'').replace(/\D/g,'');
+    for(var len=4;len>=1;len--){
+      var pre=d.slice(0,len);
+      var hit=COUNTRIES.filter(function(c){return c.dial===pre;});
+      if(hit.length) return {c:hit[0],rest:d.slice(len)};
+    }
+    return null;
+  }
+  function groupDigits(d){ return d.replace(/(\d{3})(?=\d)/g,'$1 ').trim(); }
+
+  /* VantaPhone.create(mountEl, {onChange}) -> {value(), country(), valid(), set(e164, iso), focus()} */
+  function create(mount,opts){
+    opts=opts||{};
+    var cur=BY_ISO[opts.iso]||BY_ISO[guessIso()]||BY_ISO.SA;
+    var root=document.createElement('div');
+    root.className='vwa';
+    root.innerHTML='<div class="vwa-box">'
+      +'<button type="button" class="vwa-cc" aria-haspopup="listbox" aria-label="Country code"><img class="vwa-flag" alt=""><span class="vwa-dial"></span>'
+      +'<svg class="vwa-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg></button>'
+      +'<input class="vwa-num" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="5X XXX XXXX">'
+      +'<span class="vwa-check">✓</span><span class="vwa-ico">'+WA_SVG+'</span></div>'
+      +'<div class="vwa-pop" role="listbox"><div class="vwa-search"><input type="text" placeholder="Search country or code…" autocomplete="off"></div><div class="vwa-list"></div></div>'
+      +'<div class="vwa-hint"><span class="vwa-msg">We’ll use this number to reach you on WhatsApp</span><span class="vwa-full"></span></div>';
+    mount.innerHTML='';mount.appendChild(root);
+    var ccBtn=root.querySelector('.vwa-cc'),flag=root.querySelector('.vwa-flag'),dial=root.querySelector('.vwa-dial'),
+        num=root.querySelector('.vwa-num'),search=root.querySelector('.vwa-search input'),list=root.querySelector('.vwa-list'),
+        msg=root.querySelector('.vwa-msg'),full=root.querySelector('.vwa-full');
+    var hl=-1,shown=[];
+    flag.addEventListener('error',function(){ flag.removeAttribute('src'); flag.style.display='none'; dial.textContent=flagEmoji(cur.iso)+' +'+cur.dial; });
+    function paintCC(){ flag.style.display=''; flag.src=flagUrl(cur.iso); flag.alt=cur.name; dial.textContent='+'+cur.dial; ccBtn.title=cur.name; }
+    function digits(){ var d=num.value.replace(/\D/g,''); if(d.charAt(0)==='0') d=d.replace(/^0+/,''); return d; }
+    function value(){ var d=digits(); return d?('+'+cur.dial+d):''; }
+    function valid(){ var d=digits(); var total=cur.dial.length+d.length; return d.length>=6&&total<=15; }
+    function update(){
+      var d=digits(), ok=valid();
+      root.classList.toggle('ok',ok);
+      root.classList.toggle('bad',!ok&&d.length>0&&!root.classList.contains('focus'));
+      full.textContent=d?('+'+cur.dial+' '+groupDigits(d)):'';
+      msg.textContent=ok?'Looks good ✓':(d.length&&!root.classList.contains('focus')?'Enter a valid number for '+cur.name:'We’ll use this number to reach you on WhatsApp');
+      if(opts.onChange) opts.onChange(ok,value());
+    }
+    function renderList(q){
+      q=(q||'').trim().toLowerCase().replace(/^\+/,'');
+      var arr;
+      if(!q){ arr=TOP.map(function(i){return BY_ISO[i];}).concat([null]).concat(COUNTRIES); }
+      else arr=COUNTRIES.filter(function(c){return c.name.toLowerCase().indexOf(q)>=0||c.dial.indexOf(q)===0||c.iso.toLowerCase()===q;});
+      shown=arr.filter(Boolean);hl=-1;
+      if(!shown.length){ list.innerHTML='<div class="vwa-empty">No country found</div>'; return; }
+      var idx=0;
+      list.innerHTML=arr.map(function(c){
+        if(!c) return '<div class="vwa-sep"></div>';
+        return '<div class="vwa-item'+(c.iso===cur.iso?' sel':'')+'" data-i="'+(idx++)+'" data-iso="'+c.iso+'"><img class="vwa-flag" loading="lazy" src="'+flagUrl(c.iso)+'" alt="" onerror="this.style.visibility=\'hidden\'"><span class="n">'+esc(c.name)+'</span><span class="d">+'+c.dial+'</span></div>';
+      }).join('');
+    }
+    function open(){ root.classList.add('open'); search.value=''; renderList(''); setTimeout(function(){search.focus();},30); var s=list.querySelector('.sel'); }
+    function close(){ root.classList.remove('open'); }
+    function pick(iso){ cur=BY_ISO[iso]||cur; paintCC(); close(); num.focus(); update(); }
+    ccBtn.addEventListener('click',function(e){ e.preventDefault(); root.classList.contains('open')?close():open(); });
+    search.addEventListener('input',function(){ renderList(search.value); });
+    search.addEventListener('keydown',function(e){
+      var items=list.querySelectorAll('.vwa-item');
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); hl=Math.max(0,Math.min(items.length-1,hl+(e.key==='ArrowDown'?1:-1))); items.forEach(function(n,i){n.classList.toggle('hl',i===hl);}); if(items[hl]) items[hl].scrollIntoView({block:'nearest'}); }
+      else if(e.key==='Enter'){ e.preventDefault(); var t=items[hl>=0?hl:0]; if(t) pick(t.dataset.iso); }
+      else if(e.key==='Escape'){ close(); }
+    });
+    list.addEventListener('click',function(e){ var it=e.target.closest('.vwa-item'); if(it) pick(it.dataset.iso); });
+    document.addEventListener('mousedown',function(e){ if(!root.contains(e.target)) close(); });
+    num.addEventListener('focus',function(){ root.classList.add('focus'); update(); });
+    num.addEventListener('blur',function(){ root.classList.remove('focus'); update(); });
+    num.addEventListener('input',function(){
+      var v=num.value;
+      /* Pasted a full international number? switch country automatically */
+      if(/^\s*(\+|00)/.test(v)){ var s=splitE164(v.replace(/^\s*00/,'+')); if(s){ cur=s.c; paintCC(); num.value=groupDigits(s.rest); update(); return; } }
+      var d=v.replace(/[^\d]/g,'').slice(0,15-cur.dial.length);
+      num.value=groupDigits(d);
+      update();
+    });
+    paintCC();update();
+    var api={
+      value:value, valid:valid, country:function(){return cur.iso;}, focus:function(){num.focus();},
+      set:function(e164,iso){ var s=splitE164(e164); if(iso&&BY_ISO[iso]&&s&&BY_ISO[iso].dial===s.c.dial) cur=BY_ISO[iso]; else if(s) cur=s.c; paintCC(); num.value=s?groupDigits(s.rest):''; update(); },
+      showError:function(t){ root.classList.add('bad'); root.classList.remove('ok'); msg.textContent=t; }
+    };
+    return api;
+  }
+
+  window.VantaPhone={create:create,countries:COUNTRIES,byIso:BY_ISO,flagUrl:flagUrl,split:splitE164,WA_SVG:WA_SVG};
+
+  /* Mount on the signup form */
+  var signupMount=document.getElementById('vlSignupWhatsApp');
+  if(signupMount){
+    window.__vlSignupPhone=create(signupMount,{onChange:function(){
+      try{ document.getElementById('vlSignupEmail').dispatchEvent(new Event('input')); }catch(e){}
+    }});
+  }
+
+  /* -------- Mandatory update gate for existing subscribers -------- */
+  var gateOpen=false;
+  function showGate(me){
+    if(gateOpen||document.getElementById('vwaGate')) return;
+    gateOpen=true;
+    var g=document.createElement('div');
+    g.id='vwaGate';g.setAttribute('role','dialog');g.setAttribute('aria-modal','true');
+    g.innerHTML='<div class="vwa-card">'
+      +'<span class="vwa-badge">★ New update</span>'
+      +'<div class="vwa-logo">'+WA_SVG+'</div>'
+      +'<h3>Add your WhatsApp number</h3>'
+      +'<p>We’ve updated Vanta with new features. To keep using your account, please add your WhatsApp number — we’ll use it for account support and important alerts.</p>'
+      +'<div class="vwa-feat"><span>🔐 Account recovery</span><span>⚡ Instant support</span><span>🔔 Important alerts</span></div>'
+      +'<div id="vwaGatePhone"></div>'
+      +'<button type="button" class="vwa-btn" id="vwaGateSave" disabled>Save &amp; Continue</button>'
+      +'<div class="vwa-err" id="vwaGateErr"></div></div>';
+    document.body.appendChild(g);
+    var btn=g.querySelector('#vwaGateSave'),err=g.querySelector('#vwaGateErr');
+    var ph=create(g.querySelector('#vwaGatePhone'),{onChange:function(ok){ btn.disabled=!ok; err.textContent=''; }});
+    setTimeout(function(){ph.focus();},250);
+    btn.addEventListener('click',async function(){
+      if(!ph.valid()) return;
+      btn.disabled=true;btn.textContent='Saving…';err.textContent='';
+      try{
+        var u=await vantaApi('/api/auth/whatsapp',{method:'POST',body:JSON.stringify({whatsapp_number:ph.value(),whatsapp_country:ph.country()})});
+        try{ var lu=JSON.parse(localStorage.getItem('vanta_user')||'null')||{}; lu.whatsapp_number=u.whatsapp_number; lu.whatsapp_country=u.whatsapp_country; localStorage.setItem('vanta_user',JSON.stringify(lu)); }catch(e){}
+        g.style.transition='opacity .25s';g.style.opacity='0';
+        setTimeout(function(){ g.remove(); gateOpen=false; },260);
+        if(typeof showToast==='function') showToast('WhatsApp number saved ✓');
+      }catch(e){
+        err.textContent=(e&&e.message)||'Could not save your number. Try again.';
+        btn.disabled=false;btn.textContent='Save & Continue';
+      }
+    });
+  }
+  window.vantaWhatsAppGate=async function(){
+    try{
+      if(typeof vantaToken!=='function'||!vantaToken()) return;
+      var me=await vantaApi('/api/auth/me');
+      if(me&&!me.is_admin&&!me.whatsapp_number) showGate(me);
+    }catch(e){}
+  };
+})();
+</script>
+<!-- ================= /WhatsApp ================= -->
+
 </body>
 </html>
 

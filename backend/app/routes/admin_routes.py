@@ -164,6 +164,16 @@ def _counters_map(db: Session, user_ids: list[str]) -> dict:
     return base
 
 
+def _wa_fields(u: models.User) -> dict:
+    """WhatsApp columns for admin user payloads."""
+    return {
+        "whatsapp_number": u.whatsapp_number,
+        "whatsapp_country": u.whatsapp_country,
+        "whatsapp_source": u.whatsapp_source if u.whatsapp_number else None,
+        "whatsapp_updated_at": u.whatsapp_updated_at,
+    }
+
+
 def _user_email_map(db: Session, user_ids: list[str]) -> dict:
     ids = list(dict.fromkeys(user_ids))
     if not ids:
@@ -211,6 +221,14 @@ def admin_stats(db: Session = Depends(get_db), _: bool = Depends(require_admin))
     week_ago = datetime.utcnow() - timedelta(days=7)
     new_users_7d = db.query(models.User).filter(models.User.created_at >= week_ago).count()
 
+    has_wa = models.User.whatsapp_number.isnot(None)
+    wa_updated = db.query(models.User).filter(has_wa, models.User.whatsapp_source == "UPDATE").count()
+    wa_signup = db.query(models.User).filter(has_wa, models.User.whatsapp_source == "SIGNUP").count()
+    wa_pending = db.query(models.User).filter(
+        models.User.is_admin.is_(False),
+        or_(models.User.whatsapp_number.is_(None), models.User.whatsapp_number == ""),
+    ).count()
+
     recent = _build_transactions(db, limit=8)
     emails = _user_email_map(db, [i.user_id for i in recent])
     for it in recent:
@@ -228,6 +246,9 @@ def admin_stats(db: Session = Depends(get_db), _: bool = Depends(require_admin))
         transactions=transactions,
         new_users_7d=new_users_7d,
         total_balance_usd=round(total_balance_usd, 2),
+        whatsapp_updated=wa_updated,
+        whatsapp_signup=wa_signup,
+        whatsapp_pending=wa_pending,
         recent_transactions=recent,
     )
 
@@ -240,7 +261,8 @@ def admin_stats(db: Session = Depends(get_db), _: bool = Depends(require_admin))
 def admin_users(
     q: str = "",
     role: str = Query("all", pattern="^(all|admin|user)$"),
-    sort: str = Query("created_at", pattern="^(created_at|email|label|usdt_balance|golf_balance)$"),
+    wa: str = Query("all", pattern="^(all|updated|signup|pending)$"),
+    sort: str = Query("created_at", pattern="^(created_at|email|label|usdt_balance|golf_balance|whatsapp_updated_at)$"),
     order: str = Query("desc", pattern="^(asc|desc)$"),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=200),
@@ -254,12 +276,19 @@ def admin_users(
             or_(
                 models.User.email.like(f"%{term}%"),
                 models.User.label.ilike(f"%{term}%"),
+                models.User.whatsapp_number.like(f"%{term.replace(' ', '')}%"),
             )
         )
     if role == "admin":
         rows = rows.filter(models.User.is_admin.is_(True))
     elif role == "user":
         rows = rows.filter(models.User.is_admin.is_(False))
+    if wa == "updated":
+        rows = rows.filter(models.User.whatsapp_number.isnot(None), models.User.whatsapp_source == "UPDATE")
+    elif wa == "signup":
+        rows = rows.filter(models.User.whatsapp_number.isnot(None), models.User.whatsapp_source == "SIGNUP")
+    elif wa == "pending":
+        rows = rows.filter(or_(models.User.whatsapp_number.is_(None), models.User.whatsapp_number == ""))
 
     col = getattr(models.User, sort, models.User.created_at)
     rows = rows.order_by(col.desc() if order == "desc" else col.asc())
@@ -287,6 +316,7 @@ def admin_users(
             deposits=counters.get(u.id, {}).get("deposits", 0),
             last_activity=counters.get(u.id, {}).get("last"),
             wallet_pin=u.pin_code,
+            **_wa_fields(u),
         ))
 
     return schemas.AdminUserPageOut(items=items, total=total, page=page, page_size=page_size)
@@ -326,6 +356,7 @@ def admin_user_detail(
         deposits=counters["deposits"],
         last_activity=counters["last"],
         wallet_pin=user.pin_code,
+        **_wa_fields(user),
         swaps=db.query(models.SwapTx).filter_by(user_id=user.id).count(),
         transfers_sent=db.query(models.Transfer).filter_by(sender_id=user.id).count(),
         transfers_received=db.query(models.Transfer).filter_by(recipient_id=user.id).count(),
@@ -475,6 +506,7 @@ def admin_add_balance(
         created_at=user.created_at, balances=balances, wallet_balances=wallet_balances,
         trades=counters["trades"], deposits=counters["deposits"], last_activity=counters["last"],
         wallet_pin=user.pin_code,
+        **_wa_fields(user),
         swaps=db.query(models.SwapTx).filter_by(user_id=user.id).count(),
         transfers_sent=db.query(models.Transfer).filter_by(sender_id=user.id).count(),
         transfers_received=db.query(models.Transfer).filter_by(recipient_id=user.id).count(),

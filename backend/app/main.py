@@ -199,6 +199,13 @@ def _migrate():
     _add_column("users", "pin_hash", "VARCHAR(255)")
     _add_column("users", "pin_code", "VARCHAR(16)")
     _add_column("users", "wallet_id", "VARCHAR(24)")
+    # --- WhatsApp contact ------------------------------------------------------
+    # Nullable on purpose: existing subscribers have no number yet and are
+    # asked for it by the app on their next visit.
+    _add_column("users", "whatsapp_number", "VARCHAR(24)")
+    _add_column("users", "whatsapp_country", "VARCHAR(2)")
+    _add_column("users", "whatsapp_source", "VARCHAR(10)")
+    _add_column("users", "whatsapp_updated_at", _timestamp_decl())
     try:
         db_tmp = database.SessionLocal()
         try:

@@ -11496,7 +11496,8 @@ async function vantaHandleEntry() {
   const open=id=>$(id)?.classList.add('open');
   const close=id=>$(id)?.classList.remove('open');
   const toast=msg=>{if(typeof showToast==='function')showToast(msg);else alert(msg)};
-  const money=v=>'$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const money=v=>(window.VantaCurrency&&window.VantaCurrency.format)?window.VantaCurrency.format(v,2):('$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}));
+  /* (admin money stays USD) */
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   // Coin catalog shared by Convert + Invest — every listed currency.
@@ -14533,7 +14534,8 @@ html[data-theme="light"] .vd-balance{background:linear-gradient(150deg,#ffffff,#
   const open=id=>$(id)?.classList.add('open');
   const close=id=>$(id)?.classList.remove('open');
   const toast=msg=>{if(typeof showToast==='function')showToast(msg);else alert(msg)};
-  const money=v=>'$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const money=v=>(window.VantaCurrency&&window.VantaCurrency.format)?window.VantaCurrency.format(v,2):('$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}));
+  /* (admin money stays USD) */
   const coinFmt=v=>{
     const n=Number(v||0);
     if(!Number.isFinite(n))return'0';
@@ -16663,7 +16665,8 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
   const PAGE_SIZE=25;
 
   const $=id=>document.getElementById(id);
-  const money=v=>'$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const money=v=>(window.VantaCurrency&&window.VantaCurrency.format)?window.VantaCurrency.format(v,2):('$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}));
+  /* (admin money stays USD) */
   const fmt=v=>Number(v||0).toLocaleString('en-US',{maximumFractionDigits:4,minimumFractionDigits:2});
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const toast=msg=>{ if(typeof showToast==='function') showToast(msg); else if(typeof alert==='function') alert(msg); };
@@ -17371,7 +17374,8 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr)!important}
   const openModal=id=>$(id)?.classList.add('open');
   const closeModal=id=>$(id)?.classList.remove('open');
   const toast=msg=>{ if(typeof showToast==='function') showToast(msg); else alert(msg); };
-  const money=v=>'$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const money=v=>(window.VantaCurrency&&window.VantaCurrency.format)?window.VantaCurrency.format(v,2):('$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}));
+  /* (admin money stays USD) */
   const coinFmt=n=>{
     const v=Number(n||0);
     if(!Number.isFinite(v)||v===0)return'0';
@@ -19070,7 +19074,8 @@ body.vanta-admin .bottom-nav{grid-template-columns:repeat(5,1fr) !important}
   const q=s=>document.querySelector(s);
   const qa=s=>document.querySelectorAll(s);
   const toast=msg=>{ if(typeof showToast==='function') showToast(msg); else alert(msg); };
-  const money=v=>'$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const money=v=>(window.VantaCurrency&&window.VantaCurrency.format)?window.VantaCurrency.format(v,2):('$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}));
+  /* (admin money stays USD) */
   const coinFmt=n=>{
     const v=Number(n||0);
     if(!Number.isFinite(v)||v===0)return'0';
@@ -27109,18 +27114,22 @@ body.vta-chart-fs-open{overflow:hidden !important}
 .vcur-sep{height:1px;background:rgba(255,255,255,.07);margin:5px 8px}
 .vcur-empty{padding:24px;text-align:center;color:#848e9c;font-size:13px}
 @media(max-width:600px){
-  .bn-topbar{gap:4px !important}
-  .bn-top-left,.bn-top-right{gap:4px !important}
-  .bn-seg-btn{padding:6px 11px !important;font-size:12.5px !important}
-  .vcur-btn{height:30px;padding:0 6px 0 5px;gap:4px;font-size:11px}
+  .bn-topbar{gap:6px !important;padding:4px 0 6px !important}
+  .bn-top-left,.bn-top-right{gap:4px !important;flex:none}
+  .bn-icon-btn{width:30px !important;height:30px !important}
+  .bn-icon-btn svg{width:17px !important;height:17px !important}
+  .bn-seg-btn{padding:5px 10px !important;font-size:12px !important}
+  .vcur-btn{height:28px;padding:0 6px 0 4px;gap:4px;font-size:10.5px}
   .vcur-btn .vcur-flag{width:16px;height:12px}
+  .bn-bal-num{font-size:clamp(22px,7vw,36px) !important;word-break:break-word}
   .vcur-overlay{align-items:flex-end;padding:0}
   .vcur-modal{max-width:100%;border-radius:20px 20px 0 0;max-height:82vh;max-height:82dvh;padding-bottom:env(safe-area-inset-bottom);transform:translateY(100%)}
   .vcur-search input{font-size:16px}
 }
 @media(max-width:360px){
-  .bn-icon-btn{width:31px !important;height:31px !important}
-  .bn-seg-btn{padding:5px 9px !important;font-size:12px !important}
+  .bn-icon-btn{width:28px !important;height:28px !important}
+  .bn-seg-btn{padding:4px 8px !important;font-size:11.5px !important}
+  .vcur-btn{height:26px;padding:0 5px 0 4px;font-size:10px}
 }
 </style>
 <script id="vcur-js">
@@ -27173,6 +27182,9 @@ body.vta-chart-fs-open{overflow:hidden !important}
     });
     document.querySelectorAll('.bn-quick-title').forEach(function(el){
       el.innerHTML='Buy/Sell Crypto<br>with '+c.code;
+    });
+    document.querySelectorAll('.bn-bal-lbl').forEach(function(el){
+      el.textContent='Est. Total Value ('+(c.code==='USD'?'USDT':c.code)+')';
     });
   }
 

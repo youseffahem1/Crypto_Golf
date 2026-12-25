@@ -24,12 +24,12 @@ The first admin account is bootstrapped from env vars at startup
 from datetime import datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 import sqlalchemy
 from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
 
-from .. import schemas, models, swap_service, market_service, tron_service, trading_service
+from .. import schemas, models, swap_service, market_service, tron_service, trading_service, email_service
 from ..database import SessionLocal, get_db
 from ..auth import (
     require_admin, hash_password, hash_pin, valid_pin_format, clear_pin_failures,
@@ -1054,6 +1054,108 @@ def admin_delete_alert(
     db.delete(alert)
     db.commit()
     return {"ok": True, "id": alert_id}
+
+
+def _send_email_batch(recipients: list[tuple[str, str | None]], subject: str, message: str, category: str):
+    for r_email, r_name in recipients:
+        try:
+            email_service.send_custom_email(
+                recipient_email=r_email,
+                recipient_name=r_name,
+                subject=subject,
+                message=message,
+                category=category,
+            )
+        except Exception:
+            continue
+
+
+@router.post("/send-email")
+def admin_send_email(
+    payload: schemas.AdminSendEmailRequest,
+    background_tasks: BackgroundTasks,
+    _admin: bool = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Send a custom email or season's greeting to one user or all subscribers."""
+    if not email_service.is_email_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="Email service is not configured on the server yet. Add your SMTP, Brevo, or MisarMail credentials.",
+        )
+
+    recipients: list[tuple[str, str | None]] = []
+    if payload.target == "user":
+        u = None
+        if payload.user_id:
+            u = db.query(models.User).filter_by(id=payload.user_id).first()
+        elif payload.email:
+            u = db.query(models.User).filter_by(email=payload.email.strip().lower()).first()
+        if u:
+            recipients.append((u.email, u.label))
+        elif payload.email and "@" in payload.email:
+            recipients.append((payload.email.strip().lower(), None))
+        else:
+            raise HTTPException(status_code=404, detail="Recipient user not found")
+    else:
+        rows = db.query(models.User).all()
+        seen = set()
+        for u in rows:
+            em = (u.email or "").strip().lower()
+            if em and "@" in em and em not in seen:
+                seen.add(em)
+                recipients.append((em, u.label))
+
+    if not recipients:
+        raise HTTPException(status_code=400, detail="No valid recipient email addresses found")
+
+    if len(recipients) > 5:
+        background_tasks.add_task(
+            _send_email_batch,
+            recipients,
+            payload.subject,
+            payload.message,
+            payload.category,
+        )
+        return {
+            "ok": True,
+            "queued": True,
+            "total": len(recipients),
+            "sent": 0,
+            "failed": 0,
+            "message": f"Sending email to {len(recipients)} subscribers in the background.",
+        }
+
+    sent = 0
+    failed = 0
+    last_err = ""
+    for r_email, r_name in recipients:
+        if email_service.send_custom_email(
+            recipient_email=r_email,
+            recipient_name=r_name,
+            subject=payload.subject,
+            message=payload.message,
+            category=payload.category,
+        ):
+            sent += 1
+        else:
+            failed += 1
+            last_err = email_service.get_last_email_error()
+
+    if sent == 0 and failed > 0:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Failed to send email ({last_err or 'provider error'})",
+        )
+
+    return {
+        "ok": True,
+        "queued": False,
+        "total": len(recipients),
+        "sent": sent,
+        "failed": failed,
+        "message": f"Email sent to {sent} of {len(recipients)} recipient(s).",
+    }
 
 
 def bootstrap_admin():

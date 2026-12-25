@@ -11,6 +11,7 @@ import smtplib
 from datetime import datetime, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import format_datetime, make_msgid
 from typing import Optional
 
 import httpx
@@ -150,6 +151,12 @@ def _send_via_smtp(
     msg["Subject"] = subject
     msg["From"] = f"{config.EMAIL_FROM_NAME} <{from_addr}>"
     msg["To"] = f"{to_name.strip()} <{recipient}>" if to_name and to_name.strip() else recipient
+    msg["Reply-To"] = f"{config.EMAIL_FROM_NAME} <{from_addr}>"
+    msg["Date"] = format_datetime(datetime.now(timezone.utc))
+    domain = from_addr.split("@", 1)[1] if "@" in from_addr else "vantatrade.app"
+    msg["Message-ID"] = make_msgid(domain=domain)
+    msg["MIME-Version"] = "1.0"
+    msg["X-Auto-Response-Suppress"] = "OOF, AutoReply"
 
     if text_body:
         msg.attach(MIMEText(text_body, "plain", "utf-8"))
@@ -237,6 +244,7 @@ def _send_via_misar(
             "name": config.EMAIL_FROM_NAME,
         },
         "to": [{"email": recipient}],
+        "reply_to": {"email": config.EMAIL_FROM, "name": config.EMAIL_FROM_NAME},
         "subject": subject,
         "html": html_body,
     }
@@ -301,6 +309,7 @@ def send_email(
             "email": config.EMAIL_FROM,
         },
         "to": [to_entry],
+        "replyTo": {"name": config.EMAIL_FROM_NAME, "email": config.EMAIL_FROM},
         "subject": subject,
         "htmlContent": html_body,
     }
@@ -551,4 +560,76 @@ def send_verification_code_email(to_email: str, code: str, expires_minutes: int 
         subject=subject,
         html_body=html_body,
         text_body=text_body,
+    )
+
+
+def send_custom_email(
+    recipient_email: str,
+    recipient_name: Optional[str],
+    subject: str,
+    message: str,
+    category: str = "greeting",
+) -> bool:
+    """Send a clean, inbox-friendly custom message or season's greetings email
+    from the Admin Panel with matching plain-text and HTML alternatives."""
+    clean_subject = " ".join((subject or "").strip().split())[:160]
+    clean_message = (message or "").strip()
+    if not clean_subject or not clean_message:
+        return False
+
+    cat_map = {
+        "greeting": ("Season's Greetings", "#fef3c7", "#92400e", "Warm wishes from our team"),
+        "update": ("Platform Update", "#dbeafe", "#1e40af", "Latest news from your account"),
+        "notice": ("Account Notice", "#e0e7ff", "#3730a3", "Important information for you"),
+        "general": ("Message", "#f1f5f9", "#334155", "A note from the team"),
+    }
+    badge_text, badge_bg, badge_color, subtitle = cat_map.get(
+        (category or "greeting").lower(), cat_map["general"]
+    )
+
+    greeting_name = (recipient_name or "").strip()
+    hello_line = f"Hello {greeting_name}," if greeting_name else "Hello,"
+    safe_hello = html.escape(hello_line)
+
+    # Render paragraphs safely while preserving line breaks.
+    paragraphs = [p.strip() for p in clean_message.splitlines() if p.strip()]
+    para_html = "".join(
+        f'<p style="margin:0 0 14px;font-size:15px;line-height:1.65;color:#1e293b;">{html.escape(p)}</p>'
+        for p in paragraphs
+    )
+    body_html = f"""
+      <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#0f172a;font-weight:600;">{safe_hello}</p>
+      {para_html}
+      <p style="margin:18px 0 0;font-size:14px;line-height:1.6;color:#475569;">
+        Warm regards,<br>
+        <strong style="color:#0f172a;">{html.escape(config.EMAIL_FROM_NAME)}</strong>
+      </p>
+    """
+
+    html_body = _wrap_email_template(
+        badge_text=badge_text,
+        badge_bg=badge_bg,
+        badge_color=badge_color,
+        accent_gradient="linear-gradient(135deg,#0f172a,#1e293b)",
+        title=clean_subject,
+        subtitle=subtitle,
+        body_html=body_html,
+        footer_note=f"You are receiving this message because you have an account on {config.EMAIL_FROM_NAME}. You can reply directly to this email if you have any questions.",
+    )
+
+    text_body = (
+        f"{hello_line}\n\n"
+        f"{clean_message}\n\n"
+        f"Warm regards,\n"
+        f"{config.EMAIL_FROM_NAME}\n\n"
+        f"---\n"
+        f"You are receiving this message because you have an account on {config.EMAIL_FROM_NAME}."
+    )
+
+    return send_email(
+        to_email=recipient_email,
+        subject=clean_subject,
+        html_body=html_body,
+        text_body=text_body,
+        to_name=greeting_name or None,
     )

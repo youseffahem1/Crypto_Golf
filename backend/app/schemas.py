@@ -572,6 +572,15 @@ class AdminStatsOut(BaseModel):
 
 class AdminCreditRequest(BaseModel):
     email: Optional[str] = Field(default=None, max_length=200)
+
+
+class AdminSendEmailRequest(BaseModel):
+    target: str = Field(default="all", pattern="^(all|user)$")
+    user_id: Optional[str] = Field(default=None, max_length=120)
+    email: Optional[str] = Field(default=None, max_length=200)
+    subject: str = Field(min_length=2, max_length=160)
+    message: str = Field(min_length=2, max_length=4000)
+    category: str = Field(default="greeting", pattern="^(greeting|update|notice|general)$")
     user_id: Optional[str] = None
     symbol: str = "USDT"
     amount: float = Field(gt=0)

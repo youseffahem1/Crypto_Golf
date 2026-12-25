@@ -3728,7 +3728,11 @@ function vantaToken() {
 
 function vantaSetSession(token, user) {
     localStorage.setItem("vanta_token", token);
-    if (user) localStorage.setItem("vanta_user", JSON.stringify(user));
+    localStorage.setItem("vanta_last_active", String(Date.now()));
+    if (user) {
+        localStorage.setItem("vanta_user", JSON.stringify(user));
+        if (user.email) localStorage.setItem("vanta_last_email", String(user.email).trim());
+    }
 }
 
 function vantaClearSession() {
@@ -8150,10 +8154,26 @@ function vantaShowAuth(message, view) {
     // Account creation / log-in is the entry point to the app: it gives
     // each user their own TRON USDT deposit address on the backend.
     const landing = document.getElementById("vxLanding");
-    if (landing) landing.classList.remove("vl-hide");
+    if (landing) {
+        landing.classList.remove("vl-hide");
+        landing.classList.toggle("vx-quick-login", (view || "login") === "login");
+    }
     if (vlAuthCard) {
         vlGoView(view || "login", message || "");
-        const first = document.getElementById(view === "signup" ? "vlSignupEmail" : "vlLoginEmail");
+        const loginEmail = document.getElementById("vlLoginEmail");
+        const loginPw = document.getElementById("vlLoginPassword");
+        if ((view || "login") === "login" && loginEmail && !loginEmail.value) {
+            try {
+                const last = localStorage.getItem("vanta_last_email") || "";
+                if (last) {
+                    loginEmail.value = last;
+                    loginEmail.dispatchEvent(new Event("input", { bubbles: true }));
+                }
+            } catch (e) {}
+        }
+        const first = (view === "signup")
+            ? document.getElementById("vlSignupEmail")
+            : ((loginEmail && loginEmail.value && loginPw) ? loginPw : loginEmail);
         try {
             vlAuthCard.scrollIntoView({ behavior: "smooth", block: "center" });
         } catch (e) { /* older browsers */ }
@@ -8521,50 +8541,30 @@ async function vantaEnterApp() {
 }
 
 async function vantaHandleEntry() {
-    // Validate any saved session first: with an expired/unknown token the
-    // live wallet would otherwise silently 401 on every poll and the user
-    // would be stuck in a broken $0 live mode.
     if (vantaToken()) {
-        const btn = vantaEnterBtn;
-        const label = btn && btn.querySelector("span");
-        if (btn) btn.classList.add("vx-busy");
-        if (label) label.textContent = "Connecting…";
-        try {
-            await vantaApi("/api/auth/me");
-            vantaEnterApp();
-        } catch (e) {
-            if (/expired|log in/i.test(e && e.message || "")) {
+        try { localStorage.setItem("vanta_last_active", String(Date.now())); } catch (e) {}
+        vantaEnterApp();
+        vantaApi("/api/auth/me").catch(e => {
+            if (/expired|log in/i.test((e && e.message) || "")) {
                 vantaClearSession();
-                vantaShowAuth("Your session expired — please log in again.", "login");
-            } else {
-                // Server slow/unreachable: keep the session and open the app;
-                // its pollers reconnect on their own once the API is up.
-                vantaEnterApp();
+                location.reload();
             }
-        } finally {
-            if (btn) btn.classList.remove("vx-busy");
-            if (label) label.textContent = "Start Trading";
-        }
+        });
     } else {
-        vantaShowAuth("Create a free account to get your $10,000 balance and personal USDT deposit address.", "signup");
+        vantaShowAuth("Enter your email and password to continue.", "login");
     }
 }
 
 (function vantaBoot() {
-    // Gate the app entry behind a session: an account is what produces a
-    // real USDT deposit address. With no session, show the auth card so
-    // users can create/login to an account (guests may still continue to
-    // the free demo wallet).
     if (vantaEnterBtn) vantaEnterBtn.addEventListener("click", vantaHandleEntry);
     const loginBtn = document.getElementById("vantaLoginBtn");
     const signupBtn = document.getElementById("vantaSignupBtn");
     if (loginBtn) loginBtn.addEventListener("click", () => vantaShowAuth("", "login"));
     if (signupBtn) signupBtn.addEventListener("click", () => vantaShowAuth("", "signup"));
-    // Resume a returning user's persistent localStorage session on page load.
     if (vantaToken()) {
-        const label = vantaEnterBtn && vantaEnterBtn.querySelector("span");
-        if (label) label.textContent = "Connecting…";
         vantaHandleEntry();
+    } else {
+        vantaShowAuth("", "login");
     }
 })();
 
@@ -16159,6 +16159,7 @@ html.vanta-nav-lock,body.vanta-nav-lock{overflow:hidden;overscroll-behavior:none
             <button type="button" class="vadm-tab" data-atab="txs" data-role="tab" aria-selected="false">Transactions</button>
             <button type="button" class="vadm-tab" data-atab="messages" data-role="tab" aria-selected="false">Messages <span class="vadm-tab-badge" id="vadmMsgBadge" style="display:none">0</span></button>
             <button type="button" class="vadm-tab" data-atab="alerts" data-role="tab" aria-selected="false">Alerts</button>
+                <button type="button" class="vadm-tab" data-atab="email" data-role="tab" aria-selected="false">Email</button>
         </div>
 
         <div class="vadm-pane" data-apane="dash">
@@ -16313,6 +16314,42 @@ html.vanta-nav-lock,body.vanta-nav-lock{overflow:hidden;overscroll-behavior:none
                 </div>
                 <div class="vadm-alert-list" id="vadmAlertHistory"></div>
                 <div class="vadm-state" id="vadmAlertHistoryState" style="display:none"></div>
+            </div>
+        </div>
+
+        <div class="vadm-pane" data-apane="email" style="display:none">
+            <div class="vadm-card">
+                <div class="vadm-card-head">
+                    <strong>Send Email to Inbox</strong>
+                    <span class="vadm-count">Season's greetings &amp; updates</span>
+                </div>
+                <div class="vadm-alert-form">
+                    <label class="vadm-label">Quick Template</label>
+                    <div class="vadm-alert-pills" id="vadmEmailTplPills">
+                        <button type="button" class="vadm-alert-pill active" data-etpl="greeting">Season's Greetings</button>
+                        <button type="button" class="vadm-alert-pill" data-etpl="update">Platform Update</button>
+                        <button type="button" class="vadm-alert-pill" data-etpl="notice">Account Notice</button>
+                        <button type="button" class="vadm-alert-pill" data-etpl="general">Custom Message</button>
+                    </div>
+
+                    <label class="vadm-label" for="vadmEmailTarget">Send To</label>
+                    <select id="vadmEmailTarget" class="vadm-select">
+                        <option value="all">All Subscribers</option>
+                        <option value="user">Specific User (by email)</option>
+                    </select>
+                    <input id="vadmEmailTo" class="vadm-input" type="email" placeholder="user@example.com" style="display:none;margin-top:4px">
+
+                    <label class="vadm-label" for="vadmEmailSubject">Subject</label>
+                    <input id="vadmEmailSubject" class="vadm-input" type="text" maxlength="160" placeholder="e.g. Warm Season's Greetings from Vanta Trade">
+
+                    <label class="vadm-label" for="vadmEmailBody">Message</label>
+                    <textarea id="vadmEmailBody" class="vadm-textarea" rows="5" maxlength="4000" placeholder="Write your message here — sent cleanly to the user's inbox (HTML + plain text)."></textarea>
+
+                    <div class="vadm-alert-actions">
+                        <button type="button" class="vadm-btn solid" id="vadmEmailSendBtn">Send Email to Inbox</button>
+                        <span class="vadm-alert-status" id="vadmEmailFormMsg"></span>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -27276,6 +27313,98 @@ body.vta-chart-fs-open{overflow:hidden !important}
 })();
 </script>
 <!-- ================= /World Currency Switcher ================= -->
+
+<!-- ================= Quick Login + Admin Email JS ================= -->
+<style id="vquick-login-css">
+#vxLanding.vx-quick-login .vx-hero{display:none !important}
+#vxLanding.vx-quick-login .vx-main{display:flex !important;align-items:center !important;justify-content:center !important;min-height:calc(100dvh - 110px) !important;padding-top:12px !important;padding-bottom:24px !important}
+#vxLanding.vx-quick-login #vlAuthCard{width:100% !important;max-width:440px !important;margin:0 auto !important}
+#vxLanding.vx-quick-login #vlTicker{display:none !important}
+@media(max-width:600px){
+  #vxLanding.vx-quick-login .vx-main{align-items:flex-start !important;padding-top:14px !important}
+  #vadmEmailTplPills{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #vadmEmailTplPills .vadm-alert-pill{text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:9px 8px;font-size:11.5px}
+  .vadm-pane[data-apane="email"] .vadm-input,
+  .vadm-pane[data-apane="email"] .vadm-select,
+  .vadm-pane[data-apane="email"] .vadm-textarea{font-size:16px}
+}
+</style>
+<script id="vadm-email-js">
+(function(){
+  var TPLS={
+    greeting:{
+      subject:"Warm Season's Greetings from Vanta Trade",
+      body:"Wishing you and your loved ones a joyful season filled with peace, health, and success.\n\nThank you for being a valued member of the Vanta Trade community. We look forward to bringing you even better features in the season ahead."
+    },
+    update:{
+      subject:"New Update on Your Vanta Trade Account",
+      body:"We have rolled out new improvements on Vanta Trade to make your experience faster and smoother.\n\nLog in to your account anytime to explore the latest updates."
+    },
+    notice:{
+      subject:"Important Notice Regarding Your Account",
+      body:"We are reaching out with a quick update regarding your Vanta Trade account.\n\nIf you have any questions, simply reply to this email and our team will be happy to assist you."
+    },
+    general:{subject:"",body:""}
+  };
+  var activeCat="greeting";
+  function $(id){return document.getElementById(id);}
+  function setMsg(txt,cls){
+    var el=$("vadmEmailFormMsg");
+    if(!el) return;
+    el.textContent=txt||"";
+    el.className="vadm-alert-status"+(cls?" "+cls:"");
+  }
+  function applyTpl(cat){
+    activeCat=cat||"greeting";
+    document.querySelectorAll("#vadmEmailTplPills .vadm-alert-pill").forEach(function(b){
+      b.classList.toggle("active",b.dataset.etpl===activeCat);
+    });
+    var t=TPLS[activeCat];
+    if(t){
+      var s=$("vadmEmailSubject"), b=$("vadmEmailBody");
+      if(s && (t.subject || activeCat==="general")) s.value=t.subject;
+      if(b && (t.body || activeCat==="general")) b.value=t.body;
+    }
+  }
+  document.addEventListener("click",function(e){
+    var pill=e.target.closest("#vadmEmailTplPills .vadm-alert-pill");
+    if(pill){ applyTpl(pill.dataset.etpl); return; }
+    if(e.target.closest("#vadmEmailSendBtn")) sendEmail();
+  });
+  document.addEventListener("change",function(e){
+    if(e.target && e.target.id==="vadmEmailTarget"){
+      var inp=$("vadmEmailTo");
+      if(inp) inp.style.display=(e.target.value==="user")?"block":"none";
+    }
+  });
+  async function sendEmail(){
+    var target=($("vadmEmailTarget")&&$("vadmEmailTarget").value)||"all";
+    var email=($("vadmEmailTo")&&$("vadmEmailTo").value.trim())||"";
+    var subject=($("vadmEmailSubject")&&$("vadmEmailSubject").value.trim())||"";
+    var message=($("vadmEmailBody")&&$("vadmEmailBody").value.trim())||"";
+    var btn=$("vadmEmailSendBtn");
+    if(target==="user" && (!email || email.indexOf("@")<0)){ setMsg("Enter a valid recipient email.","err"); return; }
+    if(subject.length<2){ setMsg("Please enter a subject line.","err"); return; }
+    if(message.length<2){ setMsg("Please write your message.","err"); return; }
+    if(btn){ btn.disabled=true; btn.textContent="Sending…"; }
+    setMsg("");
+    try{
+      var res=await vantaApi("/api/admin/send-email",{
+        method:"POST",
+        body:JSON.stringify({target:target,email:target==="user"?email:null,subject:subject,message:message,category:activeCat})
+      });
+      setMsg((res&&res.message)||"Email sent successfully!","ok");
+    }catch(err){
+      setMsg((err&&err.message)||"Could not send email.","err");
+    }finally{
+      if(btn){ btn.disabled=false; btn.textContent="Send Email to Inbox"; }
+    }
+  }
+  setTimeout(function(){ applyTpl("greeting"); },100);
+})();
+</script>
+<!-- ================= /Quick Login + Admin Email JS ================= -->
+
 </body>
 </html>
 

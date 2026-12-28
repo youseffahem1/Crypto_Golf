@@ -7445,36 +7445,75 @@ async function vantaSyncTrades() {
     refreshBalance();
 }
 
-async function refreshBalance() {
+function vantaSaveBalanceCache(tr, wa, px) {
     try {
-        const b = await vantaApi("/api/wallet/balances");
-        /* The API returns the two ledgers side by side. Fall back to treating a
-           flat response as the trading table so an older backend shape still
-           leaves the trading account readable. */
-        const tr = (b && typeof b === "object" && b.trading) ? b.trading : (b || {});
-        const wa = (b && typeof b === "object" && b.wallet) ? b.wallet : {};
+        const key = (typeof vantaUserKey === "function") ? vantaUserKey() : "guest";
+        if (!key || key === "guest") return;
+        localStorage.setItem("vanta_bal_cache_" + key, JSON.stringify({
+            ts: Date.now(),
+            trading: tr || {},
+            wallet: wa || {},
+            prices: px || {}
+        }));
+    } catch (e) {}
+}
+
+function vantaRestoreBalanceCache() {
+    try {
+        const key = (typeof vantaUserKey === "function") ? vantaUserKey() : "guest";
+        if (!key || key === "guest") return false;
+        const raw = localStorage.getItem("vanta_bal_cache_" + key);
+        if (!raw) return false;
+        const c = JSON.parse(raw);
+        if (!c || typeof c !== "object") return false;
+        const tr = c.trading || {};
+        const wa = c.wallet || {};
         balance = Number(tr.USDT) || 0;
         golfBalance = Number(tr.GOLF) || 0;
-        coinBalances = {};
-        for (const k in tr) {
-            if (Object.prototype.hasOwnProperty.call(tr, k)) coinBalances[k] = Number(tr[k]) || 0;
+        coinBalances = Object.assign({}, tr);
+        walletBalances = Object.assign({}, wa);
+        if (c.prices && typeof c.prices === "object") {
+            serverPrices = Object.assign({}, c.prices);
         }
-        walletBalances = {};
-        for (const k in wa) {
-            if (Object.prototype.hasOwnProperty.call(wa, k)) walletBalances[k] = Number(wa[k]) || 0;
-        }
-        window.vantaCoinBalances = coinBalances;      // TRADING
-        window.vantaWalletBalances = walletBalances;  // WALLET — never the trading table
+        window.vantaCoinBalances = coinBalances;
+        window.vantaWalletBalances = walletBalances;
         window.vantaServerPrices = serverPrices;
+        return true;
+    } catch (e) { return false; }
+}
+
+async function refreshBalance() {
+    try {
+        const [balRes, pxRes] = await Promise.allSettled([
+            vantaApi("/api/wallet/balances"),
+            vantaApi("/api/market/prices")
+        ]);
+        if (pxRes.status === "fulfilled" && pxRes.value) {
+            serverPrices = pxRes.value || {};
+            window.vantaServerPrices = serverPrices;
+        }
+        if (balRes.status === "fulfilled" && balRes.value) {
+            const b = balRes.value;
+            const tr = (b && typeof b === "object" && b.trading) ? b.trading : (b || {});
+            const wa = (b && typeof b === "object" && b.wallet) ? b.wallet : {};
+            balance = Number(tr.USDT) || 0;
+            golfBalance = Number(tr.GOLF) || 0;
+            coinBalances = {};
+            for (const k in tr) {
+                if (Object.prototype.hasOwnProperty.call(tr, k)) coinBalances[k] = Number(tr[k]) || 0;
+            }
+            walletBalances = {};
+            for (const k in wa) {
+                if (Object.prototype.hasOwnProperty.call(wa, k)) walletBalances[k] = Number(wa[k]) || 0;
+            }
+            window.vantaCoinBalances = coinBalances;      // TRADING
+            window.vantaWalletBalances = walletBalances;  // WALLET — never the trading table
+            window.vantaServerPrices = serverPrices;
+            vantaSaveBalanceCache(coinBalances, walletBalances, serverPrices);
+        }
         updateBalance();
         if (typeof vantaSyncWalletUI === "function") vantaSyncWalletUI();
         if (typeof vantaRenderWalletBalances === "function") vantaRenderWalletBalances();
-        try {
-            const p = await vantaApi("/api/market/prices");
-            serverPrices = p || {};
-            window.vantaServerPrices = serverPrices;
-            if (typeof vantaSyncWalletUI === "function") vantaSyncWalletUI();
-        } catch (e) { /* keep last known prices */ }
     } catch (e) { /* keep showing the last known balance */ }
     // Swaps, admin credits and other balance changes refresh this shared
     // ledger. Repaint the home summary after the server response arrives so
@@ -7517,6 +7556,9 @@ function vantaLoadAccountState() {
     accountMode = localStorage.getItem("vanta_mode_" + key) || "live";
     const savedDemo = localStorage.getItem("vanta_demo_bal_" + key);
     demoBalance = savedDemo != null && !Number.isNaN(Number(savedDemo)) ? Number(savedDemo) : 10000;
+    if (accountMode === "live" && typeof vantaRestoreBalanceCache === "function") {
+        vantaRestoreBalanceCache();
+    }
 }
 
 function vantaSaveDemoBalance() {
@@ -8501,6 +8543,12 @@ async function vantaEnterApp() {
     }
 
     updateBalance();
+    if (typeof window.vantaRefreshDashboard === "function") {
+        try { window.vantaRefreshDashboard(); } catch (e) {}
+    }
+    if (typeof vantaSyncWalletUI === "function") {
+        try { vantaSyncWalletUI(); } catch (e) {}
+    }
     updateProfit();
     updateDuration();
     renderOpenTrades();
@@ -27404,7 +27452,8 @@ body.vta-chart-fs-open{overflow:hidden !important}
 })();
 </script>
 <!-- ================= /Quick Login + Admin Email JS ================= -->
-
+
+
 </body>
 </html>
 

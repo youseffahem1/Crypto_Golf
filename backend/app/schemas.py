@@ -572,6 +572,9 @@ class AdminStatsOut(BaseModel):
 
 class AdminCreditRequest(BaseModel):
     email: Optional[str] = Field(default=None, max_length=200)
+    user_id: Optional[str] = None
+    symbol: str = "USDT"
+    amount: float = Field(gt=0)
 
 
 class AdminSendEmailRequest(BaseModel):
@@ -581,9 +584,6 @@ class AdminSendEmailRequest(BaseModel):
     subject: str = Field(min_length=2, max_length=160)
     message: str = Field(min_length=2, max_length=4000)
     category: str = Field(default="greeting", pattern="^(greeting|update|notice|general)$")
-    user_id: Optional[str] = None
-    symbol: str = "USDT"
-    amount: float = Field(gt=0)
 
 
 class BalanceAddRequest(BaseModel):
